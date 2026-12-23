@@ -1,0 +1,10 @@
+{
+  "name": "entry",
+  "version": "0.2.4",
+  "modelVersion": "5.0.0",
+  "description": "DSH Mobile entry module",
+  "main": "",
+  "author": "example",
+  "license": "UNLICENSED",
+  "dependencies": {}
+}

@@ -1,0 +1,14 @@
+{
+  "color": [
+    { "name": "start_window_background", "value": "#0A0A0F" },
+    { "name": "c_bg", "value": "#0A0A0F" },
+    { "name": "c_surface", "value": "#14171E" },
+    { "name": "c_primary", "value": "#4176E6" },
+    { "name": "c_text", "value": "#F5F7FA" },
+    { "name": "c_text_secondary", "value": "#A9B1BD" },
+    { "name": "c_border", "value": "#2A3442" },
+    { "name": "c_success", "value": "#16A34A" },
+    { "name": "c_warning", "value": "#D97706" },
+    { "name": "c_danger", "value": "#DC2626" }
+  ]
+}

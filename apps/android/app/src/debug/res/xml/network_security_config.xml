@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  DEBUG ONLY (app/src/debug/res/xml). Not present in release/main.
+  base-config denies cleartext everywhere; only loopback hosts 127.0.0.1 and
+  localhost allow cleartext ws:// for the USB `adb reverse tcp:PORT tcp:PORT`
+  local isolated relay. TLS trust anchors stay system-only (no user CA).
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">127.0.0.1</domain>
+        <domain includeSubdomains="false">localhost</domain>
+    </domain-config>
+</network-security-config>

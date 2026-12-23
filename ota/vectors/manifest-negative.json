@@ -1,0 +1,911 @@
+{
+  "schema": "dshmobile-ota-vectors-v1",
+  "kind": "manifest-negative",
+  "description": "validateManifest vectors: start from fixtures/manifests/basic.json, apply mutate ops (set/delete/push), expect at least one error matching code+path.",
+  "base": "fixtures/manifests/basic.json",
+  "cases": [
+    {
+      "id": "missing_notes",
+      "mutate": [
+        {
+          "op": "delete",
+          "path": [
+            "platforms",
+            "harmony",
+            "variants",
+            0,
+            "notes"
+          ]
+        }
+      ],
+      "expected": {
+        "code": "missing_field",
+        "path": "platforms.harmony.variants[0].notes"
+      }
+    },
+    {
+      "id": "missing_rollout",
+      "mutate": [
+        {
+          "op": "delete",
+          "path": [
+            "platforms",
+            "harmony",
+            "variants",
+            0,
+            "rolloutPercent"
+          ]
+        }
+      ],
+      "expected": {
+        "code": "missing_field",
+        "path": "platforms.harmony.variants[0].rolloutPercent"
+      }
+    },
+    {
+      "id": "missing_min_gateway_version",
+      "mutate": [
+        {
+          "op": "delete",
+          "path": [
+            "platforms",
+            "harmony",
+            "variants",
+            0,
+            "minGatewayVersion"
+          ]
+        }
+      ],
+      "expected": {
+        "code": "missing_field",
+        "path": "platforms.harmony.variants[0].minGatewayVersion"
+      }
+    },
+    {
+      "id": "missing_min_version",
+      "mutate": [
+        {
+          "op": "delete",
+          "path": [
+            "platforms",
+            "android",
+            "variants",
+            0,
+            "minVersion"
+          ]
+        }
+      ],
+      "expected": {
+        "code": "missing_field",
+        "path": "platforms.android.variants[0].minVersion"
+      }
+    },
+    {
+      "id": "missing_protocol_range_gateway",
+      "mutate": [
+        {
+          "op": "delete",
+          "path": [
+            "platforms",
+            "harmony",
+            "variants",
+            0,
+            "protocolRange",
+            "gateway"
+          ]
+        }
+      ],
+      "expected": {
+        "code": "missing_field",
+        "path": "platforms.harmony.variants[0].protocolRange.gateway"
+      }
+    },
+    {
+      "id": "missing_protocol_range_app",
+      "mutate": [
+        {
+          "op": "delete",
+          "path": [
+            "platforms",
+            "harmony",
+            "variants",
+            0,
+            "protocolRange",
+            "app"
+          ]
+        }
+      ],
+      "expected": {
+        "code": "missing_field",
+        "path": "platforms.harmony.variants[0].protocolRange.app"
+      }
+    },
+    {
+      "id": "missing_android_min_sdk",
+      "mutate": [
+        {
+          "op": "delete",
+          "path": [
+            "platforms",
+            "android",
+            "variants",
+            0,
+            "minSdk"
+          ]
+        }
+      ],
+      "expected": {
+        "code": "missing_field",
+        "path": "platforms.android.variants[0].minSdk"
+      }
+    },
+    {
+      "id": "sha256_uppercase",
+      "mutate": [
+        {
+          "op": "set",
+          "path": [
+            "platforms",
+            "harmony",
+            "variants",
+            0,
+            "sha256"
+          ],
+          "value": "B31785472523A0A1E5195FF706778DDC0F497CF30AD835286D69D895109EF98F"
+        }
+      ],
+      "expected": {
+        "code": "sha256_invalid",
+        "path": "platforms.harmony.variants[0].sha256"
+      }
+    },
+    {
+      "id": "sha256_short",
+      "mutate": [
+        {
+          "op": "set",
+          "path": [
+            "platforms",
+            "harmony",
+            "variants",
+            0,
+            "sha256"
+          ],
+          "value": "abc123"
+        }
+      ],
+      "expected": {
+        "code": "sha256_invalid",
+        "path": "platforms.harmony.variants[0].sha256"
+      }
+    },
+    {
+      "id": "size_zero",
+      "mutate": [
+        {
+          "op": "set",
+          "path": [
+            "platforms",
+            "harmony",
+            "variants",
+            0,
+            "size"
+          ],
+          "value": 0
+        }
+      ],
+      "expected": {
+        "code": "size_invalid",
+        "path": "platforms.harmony.variants[0].size"
+      }
+    },
+    {
+      "id": "size_string",
+      "mutate": [
+        {
+          "op": "set",
+          "path": [
+            "platforms",
+            "harmony",
+            "variants",
+            0,
+            "size"
+          ],
+          "value": "150"
+        }
+      ],
+      "expected": {
+        "code": "size_invalid",
+        "path": "platforms.harmony.variants[0].size"
+      }
+    },
+    {
+      "id": "version_code_zero",
+      "mutate": [
+        {
+          "op": "set",
+          "path": [
+            "platforms",
+            "harmony",
+            "variants",
+            0,
+            "versionCode"
+          ],
+          "value": 0
+        }
+      ],
+      "expected": {
+        "code": "version_code_invalid",
+        "path": "platforms.harmony.variants[0].versionCode"
+      }
+    },
+    {
+      "id": "version_code_float",
+      "mutate": [
+        {
+          "op": "set",
+          "path": [
+            "platforms",
+            "harmony",
+            "variants",
+            0,
+            "versionCode"
+          ],
+          "value": 4.5
+        }
+      ],
+      "expected": {
+        "code": "version_code_invalid",
+        "path": "platforms.harmony.variants[0].versionCode"
+      }
+    },
+    {
+      "id": "version_v_prefix",
+      "mutate": [
+        {
+          "op": "set",
+          "path": [
+            "platforms",
+            "harmony",
+            "variants",
+            0,
+            "version"
+          ],
+          "value": "v0.2.2"
+        }
+      ],
+      "expected": {
+        "code": "version_invalid",
+        "path": "platforms.harmony.variants[0].version"
+      }
+    },
+    {
+      "id": "channel_internal",
+      "mutate": [
+        {
+          "op": "set",
+          "path": [
+            "platforms",
+            "harmony",
+            "variants",
+            0,
+            "channel"
+          ],
+          "value": "internal"
+        }
+      ],
+      "expected": {
+        "code": "channel_invalid",
+        "path": "platforms.harmony.variants[0].channel"
+      }
+    },
+    {
+      "id": "rollout_101",
+      "mutate": [
+        {
+          "op": "set",
+          "path": [
+            "platforms",
+            "harmony",
+            "variants",
+            0,
+            "rolloutPercent"
+          ],
+          "value": 101
+        }
+      ],
+      "expected": {
+        "code": "rollout_invalid",
+        "path": "platforms.harmony.variants[0].rolloutPercent"
+      }
+    },
+    {
+      "id": "rollout_negative",
+      "mutate": [
+        {
+          "op": "set",
+          "path": [
+            "platforms",
+            "harmony",
+            "variants",
+            0,
+            "rolloutPercent"
+          ],
+          "value": -1
+        }
+      ],
+      "expected": {
+        "code": "rollout_invalid",
+        "path": "platforms.harmony.variants[0].rolloutPercent"
+      }
+    },
+    {
+      "id": "rollout_float",
+      "mutate": [
+        {
+          "op": "set",
+          "path": [
+            "platforms",
+            "harmony",
+            "variants",
+            0,
+            "rolloutPercent"
+          ],
+          "value": 50.5
+        }
+      ],
+      "expected": {
+        "code": "rollout_invalid",
+        "path": "platforms.harmony.variants[0].rolloutPercent"
+      }
+    },
+    {
+      "id": "min_version_two_parts",
+      "mutate": [
+        {
+          "op": "set",
+          "path": [
+            "platforms",
+            "harmony",
+            "variants",
+            0,
+            "minVersion"
+          ],
+          "value": "0.2"
+        }
+      ],
+      "expected": {
+        "code": "min_version_invalid",
+        "path": "platforms.harmony.variants[0].minVersion"
+      }
+    },
+    {
+      "id": "min_gateway_version_latest",
+      "mutate": [
+        {
+          "op": "set",
+          "path": [
+            "platforms",
+            "harmony",
+            "variants",
+            0,
+            "minGatewayVersion"
+          ],
+          "value": "latest"
+        }
+      ],
+      "expected": {
+        "code": "min_gateway_version_invalid",
+        "path": "platforms.harmony.variants[0].minGatewayVersion"
+      }
+    },
+    {
+      "id": "protocol_range_app_inverted",
+      "mutate": [
+        {
+          "op": "set",
+          "path": [
+            "platforms",
+            "harmony",
+            "variants",
+            0,
+            "protocolRange",
+            "app"
+          ],
+          "value": [
+            2,
+            1
+          ]
+        }
+      ],
+      "expected": {
+        "code": "protocol_range_invalid",
+        "path": "platforms.harmony.variants[0].protocolRange.app"
+      }
+    },
+    {
+      "id": "protocol_range_gateway_zero",
+      "mutate": [
+        {
+          "op": "set",
+          "path": [
+            "platforms",
+            "harmony",
+            "variants",
+            0,
+            "protocolRange",
+            "gateway"
+          ],
+          "value": [
+            0,
+            2
+          ]
+        }
+      ],
+      "expected": {
+        "code": "protocol_range_invalid",
+        "path": "platforms.harmony.variants[0].protocolRange.gateway"
+      }
+    },
+    {
+      "id": "protocol_range_span_too_wide",
+      "mutate": [
+        {
+          "op": "set",
+          "path": [
+            "platforms",
+            "harmony",
+            "variants",
+            0,
+            "protocolRange",
+            "app"
+          ],
+          "value": [
+            1,
+            64
+          ]
+        }
+      ],
+      "expected": {
+        "code": "protocol_range_invalid",
+        "path": "platforms.harmony.variants[0].protocolRange.app"
+      }
+    },
+    {
+      "id": "url_wrong_host",
+      "mutate": [
+        {
+          "op": "set",
+          "path": [
+            "platforms",
+            "harmony",
+            "variants",
+            0,
+            "url"
+          ],
+          "value": "https://evil.example/dsh-mobile/ota/mobile/files/harmony/a.hap"
+        }
+      ],
+      "expected": {
+        "code": "url_invalid",
+        "path": "platforms.harmony.variants[0].url"
+      }
+    },
+    {
+      "id": "url_http",
+      "mutate": [
+        {
+          "op": "set",
+          "path": [
+            "platforms",
+            "harmony",
+            "variants",
+            0,
+            "url"
+          ],
+          "value": "http://gz.trae.show/dsh-mobile/ota/mobile/files/harmony/a.hap"
+        }
+      ],
+      "expected": {
+        "code": "url_invalid",
+        "path": "platforms.harmony.variants[0].url"
+      }
+    },
+    {
+      "id": "url_wrong_extension",
+      "mutate": [
+        {
+          "op": "set",
+          "path": [
+            "platforms",
+            "harmony",
+            "variants",
+            0,
+            "url"
+          ],
+          "value": "https://gz.trae.show/dsh-mobile/ota/mobile/files/harmony/a.apk"
+        }
+      ],
+      "expected": {
+        "code": "url_invalid",
+        "path": "platforms.harmony.variants[0].url"
+      }
+    },
+    {
+      "id": "url_traversal",
+      "mutate": [
+        {
+          "op": "set",
+          "path": [
+            "platforms",
+            "harmony",
+            "variants",
+            0,
+            "url"
+          ],
+          "value": "https://gz.trae.show/dsh-mobile/ota/mobile/files/harmony/../x.hap"
+        }
+      ],
+      "expected": {
+        "code": "url_invalid",
+        "path": "platforms.harmony.variants[0].url"
+      }
+    },
+    {
+      "id": "url_manifest_target",
+      "mutate": [
+        {
+          "op": "set",
+          "path": [
+            "platforms",
+            "harmony",
+            "variants",
+            0,
+            "url"
+          ],
+          "value": "https://gz.trae.show/dsh-mobile/ota/mobile/files/harmony/manifest.json"
+        }
+      ],
+      "expected": {
+        "code": "url_invalid",
+        "path": "platforms.harmony.variants[0].url"
+      }
+    },
+    {
+      "id": "android_variant_uses_api",
+      "mutate": [
+        {
+          "op": "delete",
+          "path": [
+            "platforms",
+            "android",
+            "variants",
+            0,
+            "minSdk"
+          ]
+        },
+        {
+          "op": "set",
+          "path": [
+            "platforms",
+            "android",
+            "variants",
+            0,
+            "api"
+          ],
+          "value": 12
+        }
+      ],
+      "expected": {
+        "code": "missing_field",
+        "path": "platforms.android.variants[0].minSdk"
+      }
+    },
+    {
+      "id": "harmony_variant_uses_min_sdk",
+      "mutate": [
+        {
+          "op": "set",
+          "path": [
+            "platforms",
+            "harmony",
+            "variants",
+            0,
+            "minSdk"
+          ],
+          "value": 28
+        }
+      ],
+      "expected": {
+        "code": "unknown_field",
+        "path": "platforms.harmony.variants[0].minSdk"
+      }
+    },
+    {
+      "id": "timestamp_bad_generated_at",
+      "mutate": [
+        {
+          "op": "set",
+          "path": [
+            "generatedAt"
+          ],
+          "value": "2026-12-19 12:00:00"
+        }
+      ],
+      "expected": {
+        "code": "timestamp_invalid",
+        "path": "generatedAt"
+      }
+    },
+    {
+      "id": "timestamp_feb30",
+      "mutate": [
+        {
+          "op": "set",
+          "path": [
+            "platforms",
+            "harmony",
+            "variants",
+            0,
+            "publishedAt"
+          ],
+          "value": "2026-02-30T00:00:00Z"
+        }
+      ],
+      "expected": {
+        "code": "timestamp_invalid",
+        "path": "platforms.harmony.variants[0].publishedAt"
+      }
+    },
+    {
+      "id": "schema_wrong",
+      "mutate": [
+        {
+          "op": "set",
+          "path": [
+            "schema"
+          ],
+          "value": "dshmobile-ota-v2"
+        }
+      ],
+      "expected": {
+        "code": "schema_unsupported",
+        "path": "schema"
+      }
+    },
+    {
+      "id": "unknown_root_field",
+      "mutate": [
+        {
+          "op": "set",
+          "path": [
+            "extra"
+          ],
+          "value": true
+        }
+      ],
+      "expected": {
+        "code": "unknown_field",
+        "path": "extra"
+      }
+    },
+    {
+      "id": "notes_empty",
+      "mutate": [
+        {
+          "op": "set",
+          "path": [
+            "platforms",
+            "harmony",
+            "variants",
+            0,
+            "notes"
+          ],
+          "value": ""
+        }
+      ],
+      "expected": {
+        "code": "notes_invalid",
+        "path": "platforms.harmony.variants[0].notes"
+      }
+    },
+    {
+      "id": "notes_too_long",
+      "mutate": [
+        {
+          "op": "set",
+          "path": [
+            "platforms",
+            "harmony",
+            "variants",
+            0,
+            "notes"
+          ],
+          "value": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+        }
+      ],
+      "expected": {
+        "code": "notes_invalid",
+        "path": "platforms.harmony.variants[0].notes"
+      }
+    },
+    {
+      "id": "abi_wrong_platform",
+      "mutate": [
+        {
+          "op": "set",
+          "path": [
+            "platforms",
+            "android",
+            "variants",
+            0,
+            "abi"
+          ],
+          "value": "arm64"
+        }
+      ],
+      "expected": {
+        "code": "abi_invalid",
+        "path": "platforms.android.variants[0].abi"
+      }
+    },
+    {
+      "id": "app_id_invalid",
+      "mutate": [
+        {
+          "op": "set",
+          "path": [
+            "platforms",
+            "harmony",
+            "appId"
+          ],
+          "value": "bad id"
+        }
+      ],
+      "expected": {
+        "code": "app_id_invalid",
+        "path": "platforms.harmony.appId"
+      }
+    },
+    {
+      "id": "missing_platform_harmony",
+      "mutate": [
+        {
+          "op": "delete",
+          "path": [
+            "platforms",
+            "harmony"
+          ]
+        }
+      ],
+      "expected": {
+        "code": "missing_field",
+        "path": "platforms.harmony"
+      }
+    },
+    {
+      "id": "duplicate_version_code",
+      "mutate": [
+        {
+          "op": "push",
+          "path": [
+            "platforms",
+            "harmony",
+            "variants"
+          ],
+          "value": {
+            "version": "0.2.3",
+            "versionCode": 4,
+            "url": "https://gz.trae.show/dsh-mobile/ota/mobile/files/harmony/dshmobile-0.2.3-harmony-arm64.hap",
+            "sha256": "b31785472523a0a1e5195ff706778ddc0f497cf30ad835286d69d895109ef98f",
+            "size": 150,
+            "abi": "arm64",
+            "api": 12,
+            "channel": "stable",
+            "minVersion": "0.2.1",
+            "notes": "Duplicate versionCode fixture.",
+            "publishedAt": "2026-12-19T12:00:00Z",
+            "rolloutPercent": 100,
+            "minGatewayVersion": "0.2.1",
+            "protocolRange": {
+              "app": [
+                1,
+                2
+              ],
+              "gateway": [
+                1,
+                2
+              ]
+            }
+          }
+        }
+      ],
+      "expected": {
+        "code": "duplicate_variant",
+        "path": "platforms.harmony.variants"
+      }
+    },
+    {
+      "id": "version_order_inverted",
+      "mutate": [
+        {
+          "op": "push",
+          "path": [
+            "platforms",
+            "harmony",
+            "variants"
+          ],
+          "value": {
+            "version": "0.2.1",
+            "versionCode": 5,
+            "url": "https://gz.trae.show/dsh-mobile/ota/mobile/files/harmony/dshmobile-0.2.1-harmony-arm64.hap",
+            "sha256": "b31785472523a0a1e5195ff706778ddc0f497cf30ad835286d69d895109ef98f",
+            "size": 150,
+            "abi": "arm64",
+            "api": 12,
+            "channel": "stable",
+            "minVersion": "0.2.1",
+            "notes": "Version order inverted fixture.",
+            "publishedAt": "2026-12-19T12:00:00Z",
+            "rolloutPercent": 100,
+            "minGatewayVersion": "0.2.1",
+            "protocolRange": {
+              "app": [
+                1,
+                2
+              ],
+              "gateway": [
+                1,
+                2
+              ]
+            }
+          }
+        }
+      ],
+      "expected": {
+        "code": "variant_version_order",
+        "path": "platforms.harmony.variants"
+      }
+    },
+    {
+      "id": "url_old_placeholder_without_files",
+      "mutate": [
+        {
+          "op": "set",
+          "path": [
+            "platforms",
+            "harmony",
+            "variants",
+            0,
+            "url"
+          ],
+          "value": "https://gz.trae.show/dsh-mobile/ota/mobile/dshmobile-0.2.2-harmony-arm64.hap"
+        }
+      ],
+      "expected": {
+        "code": "url_invalid",
+        "path": "platforms.harmony.variants[0].url"
+      }
+    },
+    {
+      "id": "url_wrong_platform_directory",
+      "mutate": [
+        {
+          "op": "set",
+          "path": [
+            "platforms",
+            "harmony",
+            "variants",
+            0,
+            "url"
+          ],
+          "value": "https://gz.trae.show/dsh-mobile/ota/mobile/files/android/dshmobile-0.2.2-harmony-arm64.hap"
+        }
+      ],
+      "expected": {
+        "code": "url_invalid",
+        "path": "platforms.harmony.variants[0].url"
+      }
+    }
+  ]
+}

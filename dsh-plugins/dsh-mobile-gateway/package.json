@@ -1,0 +1,44 @@
+{
+  "name": "@dsh-shot/dshmobile-gateway",
+  "version": "0.2.4",
+  "type": "module",
+  "description": "Loopback gateway plugin for the DSH mobile companion (P0 probe routes + P1 inner dispatcher + P2 E2E transport, QR pairing, device management and bridge control queue)",
+  "license": "MIT",
+  "engines": {
+    "node": ">=24"
+  },
+  "main": "./dist/index.js",
+  "exports": {
+    ".": "./dist/index.js",
+    "./package.json": "./package.json",
+    "./cordis.patch.yml": "./cordis.patch.yml"
+  },
+  "files": [
+    "dist/",
+    "bridge/",
+    "cordis.patch.yml",
+    "README.md",
+    "PROTOCOL-ALIGNMENT.md",
+    "LICENSE",
+    "package.json"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "build:test": "tsc -p tsconfig.test.json",
+    "test": "npm run build:test && node --test test-dist/test/*.test.js test/contract.test.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^7.1.2"
+  },
+  "dependencies": {
+    "@cipherman/pake-js": "0.1.1",
+    "@noble/curves": "1.9.7"
+  }
+}

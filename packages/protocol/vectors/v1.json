@@ -1,0 +1,343 @@
+{
+  "spec": "dsh-mobile-protocol-v1",
+  "generatedBy": "DshMobile/packages/protocol/scripts/generate-vectors.mjs",
+  "suite": "x25519-hkdf-sha256-aes256gcm-v1",
+  "x25519": {
+    "privateKeyHex": "1111111111111111111111111111111111111111111111111111111111111111",
+    "publicKeyHex": "7b4e909bbe7ffe44c465a220037d608ee35897d31ef972f07f74892cb0f73f13",
+    "peerPrivateKeyHex": "2121212121212121212121212121212121212121212121212121212121212121",
+    "peerPublicKeyHex": "7d34a4815fa6b982535e60af3bd9b49556816080f1641ff81d2b7c8ae8268a44",
+    "sharedSecretHex": "1a76ab8e3e765cb1e800703bf76838cce95a102532226a7bf512e724a3a85b4a"
+  },
+  "hkdf": {
+    "ikmHex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f",
+    "saltUtf8": "dsh-mobile/v1|hkdf-salt",
+    "info": "dsh-mobile/v1|test|hkdf",
+    "length": 32,
+    "okmHex": "1a11a1e5a8dbf35a59cb77b6290a4bebcf87488a30e672af5020cd65ee59560c"
+  },
+  "sessionKeys": {
+    "suite": "x25519-hkdf-sha256-aes256gcm-v1",
+    "hostStaticPrivateHex": "1111111111111111111111111111111111111111111111111111111111111111",
+    "hostStaticPublicHex": "7b4e909bbe7ffe44c465a220037d608ee35897d31ef972f07f74892cb0f73f13",
+    "hostEphemeralPrivateHex": "1212121212121212121212121212121212121212121212121212121212121212",
+    "hostEphemeralPublicHex": "052a50773ac8d91773f2dc9662e12f0defe915e415b8a1c8e20a5a3d6ab2b843",
+    "deviceStaticPrivateHex": "2121212121212121212121212121212121212121212121212121212121212121",
+    "deviceStaticPublicHex": "7d34a4815fa6b982535e60af3bd9b49556816080f1641ff81d2b7c8ae8268a44",
+    "deviceEphemeralPrivateHex": "2222222222222222222222222222222222222222222222222222222222222222",
+    "deviceEphemeralPublicHex": "0faa684ed28867b97f4a6a2dee5df8ce974e76b7018e3f22a1c4cf2678570f20",
+    "eeHex": "616bdff8a85db87406f2c8e3aafe76064b600b9b6064e98ada397fcd86ab845d",
+    "seHex": "9e004098efc091d4ec2663b4e9f5cfd4d7064571690b4bea97ab146ab9f35056",
+    "esHex": "c361743bbb096ab68458cfe8230cc54139acdc0b05d3e50b450afae9ad2a6c0d",
+    "mixHex": "616bdff8a85db87406f2c8e3aafe76064b600b9b6064e98ada397fcd86ab845d9e004098efc091d4ec2663b4e9f5cfd4d7064571690b4bea97ab146ab9f35056c361743bbb096ab68458cfe8230cc54139acdc0b05d3e50b450afae9ad2a6c0d",
+    "masterHex": "906c54549fc92c2fae2e968c28863804126da63e09e50bf75bc0b9182630f942",
+    "requestKeyHex": "87de177dbe9981be9d71277830fe990fd5d551b8158ea4d3f256b3d35ae10386",
+    "responseKeyHex": "5a051c8ad25882f15b869ec2c8016c45e5bdce1511eb26bc109bb16d04151601",
+    "hostProofKeyHex": "741b4f9523548f08ac9c27d1959dfd9f523c9f20431b8595325106b268e573cd",
+    "deviceProofKeyHex": "9dd6dc16179bbfff76d7628f8f1a7bf7e0fb5d3febfa4b1251d2fde610052619",
+    "kid": "k_akczKmrHQ6VC",
+    "hostFingerprint": "0Zvz8IJ4LIe3g_5xNGmK7w"
+  },
+  "aead": {
+    "keyHex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+    "nonceHex": "000102030405060708090a0b",
+    "aadUtf8": "dsh-mobile/v1|e2e|d:AAAAAAAAAAAAAAAAAAAAAA|17|k_AAAAAAAAAAAA|AAECAwQFBgcICQoL",
+    "plaintextUtf8": "{\"hello\":\"world\"}",
+    "plaintextHex": "7b2268656c6c6f223a22776f726c64227d",
+    "ciphertextHex": "3c20be7ea989ad39b763e0e4c3851c4ffe3772b3fc9d0caeda67954d3543a67398",
+    "tamperedCiphertextHex": "3c20be7ea989ad39b763e0e4c3851c4ffe3772b3fc9d0caeda67954d3543a67399",
+    "wrongAadUtf8": "dsh-mobile/v1|e2e|d:AAAAAAAAAAAAAAAAAAAAAA|18|k_AAAAAAAAAAAA|AAECAwQFBgcICQoL",
+    "wrongNonceHex": "000102030405060708090aff",
+    "wrongKeyHex": "fffefdfcfbfaf9f8f7f6f5f4f3f2f1f0efeeedecebeae9e8e7e6e5e4e3e2e1e0",
+    "authFailureCode": "aead_auth_failed"
+  },
+  "envelope": {
+    "keyHex": "1f1e1d1c1b1a191817161514131211100f0e0d0c0b0a09080706050403020100",
+    "nonceHex": "000102030405060708090a0b",
+    "nB64url": "AAECAwQFBgcICQoL",
+    "to": "d:RERERERERERERERERERERA",
+    "seq": 17,
+    "kid": "k_akczKmrHQ6VC",
+    "inner": {
+      "v": 1,
+      "id": "VVVVVVVVVVVVVVVVVVVVVQ",
+      "kind": "req",
+      "method": "session.prompt",
+      "params": {
+        "sessionId": "session-demo-0001",
+        "requestId": "ZmZmZmZmZmZmZmZmZmZmZg",
+        "mode": "queue",
+        "content": [
+          {
+            "type": "text",
+            "text": "hello"
+          }
+        ]
+      },
+      "ts": 1766000000000
+    },
+    "innerJsonUtf8": "{\"v\":1,\"id\":\"VVVVVVVVVVVVVVVVVVVVVQ\",\"kind\":\"req\",\"method\":\"session.prompt\",\"params\":{\"sessionId\":\"session-demo-0001\",\"requestId\":\"ZmZmZmZmZmZmZmZmZmZmZg\",\"mode\":\"queue\",\"content\":[{\"type\":\"text\",\"text\":\"hello\"}]},\"ts\":1766000000000}",
+    "innerJsonHex": "7b2276223a312c226964223a2256565656565656565656565656565656565656565651222c226b696e64223a22726571222c226d6574686f64223a2273657373696f6e2e70726f6d7074222c22706172616d73223a7b2273657373696f6e4964223a2273657373696f6e2d64656d6f2d30303031222c22726571756573744964223a225a6d5a6d5a6d5a6d5a6d5a6d5a6d5a6d5a6d5a6d5a67222c226d6f6465223a227175657565222c22636f6e74656e74223a5b7b2274797065223a2274657874222c2274657874223a2268656c6c6f227d5d7d2c227473223a313736363030303030303030307d",
+    "aadUtf8": "dsh-mobile/v1|e2e|d:RERERERERERERERERERERA|17|k_akczKmrHQ6VC|AAECAwQFBgcICQoL",
+    "aadHex": "6473682d6d6f62696c652f76317c6532657c643a524552455245524552455245524552455245524552417c31377c6b5f616b637a4b6d7248513656437c41414543417751464267634943516f4c",
+    "ciphertextHex": "756f37ef52af0cab9fe12e7766148a242885720c5466f062b8787021beafd2215cb52c6d111e22e24f4d06055daf553d8846b1a2b8d2fd050ffb144163fdd4945c63edc574b4ba5ea70d8b10ceae2e492f2acd99cde75a36f4cb03d9c259d314e8d5c76020c3f27146f43fe83c985517a4398f8076f69971cf99d936262e721450443e93fa75bfdf59c70a85c670c393b2345cdc7d5a53a9429d64006bf758b5629be40e0114ddefaee60ab74e14a04a92139f521b3841ea896fc3d099393a8e7c4c6f40c1acefa4eb2c0bb0491020a8de3e0f54d4e93e6f74ad62f21af5e2bd56cb334c00610e4bdde7e866e6b702688f3d89c4012fad888d",
+    "envelope": {
+      "v": 1,
+      "t": "e2e",
+      "to": "d:RERERERERERERERERERERA",
+      "seq": 17,
+      "kid": "k_akczKmrHQ6VC",
+      "n": "AAECAwQFBgcICQoL",
+      "ct": "dW8371KvDKuf4S53ZhSKJCiFcgxUZvBiuHhwIb6v0iFctSxtER4i4k9NBgVdr1U9iEaxorjS_QUP-xRBY_3UlFxj7cV0tLpepw2LEM6uLkkvKs2ZzedaNvTLA9nCWdMU6NXHYCDD8nFG9D_oPJhVF6Q5j4B29plxz5nZNiYuchRQRD6T-nW_31nHCoXGcMOTsjRc3H1aU6lCnWQAa_dYtWKb5A4BFN3vruYKt04UoEqSE59SGzhB6olvw9CZOTqOfExvQMGs76TrLAuwSRAgqN4-D1TU6T5vdK1i8hr14r1WyzNMAGEOS93n6GbmtwJojz2JxAEvrYiN"
+    },
+    "serializedUtf8": "{\"v\":1,\"t\":\"e2e\",\"to\":\"d:RERERERERERERERERERERA\",\"seq\":17,\"kid\":\"k_akczKmrHQ6VC\",\"n\":\"AAECAwQFBgcICQoL\",\"ct\":\"dW8371KvDKuf4S53ZhSKJCiFcgxUZvBiuHhwIb6v0iFctSxtER4i4k9NBgVdr1U9iEaxorjS_QUP-xRBY_3UlFxj7cV0tLpepw2LEM6uLkkvKs2ZzedaNvTLA9nCWdMU6NXHYCDD8nFG9D_oPJhVF6Q5j4B29plxz5nZNiYuchRQRD6T-nW_31nHCoXGcMOTsjRc3H1aU6lCnWQAa_dYtWKb5A4BFN3vruYKt04UoEqSE59SGzhB6olvw9CZOTqOfExvQMGs76TrLAuwSRAgqN4-D1TU6T5vdK1i8hr14r1WyzNMAGEOS93n6GbmtwJojz2JxAEvrYiN\"}",
+    "serializedHex": "7b2276223a312c2274223a22653265222c22746f223a22643a52455245524552455245524552455245524552455241222c22736571223a31372c226b6964223a226b5f616b637a4b6d724851365643222c226e223a2241414543417751464267634943516f4c222c226374223a226457383337314b76444b7566345335335a68534b4a436946636778555a7642697548687749623676306946637453787445523469346b394e4267566472315539694561786f726a535f5155502d785242595f33556c46786a37635630744c70657077324c454d36754c6b6b764b73325a7a6564614e76544c41396e4357644d55364e584859434444386e464739445f6f504a6856463651356a34423239706c787a356e5a4e69597563685251524436542d6e575f33316e48436f5847634d4f54736a52633348316155366c436e575141615f645974574b6235413442464e33767275594b743034556f45715345353953477a6842366f6c767739435a4f54714f66457876514d4773373654724c41757753524167714e342d4431545536543576644b31693868723134723157797a4e4d4147454f5339336e3647626d74774a6f6a7a324a784145767259694e227d"
+  },
+  "nonce": {
+    "prefixHex": "a1b2c3d4",
+    "nonces": [
+      {
+        "hex": "a1b2c3d40000000000000000",
+        "b64url": "obLD1AAAAAAAAAAA"
+      },
+      {
+        "hex": "a1b2c3d40000000000000001",
+        "b64url": "obLD1AAAAAAAAAAB"
+      },
+      {
+        "hex": "a1b2c3d40000000000000002",
+        "b64url": "obLD1AAAAAAAAAAC"
+      },
+      {
+        "hex": "a1b2c3d40000000000000003",
+        "b64url": "obLD1AAAAAAAAAAD"
+      }
+    ],
+    "nextCounterAfter4": "4",
+    "maxFramesPerKey": 2147483648,
+    "overflowError": "rekey_required"
+  },
+  "pairing": {
+    "nowMs": 1766000000000,
+    "relay": "wss://relay.example.test/v1/ws/pair",
+    "qr": {
+      "v": 1,
+      "relay": "wss://relay.example.test/v1/ws/pair",
+      "pid": "gYGBgYGBgYGBgYGBgYGBgQ",
+      "offer": "goKCgoKCgoKCgoKCgoKCgg",
+      "hostPub": "e06Qm75__kTEZaIgA31gjuNYl9Me-XLwf3SJLLD3PxM",
+      "hostFp": "0Zvz8IJ4LIe3g_5xNGmK7w",
+      "exp": 1766000300
+    },
+    "qrText": "{\"v\":1,\"relay\":\"wss://relay.example.test/v1/ws/pair\",\"pid\":\"gYGBgYGBgYGBgYGBgYGBgQ\",\"offer\":\"goKCgoKCgoKCgoKCgoKCgg\",\"hostPub\":\"e06Qm75__kTEZaIgA31gjuNYl9Me-XLwf3SJLLD3PxM\",\"hostFp\":\"0Zvz8IJ4LIe3g_5xNGmK7w\",\"exp\":1766000300}",
+    "hostIdentity": {
+      "staticPrivateHex": "1111111111111111111111111111111111111111111111111111111111111111",
+      "staticPublicHex": "7b4e909bbe7ffe44c465a220037d608ee35897d31ef972f07f74892cb0f73f13",
+      "staticPublicKeyHex": "7b4e909bbe7ffe44c465a220037d608ee35897d31ef972f07f74892cb0f73f13",
+      "hostFingerprint": "0Zvz8IJ4LIe3g_5xNGmK7w"
+    },
+    "deviceIdentity": {
+      "name": "Harmony Phone",
+      "staticPrivateHex": "2121212121212121212121212121212121212121212121212121212121212121",
+      "staticPublicHex": "7d34a4815fa6b982535e60af3bd9b49556816080f1641ff81d2b7c8ae8268a44",
+      "staticPublicKeyHex": "7d34a4815fa6b982535e60af3bd9b49556816080f1641ff81d2b7c8ae8268a44"
+    },
+    "ephemerals": {
+      "hostPrivateHex": "1212121212121212121212121212121212121212121212121212121212121212",
+      "hostPublicHex": "052a50773ac8d91773f2dc9662e12f0defe915e415b8a1c8e20a5a3d6ab2b843",
+      "devicePrivateHex": "2222222222222222222222222222222222222222222222222222222222222222",
+      "devicePublicHex": "0faa684ed28867b97f4a6a2dee5df8ce974e76b7018e3f22a1c4cf2678570f20"
+    },
+    "deviceHello": {
+      "v": 1,
+      "t": "pair",
+      "step": "device_hello",
+      "suite": "x25519-hkdf-sha256-aes256gcm-v1",
+      "pairingId": "gYGBgYGBgYGBgYGBgYGBgQ",
+      "deviceStaticPub": "fTSkgV-muYJTXmCvO9m0lVaBYIDxZB_4HSt8iugmikQ",
+      "deviceEphPub": "D6poTtKIZ7l_Smot7l34zpdOdrcBjj8iocTPJnhXDyA",
+      "deviceName": "Harmony Phone",
+      "clientNonce": "cnJycnJycnJycnJycnJycg"
+    },
+    "hostHello": {
+      "v": 1,
+      "t": "pair",
+      "step": "host_hello",
+      "suite": "x25519-hkdf-sha256-aes256gcm-v1",
+      "pairingId": "gYGBgYGBgYGBgYGBgYGBgQ",
+      "hostStaticPub": "e06Qm75__kTEZaIgA31gjuNYl9Me-XLwf3SJLLD3PxM",
+      "hostEphPub": "BSpQdzrI2Rdz8tyWYuEvDe_pFeQVuKHI4gpaPWqyuEM",
+      "hostFp": "0Zvz8IJ4LIe3g_5xNGmK7w",
+      "serverNonce": "cXFxcXFxcXFxcXFxcXFxcQ",
+      "exp": 1766000300,
+      "hostProof": "JaZn8O3xXNT_lcO7Wtvf9mxjHxBvBJf5op71FHxVrkM"
+    },
+    "deviceConfirm": {
+      "v": 1,
+      "t": "pair",
+      "step": "device_confirm",
+      "suite": "x25519-hkdf-sha256-aes256gcm-v1",
+      "pairingId": "gYGBgYGBgYGBgYGBgYGBgQ",
+      "deviceProof": "fO7PaeZuC8CrZyIxYY8GtQyq9snGoBvJJ6S3x-qV5ks"
+    },
+    "sas": "585772",
+    "pairingChannelNoncePrefixHex": "b1b2b3b4",
+    "deviceChannelNoncePrefixHex": "c1c2c3c4",
+    "finish": {
+      "envelope": {
+        "v": 1,
+        "t": "e2e",
+        "to": "pair:gYGBgYGBgYGBgYGBgYGBgQ",
+        "seq": 1,
+        "kid": "p_aCKr_0ynWn0a",
+        "n": "sbKztAAAAAAAAAAA",
+        "ct": "IA5EjfIVoSsOOvhu5YHJUmB3cAsqChdwMLe48n1_QdD5yrQ4di9vZq5AjRlC57xt84HjmkGPjGzbX8DJvKstx34EV0h6LjJ_emvSzeN5-BsxHSgl5CxUytrhjIQ_39gsXHReHRDWuL9wr_oaUw2VhsA6WZ2_9d_CtQeuTbyjXPWzm6Z8JPIxeqnIF_hgOwFtk-Bmki1vQoVNPc1IDGYnr5CdKi6mI3eXeM2gzr9evlIBVBNEYs7n5rCbugjQAorkotUGauQMK_gCG8-GXDUHXTXSlpyQQ60f9teBiEpjIhWx_5HqS8CLKfiU6K5a-PvCG15rplZ1zUzEjGZzLDRaa7OhLi2atQP_m8CiWazj76kf"
+      },
+      "wire": "{\"v\":1,\"t\":\"e2e\",\"to\":\"pair:gYGBgYGBgYGBgYGBgYGBgQ\",\"seq\":1,\"kid\":\"p_aCKr_0ynWn0a\",\"n\":\"sbKztAAAAAAAAAAA\",\"ct\":\"IA5EjfIVoSsOOvhu5YHJUmB3cAsqChdwMLe48n1_QdD5yrQ4di9vZq5AjRlC57xt84HjmkGPjGzbX8DJvKstx34EV0h6LjJ_emvSzeN5-BsxHSgl5CxUytrhjIQ_39gsXHReHRDWuL9wr_oaUw2VhsA6WZ2_9d_CtQeuTbyjXPWzm6Z8JPIxeqnIF_hgOwFtk-Bmki1vQoVNPc1IDGYnr5CdKi6mI3eXeM2gzr9evlIBVBNEYs7n5rCbugjQAorkotUGauQMK_gCG8-GXDUHXTXSlpyQQ60f9teBiEpjIhWx_5HqS8CLKfiU6K5a-PvCG15rplZ1zUzEjGZzLDRaa7OhLi2atQP_m8CiWazj76kf\"}",
+      "deviceId": "g4ODg4ODg4ODg4ODg4ODgw",
+      "deviceName": "Harmony Phone",
+      "innerId": "hISEhISEhISEhISEhISEhA",
+      "innerTs": 1766000000000
+    },
+    "deviceRecord": {
+      "deviceId": "g4ODg4ODg4ODg4ODg4ODgw",
+      "deviceName": "Harmony Phone",
+      "hostFingerprint": "0Zvz8IJ4LIe3g_5xNGmK7w",
+      "hostStaticPub": "e06Qm75__kTEZaIgA31gjuNYl9Me-XLwf3SJLLD3PxM",
+      "relayUrl": "wss://relay.example.test/v1/ws/pair",
+      "relayToken": "oKGio6SlpqeoqaqrrK2ur7CxsrO0tba3uLm6u7y9vr8",
+      "relayTokenHash": "-xxjEHqJDoHTVl8cIzN1MZX5pCefRul9px1rGdBUIrw",
+      "pairedAt": 1766000000000
+    },
+    "pairingMasterKeyHex": "05196b7d84dfcd7200e79f5f5ce1f4e4da1efde143e848abaa784f281505d7be",
+    "hostRecord": {
+      "deviceId": "g4ODg4ODg4ODg4ODg4ODgw",
+      "deviceStaticPub": "fTSkgV-muYJTXmCvO9m0lVaBYIDxZB_4HSt8iugmikQ",
+      "deviceName": "Harmony Phone",
+      "relayTokenHash": "-xxjEHqJDoHTVl8cIzN1MZX5pCefRul9px1rGdBUIrw",
+      "pairedAt": 1766000000000,
+      "status": "active"
+    },
+    "innerPayload": {
+      "deviceId": "g4ODg4ODg4ODg4ODg4ODgw",
+      "relayToken": "oKGio6SlpqeoqaqrrK2ur7CxsrO0tba3uLm6u7y9vr8",
+      "hostFingerprint": "0Zvz8IJ4LIe3g_5xNGmK7w",
+      "deviceName": "Harmony Phone"
+    }
+  },
+  "reconnect": {
+    "hostStaticPrivateHex": "1111111111111111111111111111111111111111111111111111111111111111",
+    "hostStaticPublicHex": "7b4e909bbe7ffe44c465a220037d608ee35897d31ef972f07f74892cb0f73f13",
+    "hostFingerprint": "0Zvz8IJ4LIe3g_5xNGmK7w",
+    "deviceStaticPrivateHex": "2121212121212121212121212121212121212121212121212121212121212121",
+    "deviceStaticPublicHex": "7d34a4815fa6b982535e60af3bd9b49556816080f1641ff81d2b7c8ae8268a44",
+    "deviceId": "g4ODg4ODg4ODg4ODg4ODgw",
+    "deviceName": "Harmony Phone",
+    "hostEphemeralPrivateHex": "1313131313131313131313131313131313131313131313131313131313131313",
+    "hostEphemeralPublicHex": "197fc2c567dc03ee2aadf0ed86681dac24daa76e83ca555875dd3be7376e5306",
+    "deviceEphemeralPrivateHex": "2323232323232323232323232323232323232323232323232323232323232323",
+    "deviceEphemeralPublicHex": "9a4503a98ab10fe8d354c9c42cbd0c9d7944f52e7d14d8ea59775e7dc9e3bf4b",
+    "connId": "hYWFhYWFhYWFhYWFhYWFhQ",
+    "createdAt": 1766000000000,
+    "hostSendNoncePrefixHex": "d1d2d3d4",
+    "deviceSendNoncePrefixHex": "e1e2e3e4",
+    "hostHello": {
+      "v": 1,
+      "t": "hs",
+      "step": "host_hello",
+      "suite": "x25519-hkdf-sha256-aes256gcm-v1",
+      "connId": "hYWFhYWFhYWFhYWFhYWFhQ",
+      "hostStaticPub": "e06Qm75__kTEZaIgA31gjuNYl9Me-XLwf3SJLLD3PxM",
+      "hostEphPub": "GX_CxWfcA-4qrfDthmgdrCTap26DylVYdd075zduUwY",
+      "hostFp": "0Zvz8IJ4LIe3g_5xNGmK7w"
+    },
+    "deviceHello": {
+      "v": 1,
+      "t": "hs",
+      "step": "device_hello",
+      "suite": "x25519-hkdf-sha256-aes256gcm-v1",
+      "connId": "hYWFhYWFhYWFhYWFhYWFhQ",
+      "deviceId": "g4ODg4ODg4ODg4ODg4ODgw",
+      "deviceStaticPub": "fTSkgV-muYJTXmCvO9m0lVaBYIDxZB_4HSt8iugmikQ",
+      "deviceEphPub": "mkUDqYqxD-jTVMnELL0MnXlE9S59FNjqWXdefcnjv0s",
+      "deviceName": "Harmony Phone",
+      "deviceProof": "PfQDJ3DC2rVw_Ti7Vr982xGgsfb_yWU3UUIu79LgSEE"
+    },
+    "hostFinish": {
+      "v": 1,
+      "t": "hs",
+      "step": "finish",
+      "suite": "x25519-hkdf-sha256-aes256gcm-v1",
+      "connId": "hYWFhYWFhYWFhYWFhYWFhQ",
+      "kid": "k_9Bw7MCbmbuFX",
+      "hostProof": "TW2OhNBiDuVAHG_2qxGgPr_nmHhpZTDXg03Hw5VIc0o"
+    },
+    "kid": "k_9Bw7MCbmbuFX",
+    "requestKeyHex": "c3109dabe09c2a88f6cc87723e3ba73b45b3fb3a02437aa34303008950d0aec2",
+    "responseKeyHex": "02f83ae5279a63ab9c00fc3e703b049a5784a30803396ee4c8ab882a6466802a",
+    "hostProofKeyHex": "996641bbb5e61e6677c11e7576738ed8579a557b8fef88864fa7b063d08d0ad4",
+    "deviceProofKeyHex": "09ef98018a91f7fb3a5c646b699e4d922920311846c1634f538f78a3d80ae4bd",
+    "deviceRequestFrame": {
+      "envelope": {
+        "v": 1,
+        "t": "e2e",
+        "to": "d:g4ODg4ODg4ODg4ODg4ODgw",
+        "seq": 1,
+        "kid": "k_9Bw7MCbmbuFX",
+        "n": "4eLj5AAAAAAAAAAA",
+        "ct": "7YCikBd4vhw1PttVw4okqu0IArtOkH_TYmokhB5OHsEfFvFyFH8pKR0yDCKe6eQzX1ASQXKdRElE1JBM8S4_Tv3A4EAdHn0YsQFtLHB3KQdm74NoJ8LKw_T_oQlzpLc7pbaGaMeDdSfSKTfIf0qjKFlgYtQjTwpmFw"
+      },
+      "wire": "{\"v\":1,\"t\":\"e2e\",\"to\":\"d:g4ODg4ODg4ODg4ODg4ODgw\",\"seq\":1,\"kid\":\"k_9Bw7MCbmbuFX\",\"n\":\"4eLj5AAAAAAAAAAA\",\"ct\":\"7YCikBd4vhw1PttVw4okqu0IArtOkH_TYmokhB5OHsEfFvFyFH8pKR0yDCKe6eQzX1ASQXKdRElE1JBM8S4_Tv3A4EAdHn0YsQFtLHB3KQdm74NoJ8LKw_T_oQlzpLc7pbaGaMeDdSfSKTfIf0qjKFlgYtQjTwpmFw\"}",
+      "inner": {
+        "v": 1,
+        "id": "kZGRkZGRkZGRkZGRkZGRkQ",
+        "kind": "req",
+        "method": "session.list",
+        "params": {},
+        "ts": 1766000000000
+      }
+    },
+    "hostResponseFrame": {
+      "envelope": {
+        "v": 1,
+        "t": "e2e",
+        "to": "d:g4ODg4ODg4ODg4ODg4ODgw",
+        "seq": 1,
+        "kid": "k_9Bw7MCbmbuFX",
+        "n": "0dLT1AAAAAAAAAAA",
+        "ct": "rlaERLZfn7lxrmPP5LTITO_lCjrCeqbLJNtP4e64aRhN9JV-FE0MwB_Rx1vMxdiVBacQ7GlFOCf59oXvtwqF-1TuCwW-htAtrn9ix1nr_iZZRq3leItKu6I54pLLweqdoUnnIBGks1n9qSX-XHb_-NFRQeTNEj40AUytN7-GB1fZkwSFIvHU"
+      },
+      "wire": "{\"v\":1,\"t\":\"e2e\",\"to\":\"d:g4ODg4ODg4ODg4ODg4ODgw\",\"seq\":1,\"kid\":\"k_9Bw7MCbmbuFX\",\"n\":\"0dLT1AAAAAAAAAAA\",\"ct\":\"rlaERLZfn7lxrmPP5LTITO_lCjrCeqbLJNtP4e64aRhN9JV-FE0MwB_Rx1vMxdiVBacQ7GlFOCf59oXvtwqF-1TuCwW-htAtrn9ix1nr_iZZRq3leItKu6I54pLLweqdoUnnIBGks1n9qSX-XHb_-NFRQeTNEj40AUytN7-GB1fZkwSFIvHU\"}",
+      "inner": {
+        "v": 1,
+        "id": "kZGRkZGRkZGRkZGRkZGRkQ",
+        "kind": "res",
+        "ok": true,
+        "result": {
+          "items": [],
+          "nextCursor": null
+        },
+        "ts": 1766000000000
+      }
+    },
+    "decryptedOnHost": {
+      "v": 1,
+      "id": "kZGRkZGRkZGRkZGRkZGRkQ",
+      "kind": "req",
+      "method": "session.list",
+      "params": {},
+      "ts": 1766000000000
+    },
+    "decryptedOnDevice": {
+      "v": 1,
+      "id": "kZGRkZGRkZGRkZGRkZGRkQ",
+      "kind": "res",
+      "ok": true,
+      "result": {
+        "items": [],
+        "nextCursor": null
+      },
+      "ts": 1766000000000
+    }
+  }
+}

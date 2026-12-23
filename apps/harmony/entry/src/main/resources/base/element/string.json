@@ -1,0 +1,10 @@
+{
+  "string": [
+    { "name": "module_desc", "value": "DSH Mobile 主模块" },
+    { "name": "ability_desc", "value": "DSH Mobile" },
+    { "name": "EntryAbility_label", "value": "DSH Mobile" },
+    { "name": "perm_internet", "value": "用于通过 TLS/WSS 连接中继，收发端到端加密的会话消息" },
+    { "name": "perm_network_info", "value": "用于读取本机局域网地址，实现局域网内设备直连" },
+    { "name": "perm_microphone", "value": "仅用于录制语音转写音频（16kHz 单声道 WAV，最长 60 秒）" }
+  ]
+}

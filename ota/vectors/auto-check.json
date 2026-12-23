@@ -1,0 +1,17 @@
+{
+  "schema": "dshmobile-ota-vectors-v1",
+  "kind": "auto-check",
+  "description": "isAutoCheckDue(nowMs, launchedAtMs, lastCheckAtMs, frequency, startupDelayMs, checkedThisLaunch) vectors. Defaults: daily, startupDelayMs=3000, wifiOnly=true, betaChannel=false.",
+  "cases": [
+    { "id": "before_startup_delay", "nowMs": 1001000, "launchedAtMs": 1000000, "lastCheckAtMs": null, "frequency": "daily", "startupDelayMs": 3000, "checkedThisLaunch": false, "expected": false },
+    { "id": "daily_first_check_after_delay", "nowMs": 1003000, "launchedAtMs": 1000000, "lastCheckAtMs": null, "frequency": "daily", "startupDelayMs": 3000, "checkedThisLaunch": false, "expected": true },
+    { "id": "launch_first_time", "nowMs": 1003000, "launchedAtMs": 1000000, "lastCheckAtMs": null, "frequency": "launch", "startupDelayMs": 3000, "checkedThisLaunch": false, "expected": true },
+    { "id": "launch_already_checked", "nowMs": 1003000, "launchedAtMs": 1000000, "lastCheckAtMs": 1003000, "frequency": "launch", "startupDelayMs": 3000, "checkedThisLaunch": true, "expected": false },
+    { "id": "off_never", "nowMs": 99999999, "launchedAtMs": 1000000, "lastCheckAtMs": null, "frequency": "off", "startupDelayMs": 3000, "checkedThisLaunch": false, "expected": false },
+    { "id": "daily_before_24h", "nowMs": 96400009, "launchedAtMs": 1000000, "lastCheckAtMs": 10000010, "frequency": "daily", "startupDelayMs": 3000, "checkedThisLaunch": false, "expected": false },
+    { "id": "daily_at_24h", "nowMs": 96400010, "launchedAtMs": 1000000, "lastCheckAtMs": 10000010, "frequency": "daily", "startupDelayMs": 3000, "checkedThisLaunch": false, "expected": true },
+    { "id": "weekly_before_7d", "nowMs": 614800009, "launchedAtMs": 1000000, "lastCheckAtMs": 10000010, "frequency": "weekly", "startupDelayMs": 3000, "checkedThisLaunch": false, "expected": false },
+    { "id": "weekly_at_7d", "nowMs": 614800010, "launchedAtMs": 1000000, "lastCheckAtMs": 10000010, "frequency": "weekly", "startupDelayMs": 3000, "checkedThisLaunch": false, "expected": true },
+    { "id": "clock_rollback_rechecks", "nowMs": 1005000, "launchedAtMs": 1000000, "lastCheckAtMs": 1010000, "frequency": "daily", "startupDelayMs": 3000, "checkedThisLaunch": false, "expected": true }
+  ]
+}

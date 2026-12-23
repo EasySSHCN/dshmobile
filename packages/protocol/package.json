@@ -1,0 +1,39 @@
+{
+  "name": "@dsh-mobile/protocol",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "DshMobile protocol v1 + E2E crypto (internal package, not published to npm)",
+  "license": "MIT",
+  "engines": {
+    "node": ">=24"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": "./dist/index.js",
+    "./vectors/v1.json": "./vectors/v1.json",
+    "./vectors/v2-pake.json": "./vectors/v2-pake.json",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist/",
+    "vectors/",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "build:test": "tsc -p tsconfig.test.json",
+    "test": "npm run build:test && node --test \"test-dist/test/*.test.js\"",
+    "vectors": "npm run build && node scripts/generate-vectors.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^7.1.2"
+  },
+  "dependencies": {
+    "@cipherman/pake-js": "0.1.1",
+    "@noble/curves": "1.9.7"
+  }
+}

@@ -1,0 +1,73 @@
+{
+  "schema": "dshmobile-ota-vectors-v1",
+  "kind": "verify-errors",
+  "description": "Download/APK verification and network/HTTP error vectors for client ports.",
+  "packageCases": [
+    {
+      "id": "package_ok",
+      "variant": { "size": 150, "sha256": "b31785472523a0a1e5195ff706778ddc0f497cf30ad835286d69d895109ef98f" },
+      "actual": { "actualSize": 150, "actualSha256": "b31785472523a0a1e5195ff706778ddc0f497cf30ad835286d69d895109ef98f" },
+      "expected": { "ok": true, "reason": null }
+    },
+    {
+      "id": "package_size_mismatch",
+      "variant": { "size": 150, "sha256": "b31785472523a0a1e5195ff706778ddc0f497cf30ad835286d69d895109ef98f" },
+      "actual": { "actualSize": 149, "actualSha256": "b31785472523a0a1e5195ff706778ddc0f497cf30ad835286d69d895109ef98f" },
+      "expected": { "ok": false, "reason": "SIZE_MISMATCH", "messageKey": "size_mismatch" }
+    },
+    {
+      "id": "package_sha256_mismatch",
+      "variant": { "size": 150, "sha256": "b31785472523a0a1e5195ff706778ddc0f497cf30ad835286d69d895109ef98f" },
+      "actual": { "actualSize": 150, "actualSha256": "0000000000000000000000000000000000000000000000000000000000000000" },
+      "expected": { "ok": false, "reason": "SHA256_MISMATCH", "messageKey": "sha256_mismatch" }
+    }
+  ],
+  "androidPackageCases": [
+    {
+      "id": "android_apk_ok",
+      "variant": { "version": "0.2.2", "versionCode": 2 },
+      "expected": { "packageName": "com.dshmobile.app", "signingCertSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" },
+      "actual": { "packageName": "com.dshmobile.app", "versionCode": 2, "versionName": "0.2.2", "signingCertSha256": "aa:aa:aa:aa:aa:aa:aa:aa:aa:aa:aa:aa:aa:aa:aa:aa:aa:aa:aa:aa:aa:aa:aa:aa:aa:aa:aa:aa:aa:aa:aa:aa" },
+      "expectedResult": { "ok": true, "reason": null }
+    },
+    {
+      "id": "android_package_name_mismatch",
+      "variant": { "version": "0.2.2", "versionCode": 2 },
+      "expected": { "packageName": "com.dshmobile.app", "signingCertSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" },
+      "actual": { "packageName": "com.other.app", "versionCode": 2, "versionName": "0.2.2", "signingCertSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" },
+      "expectedResult": { "ok": false, "reason": "ANDROID_PACKAGE_NAME_MISMATCH", "messageKey": "android_package_name_mismatch" }
+    },
+    {
+      "id": "android_signing_cert_mismatch",
+      "variant": { "version": "0.2.2", "versionCode": 2 },
+      "expected": { "packageName": "com.dshmobile.app", "signingCertSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" },
+      "actual": { "packageName": "com.dshmobile.app", "versionCode": 2, "versionName": "0.2.2", "signingCertSha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb" },
+      "expectedResult": { "ok": false, "reason": "ANDROID_SIGNING_CERT_MISMATCH", "messageKey": "android_signing_cert_mismatch" }
+    },
+    {
+      "id": "android_version_code_mismatch",
+      "variant": { "version": "0.2.2", "versionCode": 2 },
+      "expected": { "packageName": "com.dshmobile.app", "signingCertSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" },
+      "actual": { "packageName": "com.dshmobile.app", "versionCode": 3, "versionName": "0.2.2", "signingCertSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" },
+      "expectedResult": { "ok": false, "reason": "ANDROID_VERSION_CODE_MISMATCH", "messageKey": "android_version_code_mismatch" }
+    },
+    {
+      "id": "android_version_name_mismatch",
+      "variant": { "version": "0.2.2", "versionCode": 2 },
+      "expected": { "packageName": "com.dshmobile.app", "signingCertSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" },
+      "actual": { "packageName": "com.dshmobile.app", "versionCode": 2, "versionName": "0.2.3", "signingCertSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" },
+      "expectedResult": { "ok": false, "reason": "ANDROID_VERSION_NAME_MISMATCH", "messageKey": "android_version_name_mismatch" }
+    }
+  ],
+  "networkCases": [
+    { "wifiOnly": true, "networkType": "wifi", "expected": { "ok": true, "reason": null } },
+    { "wifiOnly": true, "networkType": "cellular", "expected": { "ok": false, "reason": "WIFI_REQUIRED", "messageKey": "wifi_required" } },
+    { "wifiOnly": true, "networkType": "ethernet", "expected": { "ok": false, "reason": "WIFI_REQUIRED", "messageKey": "wifi_required" } },
+    { "wifiOnly": false, "networkType": "cellular", "expected": { "ok": true, "reason": null } },
+    { "wifiOnly": false, "networkType": "none", "expected": { "ok": false, "reason": "NETWORK_ERROR", "messageKey": "network_error" } }
+  ],
+  "httpCases": [
+    { "status": 404, "expected": { "status": "CHECK_FAILED", "ok": false, "reason": "HTTP_NOT_FOUND", "messageKey": "http_not_found" } },
+    { "status": 500, "expected": { "status": "CHECK_FAILED", "ok": false, "reason": "HTTP_ERROR", "messageKey": "http_error", "messageVars": { "status": 500 } } }
+  ]
+}

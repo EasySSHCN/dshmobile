@@ -1,0 +1,153 @@
+{
+  "schema": "dshmobile-ota-vectors-v1",
+  "kind": "protocol-gate",
+  "description": "evaluateProtocolGate(app, compat, gateway, flow) vectors. compat = current APP build's manifest compatibility declaration {minGatewayVersion, protocolRange}. gateway.protocolRange/minAppVersionCode are optional additive fields; when absent the signed manifest's compatibility window is used. Handshake cases map errorCode=version_unsupported.",
+  "cases": [
+    {
+      "id": "new_app_new_gateway_data_ok",
+      "app": { "version": "0.2.2", "versionCode": 4, "protocolSupport": [1, 2] },
+      "compat": { "minGatewayVersion": "0.2.1", "protocolRange": { "app": [1, 2], "gateway": [1, 2] } },
+      "gateway": { "version": "0.2.1" },
+      "flow": "data",
+      "expected": { "allowed": true, "code": "OK", "selectedProtocol": 1, "degraded": false }
+    },
+    {
+      "id": "new_app_new_gateway_pair_pake_v2",
+      "app": { "version": "0.2.2", "versionCode": 4, "protocolSupport": [1, 2] },
+      "compat": { "minGatewayVersion": "0.2.1", "protocolRange": { "app": [1, 2], "gateway": [1, 2] } },
+      "gateway": { "version": "0.2.1" },
+      "flow": "pair",
+      "expected": { "allowed": true, "code": "OK", "selectedProtocol": 2, "pairingMode": "pake_v2", "degraded": false }
+    },
+    {
+      "id": "new_app_old_gateway_0_2_0_blocked",
+      "app": { "version": "0.2.2", "versionCode": 4, "protocolSupport": [1, 2] },
+      "compat": { "minGatewayVersion": "0.2.1", "protocolRange": { "app": [1, 2], "gateway": [1, 2] } },
+      "gateway": { "version": "0.2.0" },
+      "flow": "data",
+      "expected": { "allowed": false, "code": "GATEWAY_VERSION_TOO_OLD", "reason": "GATEWAY_VERSION_TOO_OLD", "messageKey": "gateway_version_too_old", "wireCode": null }
+    },
+    {
+      "id": "new_app_gateway_version_missing",
+      "app": { "version": "0.2.2", "versionCode": 4, "protocolSupport": [1, 2] },
+      "compat": { "minGatewayVersion": "0.2.1", "protocolRange": { "app": [1, 2], "gateway": [1, 2] } },
+      "gateway": {},
+      "flow": "data",
+      "expected": { "allowed": false, "code": "GATEWAY_VERSION_UNAVAILABLE", "reason": "GATEWAY_VERSION_UNAVAILABLE", "messageKey": "gateway_version_unavailable", "wireCode": null }
+    },
+    {
+      "id": "new_app_gateway_v1_only_data_ok",
+      "app": { "version": "0.2.2", "versionCode": 4, "protocolSupport": [1, 2] },
+      "compat": { "minGatewayVersion": "0.2.1", "protocolRange": { "app": [1, 2], "gateway": [1, 2] } },
+      "gateway": { "version": "0.2.1", "protocolRange": [1, 1] },
+      "flow": "data",
+      "expected": { "allowed": true, "code": "OK", "selectedProtocol": 1, "degraded": false }
+    },
+    {
+      "id": "new_app_gateway_v1_only_pair_degraded",
+      "app": { "version": "0.2.2", "versionCode": 4, "protocolSupport": [1, 2] },
+      "compat": { "minGatewayVersion": "0.2.1", "protocolRange": { "app": [1, 2], "gateway": [1, 2] } },
+      "gateway": { "version": "0.2.1", "protocolRange": [1, 1] },
+      "flow": "pair",
+      "expected": { "allowed": true, "code": "OK", "selectedProtocol": 1, "pairingMode": "legacy_v1_qr", "degraded": true, "noticeKey": "pairing_degraded" }
+    },
+    {
+      "id": "old_app_v1_only_new_gateway_backward_compatible",
+      "app": { "version": "0.2.1", "versionCode": 3, "protocolSupport": [1, 1] },
+      "compat": { "minGatewayVersion": "0.2.1", "protocolRange": { "app": [1, 1], "gateway": [1, 1] } },
+      "gateway": { "version": "0.2.5", "protocolRange": [1, 2] },
+      "flow": "data",
+      "expected": { "allowed": true, "code": "OK", "selectedProtocol": 1, "degraded": false }
+    },
+    {
+      "id": "new_app_v2_only_vs_gateway_v1_only_gateway_old",
+      "app": { "version": "0.3.0", "versionCode": 6, "protocolSupport": [2, 2] },
+      "compat": { "minGatewayVersion": "0.2.1", "protocolRange": { "app": [2, 2], "gateway": [2, 2] } },
+      "gateway": { "version": "0.2.1", "protocolRange": [1, 1] },
+      "flow": "data",
+      "expected": { "allowed": false, "code": "PROTOCOL_GATEWAY_OLD", "reason": "PROTOCOL_GATEWAY_OLD", "messageKey": "protocol_gateway_old", "wireCode": "version_unsupported" }
+    },
+    {
+      "id": "old_app_v1_only_vs_new_gateway_v2_only_app_old",
+      "app": { "version": "0.2.1", "versionCode": 3, "protocolSupport": [1, 1] },
+      "compat": { "minGatewayVersion": "0.2.1", "protocolRange": { "app": [1, 1], "gateway": [1, 1] } },
+      "gateway": { "version": "0.2.5", "protocolRange": [2, 2] },
+      "flow": "data",
+      "expected": { "allowed": false, "code": "PROTOCOL_APP_OLD", "reason": "PROTOCOL_APP_OLD", "messageKey": "protocol_app_old", "wireCode": "version_unsupported" }
+    },
+    {
+      "id": "gateway_min_app_version_code_blocks_app",
+      "app": { "version": "0.2.2", "versionCode": 4, "protocolSupport": [1, 2] },
+      "compat": { "minGatewayVersion": "0.2.1", "protocolRange": { "app": [1, 2], "gateway": [1, 2] } },
+      "gateway": { "version": "0.2.1", "minAppVersionCode": 5 },
+      "flow": "data",
+      "expected": { "allowed": false, "code": "APP_VERSION_TOO_OLD", "reason": "APP_VERSION_TOO_OLD", "messageKey": "app_version_too_old", "wireCode": null }
+    },
+    {
+      "id": "both_v2_only_data_not_defined_in_0_2_x",
+      "app": { "version": "0.3.0", "versionCode": 6, "protocolSupport": [2, 2] },
+      "compat": { "minGatewayVersion": "0.2.1", "protocolRange": { "app": [2, 2], "gateway": [2, 2] } },
+      "gateway": { "version": "0.3.0", "protocolRange": [2, 2] },
+      "flow": "data",
+      "expected": { "allowed": false, "code": "PROTOCOL_INCOMPATIBLE", "reason": "PROTOCOL_INCOMPATIBLE", "messageKey": "protocol_incompatible", "wireCode": "version_unsupported" }
+    },
+    {
+      "id": "both_v2_only_pair_ok",
+      "app": { "version": "0.3.0", "versionCode": 6, "protocolSupport": [2, 2] },
+      "compat": { "minGatewayVersion": "0.2.1", "protocolRange": { "app": [2, 2], "gateway": [2, 2] } },
+      "gateway": { "version": "0.3.0", "protocolRange": [2, 2] },
+      "flow": "pair",
+      "expected": { "allowed": true, "code": "OK", "selectedProtocol": 2, "pairingMode": "pake_v2", "degraded": false }
+    },
+    {
+      "id": "gateway_declared_protocol_range_invalid",
+      "app": { "version": "0.2.2", "versionCode": 4, "protocolSupport": [1, 2] },
+      "compat": { "minGatewayVersion": "0.2.1", "protocolRange": { "app": [1, 2], "gateway": [1, 2] } },
+      "gateway": { "version": "0.2.1", "protocolRange": [0, 2] },
+      "flow": "data",
+      "expected": { "allowed": false, "code": "PROTOCOL_INCOMPATIBLE", "reason": "PROTOCOL_INCOMPATIBLE", "messageKey": "protocol_incompatible", "wireCode": "version_unsupported" }
+    },
+    {
+      "id": "old_app_new_gateway_min_app_version_code_blocks",
+      "app": { "version": "0.2.1", "versionCode": 3, "protocolSupport": [1, 1] },
+      "compat": { "minGatewayVersion": "0.2.1", "protocolRange": { "app": [1, 1], "gateway": [1, 1] } },
+      "gateway": { "version": "0.2.5", "protocolRange": [1, 2], "minAppVersionCode": 4 },
+      "flow": "data",
+      "expected": { "allowed": false, "code": "APP_VERSION_TOO_OLD", "reason": "APP_VERSION_TOO_OLD", "messageKey": "app_version_too_old", "wireCode": null }
+    }
+  ],
+  "handshakeCases": [
+    {
+      "id": "pair_v2_rejected_fallback_to_v1",
+      "errorCode": "version_unsupported",
+      "commonRange": [1, 2],
+      "flow": "pair",
+      "attemptedVersion": 2,
+      "expected": { "handled": true, "allowed": false, "code": "DEGRADE_TO_V1", "retryWith": 1, "degraded": true, "messageKey": "pairing_degraded" }
+    },
+    {
+      "id": "pair_v2_rejected_no_v1_blocked",
+      "errorCode": "version_unsupported",
+      "commonRange": [2, 2],
+      "flow": "pair",
+      "attemptedVersion": 2,
+      "expected": { "handled": true, "allowed": false, "code": "PROTOCOL_INCOMPATIBLE", "wireCode": "version_unsupported", "messageKey": "protocol_incompatible" }
+    },
+    {
+      "id": "data_v1_rejected_blocked",
+      "errorCode": "version_unsupported",
+      "commonRange": [1, 2],
+      "flow": "data",
+      "attemptedVersion": 1,
+      "expected": { "handled": true, "allowed": false, "code": "PROTOCOL_INCOMPATIBLE", "wireCode": "version_unsupported", "messageKey": "protocol_incompatible" }
+    },
+    {
+      "id": "other_error_unhandled",
+      "errorCode": "invalid_argument",
+      "commonRange": [1, 2],
+      "flow": "data",
+      "attemptedVersion": 1,
+      "expected": { "handled": false }
+    }
+  ]
+}

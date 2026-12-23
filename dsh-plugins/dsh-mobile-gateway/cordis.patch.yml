@@ -1,0 +1,6 @@
+- insert:
+    - id: dsh-mobile-gateway
+      name: '@dsh-shot/dshmobile-gateway'
+      config:
+        profileId: default
+        relayUrl: 'wss://gz.trae.show/dsh-mobile'

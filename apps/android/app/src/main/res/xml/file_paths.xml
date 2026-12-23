@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- OTA 阶段 FileProvider 路径：仅暴露应用私有 filesDir/ota/（已校验的 APK）；不暴露 cache/外部存储/其他目录。 -->
+<paths xmlns:android="http://schemas.android.com/apk/res/android">
+    <files-path
+        name="ota_apk"
+        path="ota/" />
+</paths>

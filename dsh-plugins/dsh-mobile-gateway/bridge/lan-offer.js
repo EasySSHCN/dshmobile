@@ -1,0 +1,191 @@
+/**
+ * lan-offer.ts：`t:"lan"` 候选广播帧（设计项：relay 白名单 +1，relay 只透不解析）。
+ *
+ * 帧契约与 M1 手机侧 `LanTransportLogic.parseLanOfferFrame` / `validateLanCandidate`
+ * 逐字段对齐（bridge 单测锁定同形状）：
+ *   {"v":1,"t":"lan","step":"lan_offer",
+ *    "payload":{addr,port,family,type,gen,ttlMs,tokenHint}}
+ * 候选只走 relay 信令通道（`lan` 帧不出现在直连通道，M1 白名单一致）。
+ * 0.3.0 阶段：预留字段填值 —— type 扩 "srflx"、priority/relatedAddr 显式携带、
+ * ICE 凭据 wire 键走设计稿 §2.1 下划线形（ice_ufrag/ice_pwd；camelCase 为手机侧容错）。
+ */
+import os from 'node:os';
+import { isIP } from 'node:net';
+export const LAN_FRAME_TYPE = 'lan';
+export const LAN_STEP_OFFER = 'lan_offer';
+/** 候选 TTL（M1 LAN_OFFER_TTL_DEFAULT_MS 同值；上限 60000 同 M1 LAN_OFFER_TTL_MAX_MS）。 */
+export const LAN_OFFER_TTL_MS = 30_000;
+export const LAN_OFFER_TTL_MAX_MS = 60_000;
+/** RFC8445 语义显式优先级：host > srflx（relay 候选 阶段 批次，本件不产）。 */
+export const LAN_PRIORITY_HOST = 1000;
+export const LAN_PRIORITY_SRFLX = 500;
+/**
+ * 直连方案 方案 D：srflx 候选的外部端口 = 显式端口映射 62308/TCP → bridge 监听端口。
+ * 该端口不随观测到的 relay 出站源端口变化（源端口是 OS 临时端口，不能当候选）。
+ */
+export const LAN_SRFLX_PUBLIC_PORT = 62308;
+function isIpv4(value) {
+    const parts = value.split('.');
+    if (parts.length !== 4)
+        return false;
+    return parts.every((part) => /^\d{1,3}$/.test(part) && Number.parseInt(part, 10) <= 255 && !/^0\d/.test(part));
+}
+function isUsableCandidate(addr, ip) {
+    if (ip === '127.0.0.1' || ip === '::1' || ip === 'localhost')
+        return false;
+    if (ip.startsWith('169.254.'))
+        return false; // link-local IPv4
+    const lower = ip.toLowerCase();
+    if (lower.startsWith('fe80'))
+        return false; // link-local IPv6
+    if (lower.startsWith('f'))
+        return false; // fc00::/7 (ULA) 与 fec0:: 与组播——保守过滤，一期 LAN 候选以 IPv4 为主
+    return isIpv4(ip) || ip.includes(':');
+}
+/**
+ * Enumerate candidate addresses (design doc §2.2: non-loopback/non-link-local
+ * global unicast). With an explicit `advertiseIps` whitelist that list is
+ * authoritative (multi-NIC machines pick which addresses to advertise; also
+ * lets tests inject deterministic addresses). Otherwise all usable addresses
+ * from `os.networkInterfaces` are advertised.
+ */
+export function enumerateLanCandidates(port, options = {}) {
+    if (!Number.isInteger(port) || port < 1 || port > 65535)
+        return [];
+    const whitelist = options.advertiseIps ?? [];
+    if (whitelist.length > 0) {
+        const out = [];
+        const seen = new Set();
+        for (const addr of whitelist) {
+            if (seen.has(addr))
+                continue;
+            seen.add(addr);
+            out.push({
+                addr,
+                port,
+                family: addr.includes(':') ? 'ipv6' : 'ipv4',
+                type: 'host',
+                gen: 0, // caller stamps the generation
+                ttlMs: LAN_OFFER_TTL_MS,
+                tokenHint: '', // caller stamps the hint
+            });
+        }
+        return out;
+    }
+    const interfaces = options.interfaces ?? os.networkInterfaces;
+    const out = [];
+    const seen = new Set();
+    for (const list of Object.values(interfaces())) {
+        if (!Array.isArray(list))
+            continue;
+        for (const info of list) {
+            if (info.internal)
+                continue;
+            if (!isUsableCandidate(info.address, info.address))
+                continue;
+            if (seen.has(info.address))
+                continue;
+            seen.add(info.address);
+            out.push({
+                addr: info.address,
+                port,
+                family: info.family === 'IPv6' ? 'ipv6' : 'ipv4',
+                type: 'host',
+                gen: 0, // caller stamps the generation
+                ttlMs: LAN_OFFER_TTL_MS,
+                tokenHint: '', // caller stamps the hint
+            });
+        }
+    }
+    return out;
+}
+/** Build one `t:"lan"` lan_offer signalling frame (JSON object; caller stringifies). */
+export function buildLanOfferFrame(base, gen, tokenHint) {
+    const payload = {
+        addr: base.addr,
+        port: base.port,
+        family: base.family,
+        type: base.type,
+        gen,
+        ttlMs: LAN_OFFER_TTL_MS,
+        tokenHint,
+    };
+    if (base.type === 'srflx') {
+        payload.priority = base.priority ?? LAN_PRIORITY_SRFLX;
+        payload.relatedAddr = base.relatedAddr ?? '';
+        // ICE 凭据 wire 键 = 设计稿 §2.1 下划线形（M1 parseLanOfferFrame 主分支）。
+        payload.ice_ufrag = base.iceUfrag ?? '';
+        payload.ice_pwd = base.icePwd ?? '';
+    }
+    else if (base.priority !== undefined) {
+        payload.priority = base.priority;
+    }
+    return {
+        v: 1,
+        t: LAN_FRAME_TYPE,
+        step: LAN_STEP_OFFER,
+        payload,
+    };
+}
+/**
+ * 直连方案 方案 D：校验 relay 在 bridge.welcome 中回传的 observedPublicIp。
+ * 只接受合法 IP 字面量；拒绝未指定/回环/链路本地/组播地址（这些不可能是公网可达候选）。
+ * 不含端口——端口恒用 LAN_SRFLX_PUBLIC_PORT（62308，显式端口映射）。
+ */
+export function parseObservedPublicIp(value) {
+    if (typeof value !== 'string')
+        return undefined;
+    const ip = value.trim();
+    if (ip.length === 0 || ip.length > 64)
+        return undefined;
+    const version = isIP(ip);
+    if (version === 0)
+        return undefined;
+    if (version === 4) {
+        if (ip === '0.0.0.0' || ip.startsWith('127.') || ip.startsWith('169.254.'))
+            return undefined;
+        const first = Number.parseInt(ip.split('.')[0] ?? '', 10);
+        if (first >= 224)
+            return undefined; // multicast / reserved
+    }
+    else {
+        const lower = ip.toLowerCase();
+        if (lower === '::' || lower === '::1' || lower.startsWith('fe80') || lower.startsWith('ff'))
+            return undefined;
+    }
+    return ip;
+}
+/**
+ * 直连方案 方案 D：用 relay 观测到的公网 IP + 显式映射端口 62308 生成 srflx 候选。
+ * 观测值非法时返回 undefined（不产半截候选）；priority 恒为 LAN_PRIORITY_SRFLX（低于 host）。
+ */
+export function buildObservedSrflxCandidate(observedIp, localBaseAddr, credentials) {
+    const ip = parseObservedPublicIp(observedIp);
+    if (ip === undefined)
+        return undefined;
+    return buildSrflxLanCandidate({ family: isIP(ip) === 6 ? 'ipv6' : 'ipv4', addr: ip, port: LAN_SRFLX_PUBLIC_PORT }, localBaseAddr, credentials);
+}
+/**
+ * 0.3.0 阶段：经 STUN 探测得到的 srflx 候选构造（值直接填一期预留字段）。
+ * mapped 非法时返回 undefined（不产半截候选，与手机侧 srflxCandidateFromStun 同口径）。
+ */
+export function buildSrflxLanCandidate(mapped, localBaseAddr, credentials) {
+    if (!Number.isInteger(mapped.port) || mapped.port < 1 || mapped.port > 65535)
+        return undefined;
+    if (typeof mapped.addr !== 'string' || mapped.addr.length === 0)
+        return undefined;
+    if (mapped.addr.startsWith('127.') || mapped.addr === '::1')
+        return undefined;
+    if (mapped.addr.startsWith('169.254.'))
+        return undefined;
+    return {
+        addr: mapped.addr,
+        port: mapped.port,
+        family: mapped.family,
+        type: 'srflx',
+        priority: LAN_PRIORITY_SRFLX,
+        relatedAddr: localBaseAddr,
+        iceUfrag: credentials.ufrag,
+        icePwd: credentials.pwd,
+    };
+}

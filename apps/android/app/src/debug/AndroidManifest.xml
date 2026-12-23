@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  debug-only manifest overlay: attach the debug-only networkSecurityConfig.
+  Only debug builds merge this file; src/main (and therefore release) keeps
+  android:usesCleartextTraffic="false" with no networkSecurityConfig.
+  The config allows cleartext ONLY for 127.0.0.1 / localhost (USB adb reverse
+  local transport); every other domain stays cleartext-disallowed.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application android:networkSecurityConfig="@xml/network_security_config" />
+</manifest>

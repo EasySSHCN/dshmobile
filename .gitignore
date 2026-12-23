@@ -1,0 +1,114 @@
+# DshMobile public repository boundary
+# Only the public source whitelist is tracked. Local credentials, certificates,
+# build outputs, caches and private deployment metadata stay out of Git.
+
+# ---- sensitive directories / local state (any depth) ----
+secrets/
+**/secrets/
+secrets-vault/
+**/secrets-vault/
+HarmonyCerts/
+**/HarmonyCerts/
+evidence/
+**/evidence/
+phone-sessions/
+**/phone-sessions/
+probe/
+**/probe/
+tmp/
+**/tmp/
+reqpool/
+**/reqpool/
+logs/
+**/logs/
+verify-out/
+**/verify-out/
+test-fixtures/
+**/test-fixtures/
+
+# ---- internal-only trees (root-anchored: public component scripts and
+#      the gateway's public src/e2e modules are part of the source release) ----
+/docs/
+**/deploy/
+/e2e/
+/vendor/
+/scripts/
+
+# ---- local QA / harness / design tooling ----
+apps/harmony/design/
+apps/harmony/test/
+apps/android/scripts/
+**/test/
+**/tests/
+**/androidTest/
+
+# ---- build outputs, caches, toolchain state ----
+node_modules/
+**/node_modules/
+dist/
+**/dist/
+test-dist/
+**/test-dist/
+build/
+**/build/
+.gradle/
+**/.gradle/
+.kotlin/
+**/.kotlin/
+.cxx/
+**/.cxx/
+.hvigor/
+**/.hvigor/
+.ohos/
+**/.ohos/
+.test-cache/
+**/.test-cache/
+oh_modules/
+**/oh_modules/
+.idea/
+**/.idea/
+.sign/
+**/.sign/
+local.properties
+**/local.properties
+*.iml
+**/*.iml
+*.tsbuildinfo
+**/*.tsbuildinfo
+*.hap
+*.apk
+*.aab
+# OTA placeholder packages are public schema fixtures, not release build outputs.
+!ota/samples/placeholders/files/**
+!ota/production-samples/placeholders/files/**
+*.so
+*.dll
+*.exe
+*.class
+*.pyc
+__pycache__/
+**/__pycache__/
+**/releases/
+
+# ---- logs and raw evidence ----
+*.log
+**/*.log
+
+# ---- deployment / OTA operational metadata ----
+deploy/gz-ota/upload-manifest.json
+deploy/gz-ota/README.md
+deploy/gz-ota/verify-out/
+ota/out-*/
+ota/evidence*/
+ota/test-fixtures/*.key
+
+# ---- root-level evidence / dumps ----
+/judgement.*.json
+/qa-d*.json
+/qa-s*.jpeg
+/final-state.jpeg
+/tmp-bmdump*.txt
+/AGENTS.md
+/DELIVERY.md
+/HANDOFF.md
+/PROGRESS.md

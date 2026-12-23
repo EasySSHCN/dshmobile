@@ -1,0 +1,19 @@
+{
+  "name": "dshmobile-ota-tools",
+  "version": "0.2.2",
+  "private": true,
+  "type": "module",
+  "description": "DshMobile OTA reference implementation (signed mobile manifest, publisher gate, shared client rules, vectors). Not for npm publish.",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "test": "node --test",
+    "gen-key": "node tools/gen-key.mjs",
+    "gen-manifest": "node tools/gen-manifest.mjs",
+    "gen-samples": "node tools/gen-samples.mjs",
+    "verify-manifest": "node tools/verify-manifest.mjs",
+    "eval-update": "node tools/eval-update.mjs",
+    "eval-protocol-gate": "node tools/eval-protocol-gate.mjs"
+  }
+}

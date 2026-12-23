@@ -1,0 +1,116 @@
+{
+  "schema": "dshmobile-ota-v1",
+  "generatedAt": "2026-12-20T00:00:00Z",
+  "platforms": {
+    "android": {
+      "appId": "com.dshmobile.app",
+      "variants": [
+        {
+          "version": "0.2.2",
+          "versionCode": 2,
+          "url": "https://gz.trae.show/dsh-mobile/ota/mobile/files/android/dshmobile-0.2.2-android-arm64-v8a.apk",
+          "sha256": "b566fcff1405875f4c02ce6a02aba5f0968c0da96954141dfe1032a103f4b4c5",
+          "size": 150,
+          "abi": "arm64-v8a",
+          "minSdk": 28,
+          "channel": "stable",
+          "minVersion": "0.1.0",
+          "notes": "生产样例（非发布物，占位包，待上传；公钥待发布确认，测试密钥签名）： DshMobile v0.2.2 Android stable 更新。",
+          "publishedAt": "2026-12-20T00:00:00Z",
+          "rolloutPercent": 100,
+          "minGatewayVersion": "0.2.1",
+          "protocolRange": {
+            "app": [
+              1,
+              2
+            ],
+            "gateway": [
+              1,
+              2
+            ]
+          }
+        },
+        {
+          "version": "0.2.2",
+          "versionCode": 2,
+          "url": "https://gz.trae.show/dsh-mobile/ota/mobile/files/android/dshmobile-0.2.2-android-arm64-v8a-beta.apk",
+          "sha256": "b566fcff1405875f4c02ce6a02aba5f0968c0da96954141dfe1032a103f4b4c5",
+          "size": 150,
+          "abi": "arm64-v8a",
+          "minSdk": 28,
+          "channel": "beta",
+          "minVersion": "0.1.0",
+          "notes": "生产样例（非发布物，占位包，待上传；公钥待发布确认，测试密钥签名）： DshMobile v0.2.2 Android beta 更新。",
+          "publishedAt": "2026-12-20T00:00:00Z",
+          "rolloutPercent": 100,
+          "minGatewayVersion": "0.2.1",
+          "protocolRange": {
+            "app": [
+              1,
+              2
+            ],
+            "gateway": [
+              1,
+              2
+            ]
+          }
+        }
+      ]
+    },
+    "harmony": {
+      "appId": "show.trae.dshmobile",
+      "variants": [
+        {
+          "version": "0.2.2",
+          "versionCode": 4,
+          "url": "https://gz.trae.show/dsh-mobile/ota/mobile/files/harmony/dshmobile-0.2.2-harmony-arm64.hap",
+          "sha256": "b31785472523a0a1e5195ff706778ddc0f497cf30ad835286d69d895109ef98f",
+          "size": 150,
+          "abi": "arm64",
+          "api": 12,
+          "channel": "stable",
+          "minVersion": "0.2.1",
+          "notes": "生产样例（非发布物，占位包，待上传；公钥待发布确认，测试密钥签名）： DshMobile v0.2.2 Harmony stable 更新。",
+          "publishedAt": "2026-12-20T00:00:00Z",
+          "rolloutPercent": 100,
+          "minGatewayVersion": "0.2.1",
+          "protocolRange": {
+            "app": [
+              1,
+              2
+            ],
+            "gateway": [
+              1,
+              2
+            ]
+          }
+        },
+        {
+          "version": "0.2.2",
+          "versionCode": 4,
+          "url": "https://gz.trae.show/dsh-mobile/ota/mobile/files/harmony/dshmobile-0.2.2-harmony-arm64-beta.hap",
+          "sha256": "b31785472523a0a1e5195ff706778ddc0f497cf30ad835286d69d895109ef98f",
+          "size": 150,
+          "abi": "arm64",
+          "api": 12,
+          "channel": "beta",
+          "minVersion": "0.2.1",
+          "notes": "生产样例（非发布物，占位包，待上传；公钥待发布确认，测试密钥签名）： DshMobile v0.2.2 Harmony beta 更新。",
+          "publishedAt": "2026-12-20T00:00:00Z",
+          "rolloutPercent": 100,
+          "minGatewayVersion": "0.2.1",
+          "protocolRange": {
+            "app": [
+              1,
+              2
+            ],
+            "gateway": [
+              1,
+              2
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

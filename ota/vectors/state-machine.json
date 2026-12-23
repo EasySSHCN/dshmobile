@@ -1,0 +1,124 @@
+{
+  "schema": "dshmobile-ota-vectors-v1",
+  "kind": "state-machine",
+  "description": "transition(state, event) scenarios. Start at initialUpdateState(platform, overrides); each step expects ok and selected state fields. Invalid transitions return ok=false and leave state unchanged.",
+  "scenarios": [
+    {
+      "id": "android_happy_path_no_force_restart",
+      "initial": { "platform": "android" },
+      "steps": [
+        { "event": { "type": "CHECK_START" }, "expect": { "ok": true, "state": "checking" } },
+        { "event": { "type": "CHECK_RESULT", "result": { "status": "UPDATE_AVAILABLE", "variant": { "version": "0.2.2", "versionCode": 2 }, "message": "发现新版本 v0.2.2（150 B），是否更新？" } }, "expect": { "ok": true, "state": "update_available" } },
+        { "event": { "type": "START_DOWNLOAD" }, "expect": { "ok": true, "state": "downloading", "progress": 0 } },
+        { "event": { "type": "DOWNLOAD_PROGRESS", "percent": 50 }, "expect": { "ok": true, "state": "downloading", "progress": 50 } },
+        { "event": { "type": "DOWNLOAD_COMPLETE" }, "expect": { "ok": true, "state": "verifying", "progress": 100 } },
+        { "event": { "type": "VERIFY_OK" }, "expect": { "ok": true, "state": "ready_to_install" } },
+        { "event": { "type": "INSTALL_PERMISSION_REQUIRED" }, "expect": { "ok": true, "state": "permission_required", "reason": "INSTALL_PERMISSION_REQUIRED" } },
+        { "event": { "type": "INSTALL_PERMISSION_GRANTED" }, "expect": { "ok": true, "state": "ready_to_install" } },
+        { "event": { "type": "INSTALL_START" }, "expect": { "ok": true, "state": "awaiting_system_install" } },
+        { "event": { "type": "INSTALL_RETURN", "installed": true }, "expect": { "ok": true, "state": "installed_pending_restart" } },
+        { "event": { "type": "DISMISS" }, "expect": { "ok": true, "state": "idle" } }
+      ]
+    },
+    {
+      "id": "android_download_fail_retry_and_cancel",
+      "initial": { "platform": "android" },
+      "steps": [
+        { "event": { "type": "CHECK_START" }, "expect": { "ok": true, "state": "checking" } },
+        { "event": { "type": "CHECK_RESULT", "result": { "status": "UPDATE_AVAILABLE", "variant": { "version": "0.2.2", "versionCode": 2 }, "message": "发现新版本 v0.2.2（150 B），是否更新？" } }, "expect": { "ok": true, "state": "update_available" } },
+        { "event": { "type": "START_DOWNLOAD" }, "expect": { "ok": true, "state": "downloading" } },
+        { "event": { "type": "DOWNLOAD_FAIL", "reason": "DOWNLOAD_FAILED" }, "expect": { "ok": true, "state": "failed", "reason": "DOWNLOAD_FAILED", "errorStage": "download", "canRetry": true } },
+        { "event": { "type": "RETRY" }, "expect": { "ok": true, "state": "downloading", "progress": 0 } },
+        { "event": { "type": "DOWNLOAD_CANCEL" }, "expect": { "ok": true, "state": "cancelled", "reason": "DOWNLOAD_CANCELLED" } },
+        { "event": { "type": "RETRY" }, "expect": { "ok": true, "state": "downloading", "progress": 0 } }
+      ]
+    },
+    {
+      "id": "android_verify_fail_retry_redownloads",
+      "initial": { "platform": "android" },
+      "steps": [
+        { "event": { "type": "CHECK_START" }, "expect": { "ok": true, "state": "checking" } },
+        { "event": { "type": "CHECK_RESULT", "result": { "status": "UPDATE_AVAILABLE", "variant": { "version": "0.2.2", "versionCode": 2 }, "message": "发现新版本 v0.2.2（150 B），是否更新？" } }, "expect": { "ok": true, "state": "update_available" } },
+        { "event": { "type": "START_DOWNLOAD" }, "expect": { "ok": true, "state": "downloading" } },
+        { "event": { "type": "DOWNLOAD_COMPLETE" }, "expect": { "ok": true, "state": "verifying" } },
+        { "event": { "type": "VERIFY_FAIL", "reason": "SHA256_MISMATCH" }, "expect": { "ok": true, "state": "failed", "reason": "SHA256_MISMATCH", "errorStage": "verify", "canRetry": true, "manualDownload": true } },
+        { "event": { "type": "RETRY" }, "expect": { "ok": true, "state": "downloading", "progress": 0 } }
+      ]
+    },
+    {
+      "id": "check_failure_never_up_to_date",
+      "initial": { "platform": "android" },
+      "steps": [
+        { "event": { "type": "CHECK_START" }, "expect": { "ok": true, "state": "checking" } },
+        { "event": { "type": "CHECK_RESULT", "result": { "status": "CHECK_FAILED", "reason": "SIGNATURE_INVALID" } }, "expect": { "ok": true, "state": "failed", "reason": "SIGNATURE_INVALID", "errorStage": "check", "messageNot": "已是最新版本" } },
+        { "event": { "type": "RETRY" }, "expect": { "ok": true, "state": "checking" } }
+      ]
+    },
+    {
+      "id": "up_to_date_then_dismiss",
+      "initial": { "platform": "android" },
+      "steps": [
+        { "event": { "type": "CHECK_START" }, "expect": { "ok": true, "state": "checking" } },
+        { "event": { "type": "CHECK_RESULT", "result": { "status": "UP_TO_DATE" } }, "expect": { "ok": true, "state": "up_to_date", "message": "已是最新版本" } },
+        { "event": { "type": "DISMISS" }, "expect": { "ok": true, "state": "idle" } }
+      ]
+    },
+    {
+      "id": "downgrade_blocked_manual_fallback",
+      "initial": { "platform": "android" },
+      "steps": [
+        { "event": { "type": "CHECK_START" }, "expect": { "ok": true, "state": "checking" } },
+        { "event": { "type": "CHECK_RESULT", "result": { "status": "DOWNGRADE_BLOCKED", "reason": "DOWNGRADE_BLOCKED", "variant": { "version": "0.2.1", "versionCode": 1 } } }, "expect": { "ok": true, "state": "blocked", "reason": "DOWNGRADE_BLOCKED", "messageNot": "已是最新版本" } },
+        { "event": { "type": "MANUAL_DOWNLOAD_OPENED" }, "expect": { "ok": true, "state": "manual_download_opened" } },
+        { "event": { "type": "DISMISS" }, "expect": { "ok": true, "state": "idle" } }
+      ]
+    },
+    {
+      "id": "rollout_deferred_can_recheck",
+      "initial": { "platform": "harmony" },
+      "steps": [
+        { "event": { "type": "CHECK_START" }, "expect": { "ok": true, "state": "checking" } },
+        { "event": { "type": "CHECK_RESULT", "result": { "status": "ROLLOUT_DEFERRED", "reason": "ROLLOUT_DEFERRED", "retryable": true, "manualDownload": true } }, "expect": { "ok": true, "state": "blocked", "reason": "ROLLOUT_DEFERRED", "canRetry": true, "messageNot": "已是最新版本" } },
+        { "event": { "type": "CHECK_START" }, "expect": { "ok": true, "state": "checking" } }
+      ]
+    },
+    {
+      "id": "harmony_stage_a_official_redirect",
+      "initial": { "platform": "harmony" },
+      "steps": [
+        { "event": { "type": "CHECK_START" }, "expect": { "ok": true, "state": "checking" } },
+        { "event": { "type": "CHECK_RESULT", "result": { "status": "UPDATE_AVAILABLE", "variant": { "version": "0.2.2", "versionCode": 4 }, "message": "发现新版本 v0.2.2（150 B），是否更新？" } }, "expect": { "ok": true, "state": "update_available" } },
+        { "event": { "type": "START_DOWNLOAD" }, "expect": { "ok": true, "state": "manual_download_opened" } },
+        { "event": { "type": "DISMISS" }, "expect": { "ok": true, "state": "idle" } }
+      ]
+    },
+    {
+      "id": "harmony_stage_b_market_branch_reserved",
+      "initial": { "platform": "harmony" },
+      "steps": [
+        { "event": { "type": "CHECK_START" }, "expect": { "ok": true, "state": "checking" } },
+        { "event": { "type": "CHECK_RESULT", "result": { "status": "UPDATE_AVAILABLE", "variant": { "version": "0.2.2", "versionCode": 4 }, "message": "发现新版本 v0.2.2（150 B），是否更新？" } }, "expect": { "ok": true, "state": "update_available" } },
+        { "event": { "type": "OPEN_MARKET_UPDATE" }, "expect": { "ok": true, "state": "awaiting_market_update" } },
+        { "event": { "type": "INSTALL_RETURN", "installed": true }, "expect": { "ok": true, "state": "installed_pending_restart" } }
+      ]
+    },
+    {
+      "id": "permission_denied_failed",
+      "initial": { "platform": "android" },
+      "steps": [
+        { "event": { "type": "CHECK_START" }, "expect": { "ok": true, "state": "checking" } },
+        { "event": { "type": "CHECK_RESULT", "result": { "status": "UPDATE_AVAILABLE", "variant": { "version": "0.2.2", "versionCode": 2 }, "message": "发现新版本 v0.2.2（150 B），是否更新？" } }, "expect": { "ok": true, "state": "update_available" } },
+        { "event": { "type": "START_DOWNLOAD" }, "expect": { "ok": true, "state": "downloading" } },
+        { "event": { "type": "DOWNLOAD_COMPLETE" }, "expect": { "ok": true, "state": "verifying" } },
+        { "event": { "type": "VERIFY_OK" }, "expect": { "ok": true, "state": "ready_to_install" } },
+        { "event": { "type": "INSTALL_PERMISSION_REQUIRED" }, "expect": { "ok": true, "state": "permission_required" } },
+        { "event": { "type": "INSTALL_PERMISSION_DENIED" }, "expect": { "ok": true, "state": "failed", "reason": "INSTALL_PERMISSION_REQUIRED", "errorStage": "install" } }
+      ]
+    }
+  ],
+  "invalidCases": [
+    { "id": "progress_while_idle", "initial": { "platform": "android" }, "event": { "type": "DOWNLOAD_PROGRESS", "percent": 10 }, "expect": { "ok": false, "state": "idle" } },
+    { "id": "verify_ok_while_downloading", "initial": { "platform": "android", "state": "downloading", "variant": { "version": "0.2.2", "versionCode": 2 } }, "event": { "type": "VERIFY_OK" }, "expect": { "ok": false, "state": "downloading" } },
+    { "id": "check_result_while_update_available", "initial": { "platform": "android", "state": "update_available", "variant": { "version": "0.2.2", "versionCode": 2 } }, "event": { "type": "CHECK_RESULT", "result": { "status": "UP_TO_DATE" } }, "expect": { "ok": false, "state": "update_available" } }
+  ]
+}

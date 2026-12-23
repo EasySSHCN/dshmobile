@@ -1,0 +1,42 @@
+{
+  "schema": "dshmobile-ota-vectors-v1",
+  "kind": "signature-negative",
+  "description": "verifyAndParseManifest vectors over static signed fixtures under vectors/fixtures/signed/. .sig is strict base64 of 64 raw Ed25519 bytes (88 ASCII chars, no newline/whitespace).",
+  "cases": [
+    {
+      "id": "valid_sample",
+      "manifest": "manifest.json",
+      "sig": "manifest.json.sig",
+      "pubkey": "manifest-pubkey.json",
+      "expected": { "ok": true, "status": "VERIFIED" }
+    },
+    {
+      "id": "tampered_one_byte",
+      "manifest": "manifest.tampered.json",
+      "sig": "manifest.json.sig",
+      "pubkey": "manifest-pubkey.json",
+      "expected": { "ok": false, "status": "CHECK_FAILED", "reason": "SIGNATURE_INVALID", "detailReason": "signature_invalid" }
+    },
+    {
+      "id": "wrong_public_key",
+      "manifest": "manifest.json",
+      "sig": "manifest.json.sig",
+      "pubkey": "wrong-pubkey.json",
+      "expected": { "ok": false, "status": "CHECK_FAILED", "reason": "SIGNATURE_INVALID", "detailReason": "signature_invalid" }
+    },
+    {
+      "id": "truncated_signature_63_bytes",
+      "manifest": "manifest.json",
+      "sig": "manifest.truncated.sig",
+      "pubkey": "manifest-pubkey.json",
+      "expected": { "ok": false, "status": "CHECK_FAILED", "reason": "SIGNATURE_INVALID", "detailReason": "signature_length_invalid" }
+    },
+    {
+      "id": "signature_with_trailing_newline",
+      "manifest": "manifest.json",
+      "sig": "manifest.sig-with-newline.sig",
+      "pubkey": "manifest-pubkey.json",
+      "expected": { "ok": false, "status": "CHECK_FAILED", "reason": "SIGNATURE_ENCODING_INVALID", "detailReason": "signature_encoding_invalid" }
+    }
+  ]
+}
