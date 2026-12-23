@@ -3,7 +3,7 @@
     // 2026-12-20 AGC 已创建 APP ID（6917624981131577259）；项目组 最终包名：DSH Mobile / show.trae.dshmobile（Android 侧包名不变）
     "bundleName": "show.trae.dshmobile",
     "vendor": "example",
-    "versionCode": 16,
+    "versionCode": 17,
     "versionName": "0.3.0",
     // 2026-12-19 分层图标：深蓝青绿鲸尾对话泡 + 终端提示符（见 design/icon/）
     "icon": "$media:layered_image",

@@ -261,7 +261,7 @@ struct SettingsPage {
     AppStore.instance.setUiLanguage(normalizeUiLanguageSetting(setting));
   }
 
-  /** 0.3.0 vc16 锁定竖屏：持久化并即时应用（开=PORTRAIT 锁竖屏；关=UNSPECIFIED 跟随系统可旋转）。 */
+  /** 0.3.0 vc16 锁定竖屏：持久化并即时应用（开=PORTRAIT 锁竖屏；关=AUTO_ROTATION 跟随传感器自动旋转）。 */
   private updatePortraitLock(isOn: boolean): void {
     const enabled: boolean = normalizePortraitLockEnabled(isOn);
     AppStore.instance.setPortraitLockEnabled(enabled).catch(() => {});

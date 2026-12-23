@@ -7,7 +7,7 @@ DSH Mobile 是 DeepSeek Harness（DSH）的手机配套应用与配套组件，�
 ## 版本
 
 - 当前发布版本：**0.3.0**
-- HarmonyOS 应用：`show.trae.dshmobile`，versionName `0.3.0`，versionCode `16`
+- HarmonyOS 应用：`show.trae.dshmobile`，versionName `0.3.0`，versionCode `17`（关闭竖屏锁后跟随传感器自动横屏，vc17 修复）
 - Android 应用：`com.dshmobile.app`，versionName `0.3.0`，versionCode `11`
 - Host 侧网关插件：`@dsh-shot/dshmobile-gateway` `0.2.4`
 - Host 侧配对工具：`dsh-mobile-pairing-tool` `0.2.1`

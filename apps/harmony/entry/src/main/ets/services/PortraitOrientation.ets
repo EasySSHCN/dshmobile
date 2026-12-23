@@ -2,11 +2,11 @@
 import { window } from '@kit.ArkUI';
 import { ORIENTATION_REQUEST_PORTRAIT, orientationRequestFor } from '../model/OrientationLogic';
 
-/** 开关值 → ArkUI 方向常量（开启 PORTRAIT / 关闭 UNSPECIFIED）。 */
+/** 开关值 → ArkUI 方向常量（开启 PORTRAIT 锁竖屏 / 关闭 AUTO_ROTATION 跟随传感器）。 */
 export function windowOrientationFor(lockEnabled: boolean): window.Orientation {
   return orientationRequestFor(lockEnabled) === ORIENTATION_REQUEST_PORTRAIT
     ? window.Orientation.PORTRAIT
-    : window.Orientation.UNSPECIFIED;
+    : window.Orientation.AUTO_ROTATION;
 }
 
 /** 即时应用窗口方向；调用失败由调用方决定是否记录，不改变持久化值。 */
