@@ -1,0 +1,97 @@
+{
+  "schema": "dshmobile-ota-vectors-v1",
+  "kind": "update-check",
+  "description": "evaluateUpdate(manifest, device) vectors. Manifest fixtures are schema-valid manifests under vectors/fixtures/manifests/. Rollout bucket = uint32_be(sha256(utf8(installId))[0..3]) % 100. Status/reason are the expected result fields; message for non-UP_TO_DATE never equals COPY.up_to_date.",
+  "cases": [
+    {
+      "id": "harmony_update_available_rollout_in",
+      "manifest": "basic.json",
+      "device": { "platform": "harmony", "appId": "show.trae.dshmobile", "currentVersion": "0.2.1", "currentVersionCode": 3, "abi": "arm64", "api": 12, "installId": "install-bravo-0002", "betaEnabled": false },
+      "expected": { "status": "UPDATE_AVAILABLE", "reason": null, "versionCode": 4, "bucket": 21 }
+    },
+    {
+      "id": "harmony_rollout_deferred_bucket_50",
+      "manifest": "basic.json",
+      "device": { "platform": "harmony", "appId": "show.trae.dshmobile", "currentVersion": "0.2.1", "currentVersionCode": 3, "abi": "arm64", "api": 12, "installId": "install-hotel-0008", "betaEnabled": false },
+      "expected": { "status": "ROLLOUT_DEFERRED", "reason": "ROLLOUT_DEFERRED", "bucket": 50, "versionCode": 4 }
+    },
+    {
+      "id": "harmony_rollout_no_install_id_defers",
+      "manifest": "basic.json",
+      "device": { "platform": "harmony", "appId": "show.trae.dshmobile", "currentVersion": "0.2.1", "currentVersionCode": 3, "abi": "arm64", "api": 12, "betaEnabled": false },
+      "expected": { "status": "ROLLOUT_DEFERRED", "reason": "ROLLOUT_DEFERRED", "bucket": null }
+    },
+    {
+      "id": "harmony_rollout_100_without_install_id",
+      "manifest": "rollout-100.json",
+      "device": { "platform": "harmony", "appId": "show.trae.dshmobile", "currentVersion": "0.2.1", "currentVersionCode": 3, "abi": "arm64", "api": 12, "betaEnabled": false },
+      "expected": { "status": "UPDATE_AVAILABLE", "reason": null, "versionCode": 4, "bucket": null }
+    },
+    {
+      "id": "harmony_up_to_date_same_version",
+      "manifest": "basic.json",
+      "device": { "platform": "harmony", "appId": "show.trae.dshmobile", "currentVersion": "0.2.2", "currentVersionCode": 4, "abi": "arm64", "api": 12, "installId": "install-bravo-0002", "betaEnabled": false },
+      "expected": { "status": "UP_TO_DATE", "reason": null, "versionCode": 4, "messageKey": "up_to_date" }
+    },
+    {
+      "id": "harmony_downgrade_blocked",
+      "manifest": "basic.json",
+      "device": { "platform": "harmony", "appId": "show.trae.dshmobile", "currentVersion": "0.2.3", "currentVersionCode": 5, "abi": "arm64", "api": 12, "installId": "install-bravo-0002", "betaEnabled": false },
+      "expected": { "status": "DOWNGRADE_BLOCKED", "reason": "DOWNGRADE_BLOCKED", "versionCode": 4 }
+    },
+    {
+      "id": "harmony_min_version_blocked",
+      "manifest": "min-version.json",
+      "device": { "platform": "harmony", "appId": "show.trae.dshmobile", "currentVersion": "0.2.1", "currentVersionCode": 3, "abi": "arm64", "api": 12, "installId": "install-bravo-0002", "betaEnabled": false },
+      "expected": { "status": "MIN_VERSION_BLOCKED", "reason": "MIN_VERSION_BLOCKED", "versionCode": 4 }
+    },
+    {
+      "id": "harmony_channel_not_allowed",
+      "manifest": "beta-only.json",
+      "device": { "platform": "harmony", "appId": "show.trae.dshmobile", "currentVersion": "0.2.1", "currentVersionCode": 3, "abi": "arm64", "api": 12, "installId": "install-bravo-0002", "betaEnabled": false },
+      "expected": { "status": "CHANNEL_NOT_ALLOWED", "reason": "CHANNEL_NOT_ALLOWED", "versionCode": null }
+    },
+    {
+      "id": "harmony_beta_channel_enabled",
+      "manifest": "beta-only.json",
+      "device": { "platform": "harmony", "appId": "show.trae.dshmobile", "currentVersion": "0.2.1", "currentVersionCode": 3, "abi": "arm64", "api": 12, "installId": "install-bravo-0002", "betaEnabled": true },
+      "expected": { "status": "UPDATE_AVAILABLE", "reason": null, "versionCode": 5, "bucket": 21 }
+    },
+    {
+      "id": "harmony_abi_unsupported",
+      "manifest": "basic.json",
+      "device": { "platform": "harmony", "appId": "show.trae.dshmobile", "currentVersion": "0.2.1", "currentVersionCode": 3, "abi": "x86_64", "api": 12, "installId": "install-bravo-0002", "betaEnabled": false },
+      "expected": { "status": "NO_COMPATIBLE_VARIANT", "reason": "ABI_UNSUPPORTED", "versionCode": null }
+    },
+    {
+      "id": "harmony_api_unsupported",
+      "manifest": "basic.json",
+      "device": { "platform": "harmony", "appId": "show.trae.dshmobile", "currentVersion": "0.2.1", "currentVersionCode": 3, "abi": "arm64", "api": 11, "installId": "install-bravo-0002", "betaEnabled": false },
+      "expected": { "status": "NO_COMPATIBLE_VARIANT", "reason": "API_UNSUPPORTED", "versionCode": null }
+    },
+    {
+      "id": "harmony_app_id_mismatch",
+      "manifest": "basic.json",
+      "device": { "platform": "harmony", "appId": "com.other.app", "currentVersion": "0.2.1", "currentVersionCode": 3, "abi": "arm64", "api": 12, "installId": "install-bravo-0002", "betaEnabled": false },
+      "expected": { "status": "CHECK_FAILED", "reason": "APP_ID_MISMATCH", "versionCode": null }
+    },
+    {
+      "id": "android_update_available_rollout_in",
+      "manifest": "basic.json",
+      "device": { "platform": "android", "appId": "com.dshmobile.app", "currentVersion": "0.1.0", "currentVersionCode": 1, "abi": "arm64-v8a", "minSdk": 28, "installId": "install-bravo-0002", "betaEnabled": false },
+      "expected": { "status": "UPDATE_AVAILABLE", "reason": null, "versionCode": 2, "bucket": 21 }
+    },
+    {
+      "id": "android_sdk_unsupported",
+      "manifest": "basic.json",
+      "device": { "platform": "android", "appId": "com.dshmobile.app", "currentVersion": "0.1.0", "currentVersionCode": 1, "abi": "arm64-v8a", "minSdk": 27, "installId": "install-bravo-0002", "betaEnabled": false },
+      "expected": { "status": "NO_COMPATIBLE_VARIANT", "reason": "SDK_UNSUPPORTED", "versionCode": null }
+    },
+    {
+      "id": "android_downgrade_blocked",
+      "manifest": "basic.json",
+      "device": { "platform": "android", "appId": "com.dshmobile.app", "currentVersion": "0.2.3", "currentVersionCode": 3, "abi": "arm64-v8a", "minSdk": 28, "installId": "install-bravo-0002", "betaEnabled": false },
+      "expected": { "status": "DOWNGRADE_BLOCKED", "reason": "DOWNGRADE_BLOCKED", "versionCode": 2 }
+    }
+  ]
+}

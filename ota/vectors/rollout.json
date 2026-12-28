@@ -1,0 +1,25 @@
+{
+  "schema": "dshmobile-ota-vectors-v1",
+  "kind": "rollout",
+  "description": "Rollout bucket for installId: SHA-256 over UTF-8 bytes, first 4 bytes big-endian uint32, modulo 100. Eligible when bucket < rolloutPercent. No version/salt input => bucket never flaps for the same installId.",
+  "algorithm": "uint32_be(sha256(utf8(installId))[0..3]) % 100",
+  "cases": [
+    { "installId": "install-alpha-0001", "bucket": 89 },
+    { "installId": "install-bravo-0002", "bucket": 21 },
+    { "installId": "install-charlie-0003", "bucket": 97 },
+    { "installId": "install-delta-0004", "bucket": 4 },
+    { "installId": "install-hotel-0008", "bucket": 50 },
+    { "installId": "device-0001", "bucket": 26 },
+    { "installId": "device-0002", "bucket": 89 },
+    { "installId": "00000000-0000-4000-8000-000000000001", "bucket": 48 },
+    { "installId": "00000000-0000-4000-8000-000000000002", "bucket": 71 }
+  ],
+  "eligibility": [
+    { "installId": "install-bravo-0002", "rolloutPercent": 50, "expected": true },
+    { "installId": "install-hotel-0008", "rolloutPercent": 50, "expected": false },
+    { "installId": "install-hotel-0008", "rolloutPercent": 51, "expected": true },
+    { "installId": "install-delta-0004", "rolloutPercent": 0, "expected": false },
+    { "installId": "install-charlie-0003", "rolloutPercent": 100, "expected": true },
+    { "installId": "install-alpha-0001", "rolloutPercent": 10, "expected": false }
+  ]
+}

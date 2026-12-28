@@ -1,0 +1,37 @@
+{
+  "name": "@dsh-mobile/bridge",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "DshMobile Windows-side local bridge skeleton (outbound WSS, loopback gateway forwarding)",
+  "license": "MIT",
+  "engines": {
+    "node": ">=24"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": "./dist/index.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist/",
+    "README.md",
+    "scripts/"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "build:test": "tsc -p tsconfig.test.json",
+    "test": "npm run typecheck && npm run build:test && node --test \"test-dist/test/*.test.js\"",
+    "start": "node dist/server.js"
+  },
+  "dependencies": {
+    "ws": "^8.23.3"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/ws": "^8.18.2",
+    "typescript": "^7.1.2"
+  }
+}

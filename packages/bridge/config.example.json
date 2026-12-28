@@ -1,0 +1,19 @@
+{
+  "profileId": "default",
+  "instanceFile": "C:\\REPLACE\\instances\\default.json",
+  "relayUrl": "wss://gz.trae.show/dsh-mobile",
+  "bridgeId": "b_REPLACE_WITH_BRIDGE_ID",
+  "bridgeToken": "REPLACE_WITH_32_BYTE_BASE64URL_BRIDGE_TOKEN",
+  "heartbeatIntervalMs": 25000,
+  "heartbeatMissLimit": 2,
+  "discoveryWatchIntervalMs": 5000,
+  "httpTimeoutMs": 20000,
+  "transportTimeoutMs": 30000,
+  "gatewayUnhealthyLimit": 2,
+  "lanPort": 62308,
+  "queue": {
+    "maxFrames": 256,
+    "maxBytes": 16777216,
+    "ttlMs": 10000
+  }
+}

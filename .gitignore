@@ -1,0 +1,143 @@
+# ============================================================
+# DshMobile repository boundary — 2026-12-23 sanitization hard gate (owner ruling)
+# Only the public source whitelist is tracked. Everything below is
+# internal/local-only: never commit, never publish, never release.
+# ============================================================
+
+# ---- sensitive directories / local state (any depth) ----
+secrets/
+**/secrets/
+secrets-vault/
+**/secrets-vault/
+HarmonyCerts/
+**/HarmonyCerts/
+evidence/
+**/evidence/
+phone-sessions/
+**/phone-sessions/
+probe/
+**/probe/
+tmp/
+**/tmp/
+reqpool/
+**/reqpool/
+logs/
+**/logs/
+verify-out/
+**/verify-out/
+test-fixtures/
+**/test-fixtures/
+wip-0.2.4-20261221-2105/
+
+# ---- internal-only trees (never public) ----
+/docs/
+**/deploy/
+/e2e/
+/vendor/
+/scripts/
+
+# ---- internal QA / harness / design tooling (not part of the public source) ----
+/apps/harmony/design/
+/apps/harmony/test/
+/apps/android/scripts/
+**/test/
+**/tests/
+**/androidTest/
+
+# ---- build outputs, caches, toolchain state ----
+node_modules/
+**/node_modules/
+dist/
+**/dist/
+test-dist/
+**/test-dist/
+build/
+**/build/
+.gradle/
+**/.gradle/
+.kotlin/
+**/.kotlin/
+.cxx/
+**/.cxx/
+.hvigor/
+**/.hvigor/
+.ohos/
+**/.ohos/
+.test-cache/
+**/.test-cache/
+oh_modules/
+**/oh_modules/
+.idea/
+**/.idea/
+.sign/
+**/.sign/
+local.properties
+**/local.properties
+*.iml
+**/*.iml
+*.tsbuildinfo
+**/*.tsbuildinfo
+*.hap
+*.apk
+*.aab
+*.so
+*.dll
+*.exe
+*.class
+*.pyc
+__pycache__/
+**/__pycache__/
+**/releases/
+
+# ---- logs and raw evidence ----
+*.log
+**/*.log
+
+# ---- deploy / OTA operational metadata (non-public) ----
+deploy/gz-ota/upload-manifest.json
+deploy/gz-ota/README.md
+deploy/gz-ota/verify-out/
+ota/out-*/
+ota/evidence*/
+ota/test-fixtures/*.key
+
+# ---- root-level evidence / dumps / internal docs ----
+/judgement.*.json
+/qa-d*.json
+/qa-s*.jpeg
+/final-state.jpeg
+/tmp-bmdump*.txt
+/AGENTS.md
+/DELIVERY.md
+/HANDOFF.md
+/PROGRESS.md
+/r8-count2.cjs
+/r8-host.log
+
+# ---- dualrepo route-B 前置整改补项 (2026-12-28) ----
+/out/
+/out-*/
+/p2-integration-20261226/
+/HANDOFF-*.md
+/HANDOVER-*.md
+/apps/android-0.3.3-20261227/
+/apps/android-p1-merged-20261225/
+/apps/android-p2-20261226/
+/apps/harmony-0.3.3-20261227/
+/apps/harmony-p0-e2e-20261225/
+/apps/harmony-p1-merged-20261225/
+/apps/harmony-p2-20261226/
+/tools/dsmp103-android-avd/
+/tools/i01-isolated-e2e/
+/tools/m2-isolated/
+/tools/p0-accept-fixture/
+/tools/p0-accept-g2/
+/tools/p0-avd-g1g2-check/
+/tools/p0-chb-c1c6-relay/
+/tools/p1-notify-avd-check/
+/tools/p1-pairing-chb/
+/tools/p1-s3-isolated-fixture/
+/tools/p2-build-launcher/
+/docs/双仓push前置-*.md
+
+/.git-orig-routeB-*/

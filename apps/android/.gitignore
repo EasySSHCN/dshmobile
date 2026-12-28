@@ -1,0 +1,12 @@
+# Gradle / Android 构建产物（不入库；本目录当前不执行 git 提交）
+.gradle/
+.kotlin/
+build/
+**/build/
+local.properties
+*.iml
+.idea/
+captures/
+*.apk
+*.aab
+!gradle/wrapper/gradle-wrapper.jar

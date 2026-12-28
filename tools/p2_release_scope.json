@@ -1,0 +1,178 @@
+{
+  "scopeVersion": 2,
+  "date": "2026-12-26",
+  "policy": "Release desense gate applies ONLY to release-facing surfaces. Every release-facing-source file must be covered by release_sanitize_gate (text/printable scan) OR the non-text binary/string scanner (gate-skipped assets); internal-only is hashed for integrity but excluded from release findings and never packed into release payload.",
+  "releasePayload": [
+    {
+      "kind": "npm-tarballs",
+      "root": "p2-integration-20261226/artifacts-r3-20261226",
+      "files": [
+        "p2-integration-20261226/artifacts-r3-20261226/dsh-shot-gw-p2-core-0.4.0-gw-p2-sanitized.tgz",
+        "p2-integration-20261226/artifacts-r3-20261226/dsh-mobile-bridge-0.2.0-gw-p2-sanitized.tgz",
+        "p2-integration-20261226/artifacts-r3-20261226/dsh-shot-dshmobile-gateway-0.4.0-gw-p2-sanitized.tgz"
+      ],
+      "note": "r3 candidate tarballs (gateway-core renamed @dsh-shot/gw-p2-core; host-plugin embeds renamed core); superseded r1/r2/old artifacts are internal-only"
+    },
+    {
+      "kind": "future-candidate-packages",
+      "status": "NOT_BUILT",
+      "items": [
+        "Android APK 0.4.0/vc14",
+        "Harmony HAP 0.4.0/vc20"
+      ]
+    }
+  ],
+  "releaseFacingSource": [
+    {
+      "module": "gateway",
+      "root": "p2-integration-20261226/gateway",
+      "artifactTarballs": [
+        "p2-integration-20261226/artifacts-r3-20261226/dsh-shot-gw-p2-core-0.4.0-gw-p2-sanitized.tgz"
+      ],
+      "bundledFrom": [
+        {
+          "tarball": "p2-integration-20261226/artifacts-r3-20261226/dsh-shot-dshmobile-gateway-0.4.0-gw-p2-sanitized.tgz",
+          "prefix": "node_modules/@dsh-shot/gw-p2-core/"
+        }
+      ],
+      "note": "release-facing-source = exact files packed into release payload (own core tarball + bundled core copy in host-plugin tarball), 18 files; all other tree files (test-dist/tests/dev) internal-only"
+    },
+    {
+      "module": "bridge",
+      "root": "p2-integration-20261226/bridge",
+      "artifactTarballs": [
+        "p2-integration-20261226/artifacts-r3-20261226/dsh-mobile-bridge-0.2.0-gw-p2-sanitized.tgz"
+      ],
+      "note": "release-facing-source = exact files packed into bridge tarball, 49 files; rest internal-only"
+    },
+    {
+      "module": "host-plugin",
+      "root": "p2-integration-20261226/host-plugin",
+      "artifactTarballs": [
+        "p2-integration-20261226/artifacts-r3-20261226/dsh-shot-dshmobile-gateway-0.4.0-gw-p2-sanitized.tgz"
+      ],
+      "excludePrefixes": [
+        "node_modules/"
+      ],
+      "note": "release-facing-source = exact host-plugin files packed into host-plugin tarball (excluding bundled core paths, which map to gateway tree), 84 files; rest internal-only"
+    }
+  ],
+  "internalOnlyExcluded": [
+    {
+      "root": "docs/**",
+      "reason": "internal plans, freeze manifests, precheck/desense reports; not part of release payload"
+    },
+    {
+      "root": "evidence/**",
+      "reason": "internal evidence (logs, scans, extracted copies); not part of release payload"
+    },
+    {
+      "root": "coord/approvals/** (workspace-level)",
+      "reason": "internal approval records; not part of release payload"
+    },
+    {
+      "root": "p2-integration-20261226/artifacts/**",
+      "reason": "old unsanitized artifacts; superseded, kept for history"
+    },
+    {
+      "root": "p2-integration-20261226/artifacts-sanitized-20261226/**",
+      "reason": "sanitized r1 artifacts; superseded, kept for history"
+    },
+    {
+      "root": "out-0.4.0-formal-20261226/**",
+      "reason": "prototype-derived gateway candidate (7e64a5f7); not formal integration"
+    },
+    {
+      "root": "tmp/**",
+      "reason": "frozen prototype baseline and staging working trees; not release payload"
+    },
+    {
+      "root": "module source trees: files classified internal-only by tools/p2_release_scope.json rules (Node: not packed in any release payload tarball; clients: internalOnlyPatterns)",
+      "reason": "internal-only (tests/dev/internal docs/tooling; never packed into release payload); release-facing-source = exact packed Node files + client production/build files; coverage verified by tools/p2_source_coverage_check.py; see evidence/p2-integration-20261226/freeze-candidate-rework3-20261226/"
+    },
+    {
+      "root": "p2-integration-20261226/artifacts-sanitized-r2-20261226/**",
+      "reason": "superseded sanitized r2 artifacts; internal-only kept for history"
+    }
+  ],
+  "allowlistProductIdentifiers": {
+    "file": "tools/release_sanitize_allowlist.json",
+    "approvedEntries": 405,
+    "approvalRefs": [
+      "coordinator-APP-20261226-DSMEXC-07",
+      "coordinator-APP-20261226-DSMCLI-08"
+    ],
+    "excluded": [
+      "bare DshMobile token (permanent deny)",
+      "EXC-02 renamed to @dsh-shot/gw-p2-core (REJECTED_RENAME)"
+    ],
+    "rule": "exact case-sensitive literals only; no prefix/regex"
+  },
+  "emittedBy": "evidence/p2-integration-20261226/freeze-candidate-rework3-20261226/README.md",
+  "notes": "v2 (protocol-decision-11 rework): visibility unified with scope; clientSourceTrees cleanupStatus completed; 810 old release-facing-source was inconsistent (included tests/dev/Nunpacked files); new release-facing-source is covered by gate+non-text scan; internal-only per-file list derivable from manifest entries visibility=internal-only.",
+  "clientSourceTrees": [
+    {
+      "module": "android",
+      "root": "apps/android-p2-20261226",
+      "cleanupStatus": "completed (wire + OTA fixture re-sign; p2-android-wire done)",
+      "releaseFacing": "all tree files except internalOnlyPatterns",
+      "internalOnlyPatterns": [
+        "app/src/test/*",
+        "app/src/androidTest/*",
+        "core/src/test/*",
+        "scripts/*",
+        "gradle/wrapper/gradle-wrapper.jar",
+        "README.md",
+        "P2-INTEGRATION.md"
+      ],
+      "counts": {
+        "treeFiles": 341,
+        "releaseFacing": 187,
+        "internalOnly": 154,
+        "releaseFacingGateSkippedBinaryAssets": 26
+      },
+      "note": "tests/dev scripts/internal docs/internal-only third-party gradle-wrapper.jar are internal-only (not release-facing); production src/main resources incl. 25 launcher PNGs + 1 WAV are release-facing and covered by non-text binary/string scanner"
+    },
+    {
+      "module": "harmony",
+      "root": "apps/harmony-p2-20261226",
+      "cleanupStatus": "completed (wire done)",
+      "releaseFacing": "all tree files except internalOnlyPatterns",
+      "internalOnlyPatterns": [
+        "test/*",
+        "entry/src/test/*",
+        "README.md",
+        "P2-INTEGRATION.md"
+      ],
+      "counts": {
+        "treeFiles": 183,
+        "releaseFacing": 128,
+        "internalOnly": 55,
+        "releaseFacingGateSkippedBinaryAssets": 8
+      },
+      "note": "tests/host tests/internal docs internal-only; production resources incl. 7 PNGs + 1 WAV are release-facing and covered by non-text binary/string scanner"
+    }
+  ],
+  "nonTextSourceScan": {
+    "tool": "tools/p2_nontext_source_scan.py",
+    "coverageChecker": "tools/p2_source_coverage_check.py",
+    "scope": "release-facing-source files skipped by release_sanitize_gate SKIP_SUFFIX (images/wav/jar etc.)",
+    "expectedReleaseFacingAssets": {
+      "android": 26,
+      "harmony": 8,
+      "total": 34,
+      "gateway": 0,
+      "bridge": 0,
+      "host-plugin": 0
+    },
+    "scanMethod": "raw bytes ASCII/UTF-8 printable strings + UTF-8 decode + UTF-16LE decode (and zip members if archive): deny 'DshMobile' (case-insensitive, approved-literal spans masked), internal names coordinator/owner word-boundary, local username/workspace literals, gate PATTERNS (paths/IP/keys/tokens); hits => FAIL",
+    "excludedInternalOnlyNonText": [
+      {
+        "path": "apps/android-p2-20261226/gradle/wrapper/gradle-wrapper.jar",
+        "reason": "third-party Gradle wrapper build tooling; not shipped in APK and not project-authored; internal-only by scope; may be optionally scanned for assurance"
+      }
+    ],
+    "rule": "fail-closed: every release-facing-source file must be covered by text gate OR non-text scanner; uncovered => FAIL; no timeout/UNVERIFIED counts as pass"
+  },
+  "internalOnlyNote": "docs/evidence/old artifacts + Node module files not packed in release payload + client tests/dev scripts/internal docs/wrapper jar are internal-only (hashed in manifest for integrity, excluded from release findings, never packed). Node packed files and client production/build files are release-facing-source; every release-facing-source file is covered by gate text/printable scan or non-text scanner (see tools/p2_source_coverage_check.py)."
+}

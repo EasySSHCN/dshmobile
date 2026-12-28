@@ -1,0 +1,14 @@
+{
+  "schema": "dshmobile-ota-pubkey-v1",
+  "algorithm": "Ed25519",
+  "keyId": "dshmobile-ota-ed25519-6b0159570def8c53",
+  "publicKey": "7+1D/JxdrPr7Jri+WdsJggTmf8z6ZLAXggyQu+8kYic=",
+  "publicKeyEncoding": "raw-base64",
+  "publicKeySpkiDerBase64": "MCowBQYDK2VwAyEA7+1D/JxdrPr7Jri+WdsJggTmf8z6ZLAXggyQu+8kYic=",
+  "signatureEncoding": "base64",
+  "signatureBytes": 64,
+  "manifestUrl": "https://gz.trae.show/dsh-mobile/ota/mobile/manifest.json",
+  "manifestSigUrl": "https://gz.trae.show/dsh-mobile/ota/mobile/manifest.json.sig",
+  "createdAt": "2026-12-19T00:00:00Z",
+  "status": "active"
+}

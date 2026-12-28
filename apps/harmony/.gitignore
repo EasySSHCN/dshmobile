@@ -1,0 +1,8 @@
+﻿# Signing material (encrypted passwords / keystore refs) - never commit
+.sign/
+# Build & cache outputs
+entry/build/
+build/
+.hvigor/
+.test-cache/
+oh_modules/

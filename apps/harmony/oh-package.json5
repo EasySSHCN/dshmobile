@@ -1,0 +1,11 @@
+{
+  "name": "dsh-mobile-harmony",
+  "version": "0.2.4",
+  "modelVersion": "5.0.0",
+  "description": "DSH手控 HarmonyOS NEXT client",
+  "main": "",
+  "author": "xmmaster",
+  "license": "UNLICENSED",
+  "dependencies": {},
+  "devDependencies": {}
+}

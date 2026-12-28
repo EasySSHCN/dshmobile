@@ -1,0 +1,3411 @@
+{
+  "policy": "Narrow exceptions only: exact case-sensitive literals; no prefix/regex; approved requires coordinator item-by-item approval; pending/rejected not applied by gate.",
+  "scopeConfig": "tools/p2_release_scope.json",
+  "approvalRefs": [
+    "coordinator-APP-20261226-DSMEXC-07",
+    "coordinator-APP-20261226-DSMCLI-08"
+  ],
+  "requestDoc": "docs/0.4.0-产品标识例外待批清单-20261226.md",
+  "approved": [
+    {
+      "id": "EXC-01",
+      "literal": "@dsh-shot/dshmobile-gateway",
+      "scope": "node-artifacts",
+      "category": "published npm package name / Cordis plugin name",
+      "expectedOccurrences": 15,
+      "approval": "coordinator-APP-20261226-DSMEXC-07"
+    },
+    {
+      "id": "EXC-03",
+      "literal": "dshmobile-gateway-0.2.4",
+      "scope": "node-artifacts",
+      "category": "immutable live vendor directory name (0.2.4)",
+      "expectedOccurrences": 2,
+      "approval": "coordinator-APP-20261226-DSMEXC-07"
+    },
+    {
+      "id": "EXC-04",
+      "literal": "'DshMobile'",
+      "scope": "node-artifacts",
+      "category": "canonical phone workspace directory segment string literal",
+      "expectedOccurrences": 1,
+      "soleLocation": "host-plugin/dist/workspace.js PHONE_WORKSPACE_SEGMENTS (any other location or count>1 => FAIL)",
+      "approval": "coordinator-APP-20261226-DSMEXC-07"
+    },
+    {
+      "id": "EXC-C-01",
+      "literal": "DshMobileRoot",
+      "scope": "client-trees",
+      "category": "published code identifier",
+      "expectedOccurrences": 3,
+      "approval": "coordinator-APP-20261226-DSMCLI-08"
+    },
+    {
+      "id": "EXC-C-02",
+      "literal": "DshMobileTheme",
+      "scope": "client-trees",
+      "category": "published code identifier",
+      "expectedOccurrences": 3,
+      "approval": "coordinator-APP-20261226-DSMCLI-08"
+    },
+    {
+      "id": "EXC-C-03",
+      "literal": "Theme.DshMobile",
+      "scope": "client-trees",
+      "category": "published resource identifier",
+      "expectedOccurrences": 4,
+      "approval": "coordinator-APP-20261226-DSMCLI-08"
+    },
+    {
+      "id": "EXC-C-04",
+      "literal": "DshMobile/phone-sessions",
+      "scope": "client-trees",
+      "category": "functional UI copy path",
+      "expectedOccurrences": 5,
+      "approval": "coordinator-APP-20261226-DSMCLI-08"
+    },
+    {
+      "id": "EXC-C-05",
+      "literal": "DshMobileDiag",
+      "scope": "client-trees",
+      "category": "published log identifier",
+      "expectedOccurrences": 1,
+      "approval": "coordinator-APP-20261226-DSMCLI-08"
+    },
+    {
+      "id": "EXC-C-06",
+      "literal": "DshMobileLife",
+      "scope": "client-trees",
+      "category": "published log identifier",
+      "expectedOccurrences": 3,
+      "approval": "coordinator-APP-20261226-DSMCLI-08"
+    },
+    {
+      "id": "EXC-C-07",
+      "literal": "const TAG: string = 'DshMobile';",
+      "scope": "client-trees",
+      "category": "exact whole statement literal; bare 'DshMobile' NOT allowed",
+      "expectedOccurrences": 1,
+      "approval": "coordinator-APP-20261226-DSMCLI-08"
+    },
+    {
+      "id": "EXC-C-08",
+      "literal": "https://dshplug.cn/download/DshMobile/",
+      "scope": "client-trees",
+      "category": "published download URL",
+      "expectedOccurrences": 2,
+      "approval": "coordinator-APP-20261226-DSMCLI-08"
+    },
+    {
+      "id": "TOK-001",
+      "literal": "com.dshmobile.app.model",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 68,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-002",
+      "literal": "com.dshmobile.core.json.JsonObject",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 57,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-003",
+      "literal": "com.dshmobile.core.json.MiniJson",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 50,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-004",
+      "literal": "com.dshmobile.app",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 49,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-005",
+      "literal": "com.dshmobile.core.json.JsonString",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 47,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-006",
+      "literal": "com.dshmobile.core.ProtocolException",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 47,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-007",
+      "literal": "show.trae.dshmobile",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 38,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-008",
+      "literal": "com.dshmobile.core.crypto.B64Url",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 33,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-009",
+      "literal": "com.dshmobile.core.json.JsonNumber",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 32,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-010",
+      "literal": "com.dshmobile.core.json.JsonValue",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 26,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-011",
+      "literal": "com.dshmobile.core.pairing.PairedDeviceRecord",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 26,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-012",
+      "literal": "com.dshmobile.app.state",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 25,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-013",
+      "literal": "com.dshmobile.core.pairing",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 23,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-014",
+      "literal": "com.dshmobile.core.json.jsonObject",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 23,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-015",
+      "literal": "com.dshmobile.app.ota",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 23,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-016",
+      "literal": "com.dshmobile.core.json.JsonArray",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 21,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-017",
+      "literal": "dshmobile.vectors.dir",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 19,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-018",
+      "literal": "src/main/kotlin/com/dshmobile/app/ui/SessionListScreen.kt",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 16,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-019",
+      "literal": "com.dshmobile.app.ui",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 16,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-020",
+      "literal": "com.dshmobile.app.net",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 15,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-021",
+      "literal": "DSHMOBILE",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 14,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-022",
+      "literal": "com.dshmobile.core.json.JsonBoolean",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 14,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-023",
+      "literal": "com.dshmobile.core.relay",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 13,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-024",
+      "literal": "com.dshmobile.core.relay.LanTransportLogic",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 13,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-025",
+      "literal": "com.dshmobile.app.net.RemoteError",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 13,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-026",
+      "literal": "com.dshmobile.core.relay.RelayUrlPolicy",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 12,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-027",
+      "literal": "dshmobile-ota-vectors-v1",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 12,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-028",
+      "literal": "com.dshmobile.core.crypto.utf8",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 11,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-029",
+      "literal": "com.dshmobile.app.settings.AppSettings",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 11,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-030",
+      "literal": "com.dshmobile.core.pairing.DeviceIdentity",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 11,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-031",
+      "literal": "com.dshmobile.core.crypto.Hex",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 10,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-032",
+      "literal": "dshmobile",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 10,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-033",
+      "literal": "com.dshmobile.core.relay.RelayLogic",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 10,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-034",
+      "literal": "com.dshmobile.core.protocol.V1Keys",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 9,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-035",
+      "literal": "dshmobile-ota-v1",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 9,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-036",
+      "literal": "dshmobile-ota-ed25519-90a9f0ec18d96bf4",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 9,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-037",
+      "literal": "com.dshmobile.app.clipboard.ClipboardPort",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 8,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-038",
+      "literal": "com.dshmobile.app.model.StatsLogic",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 8,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-039",
+      "literal": "com.dshmobile.core.pairing.PairingLogic",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 8,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-040",
+      "literal": "com.dshmobile.app.model.UiTexts",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 8,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-041",
+      "literal": "com.dshmobile.core.settings.HiddenSessionMeta",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 8,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-042",
+      "literal": "com.dshmobile.app.state.AppViewModel",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 8,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-043",
+      "literal": "com.dshmobile.core.pairing.PairingScanLogic",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 7,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-044",
+      "literal": "com.dshmobile.app.dshplug",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 7,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-045",
+      "literal": "com.dshmobile.app.security",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 7,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-046",
+      "literal": "com.dshmobile.app.settings",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 7,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-047",
+      "literal": "com.dshmobile.app.model.SessionDraft",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 7,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-048",
+      "literal": "com.dshmobile.app.model.SessionOrderState",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 7,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-049",
+      "literal": "com.dshmobile.app.model.SessionListDiffLogic",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 7,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-050",
+      "literal": "com.dshmobile.core.settings.HiddenSessions",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 7,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-051",
+      "literal": "com.dshmobile.core.pairing.PakeConstants",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 6,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-052",
+      "literal": "com.dshmobile.core.crypto.X25519Crypto",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 6,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-053",
+      "literal": "com.dshmobile.core.protocol.SessionChannel",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 6,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-054",
+      "literal": "com.dshmobile.core.protocol.V1",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 6,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-055",
+      "literal": "com.dshmobile.core.protocol",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 6,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-056",
+      "literal": "src/main/kotlin/com/dshmobile/app/",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 6,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-057",
+      "literal": "com.dshmobile.app.model.FeedbackLogic",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 6,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-058",
+      "literal": "com.dshmobile.app.model.FeedbackRecord",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 6,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-059",
+      "literal": "src/main/kotlin/com/dshmobile/app/ui/SettingsScreen.kt",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 6,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-060",
+      "literal": "com.dshmobile.app.model.MessageState",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 6,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-061",
+      "literal": "com.dshmobile.app.model.PickedImage",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 6,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-062",
+      "literal": "com.dshmobile.app.model.PinSyncMeta",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 6,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-063",
+      "literal": "com.dshmobile.app.model.SessionListLogic",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 6,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-064",
+      "literal": "com.dshmobile.app.BuildConfig",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 6,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-065",
+      "literal": "DSHMOBILE_RELEASE_STORE_FILE",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 5,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-066",
+      "literal": "com.dshmobile.core.pairing.PakeInvite",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 5,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-067",
+      "literal": "https://gz.trae.show/dsh-mobile/ota/mobile/files/android/dshmobile-0.2.2-android-arm64-v8a.apk",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 5,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-068",
+      "literal": "https://gz.trae.show/dsh-mobile/ota/mobile/files/harmony/dshmobile-0.2.2-harmony-arm64.hap",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 5,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-069",
+      "literal": "dshmobile-ota-pubkey-v1",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 5,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-070",
+      "literal": "com.dshmobile.app.diag",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 5,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-071",
+      "literal": "com.dshmobile.app.pairing",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 5,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-072",
+      "literal": "com.dshmobile.app.qr",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 5,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-073",
+      "literal": "com.dshmobile.app.model.VoiceSend",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 5,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-074",
+      "literal": "com.dshmobile.app.model.SessionView",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 5,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-075",
+      "literal": "com.dshmobile.app.model.VoiceSend.normalizeVoiceSendMode",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 5,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-076",
+      "literal": "com.dshmobile.app.model.KeepaliveLogic",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 5,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-077",
+      "literal": "com.dshmobile.app.settings.SettingsStore",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 5,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-078",
+      "literal": "com.dshmobile.app.model.StatsLogic.generateAnonId",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 5,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-079",
+      "literal": "com.dshmobile.core",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 4,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-080",
+      "literal": "com.dshmobile.core.TestVectors",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 4,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-081",
+      "literal": "com.dshmobile.core.common.UserMessages",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 4,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-082",
+      "literal": "com.dshmobile.core.pairing.QrCodec",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 4,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-083",
+      "literal": "com.dshmobile.core.sessionstream",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 4,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-084",
+      "literal": "com.dshmobile.core.crypto.AesGcm",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 4,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-085",
+      "literal": "com.dshmobile.core.protocol.Transcript",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 4,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-086",
+      "literal": "com.dshmobile.core.crypto",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 4,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-087",
+      "literal": "com.dshmobile.app.model.StatsDeviceInfo",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 4,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-088",
+      "literal": "src/main/kotlin/com/dshmobile/app/ui/Common.kt",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 4,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-089",
+      "literal": "src/main/kotlin/com/dshmobile/app/ui/SessionDetailScreen.kt",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 4,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-090",
+      "literal": "com.dshmobile.app.ota.OtaTestSupport",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 4,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-091",
+      "literal": "OtaProtocolGate.DSHMOBILE_0_2_2_COMPAT",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 4,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-092",
+      "literal": "com.dshmobile.core.pairing.PairingFinishResult",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 4,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-093",
+      "literal": "com.dshmobile.app.net.RelayClient",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 4,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-094",
+      "literal": "com.dshmobile.app.sound",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 4,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-095",
+      "literal": "com.dshmobile.app.model.DraftStoreLogic",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 4,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-096",
+      "literal": "com.dshmobile.app.model.PinSyncLogic",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 4,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-097",
+      "literal": "com.dshmobile.app.net.DeviceClient",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 4,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-098",
+      "literal": "com.dshmobile.app.model.SessionListPageResult",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 4,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-099",
+      "literal": "com.dshmobile.app.model.SessionOrderLogic",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 4,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-100",
+      "literal": "com.dshmobile.app.model.TransportCopy",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 4,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-101",
+      "literal": "com.dshmobile.app.model.OrientationLogic.normalizePortraitLockEnabled",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 4,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-102",
+      "literal": "com.dshmobile.app.model.ImageDraftLogic",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 4,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-103",
+      "literal": "com.dshmobile.app.model.StatsLogic.effectiveApiBase",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 4,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-104",
+      "literal": "DSHMOBILE_RELEASE_STORE_PASSWORD",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 3,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-105",
+      "literal": "DSHMOBILE_RELEASE_KEY_ALIAS",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 3,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-106",
+      "literal": "DSHMOBILE_RELEASE_KEY_PASSWORD",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 3,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-107",
+      "literal": "com.dshmobile.core.common",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 3,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-108",
+      "literal": "com.dshmobile.core.protocol.OuterEnvelope",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 3,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-109",
+      "literal": "com.dshmobile.core.crypto.Hkdf",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 3,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-110",
+      "literal": "com.dshmobile.core.protocol.Role",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 3,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-111",
+      "literal": "@style/Theme.DshMobile",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 3,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-112",
+      "literal": "src/main/kotlin/com/dshmobile/app/AppContainer.kt",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 3,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-113",
+      "literal": "com.dshmobile.app.model.FeedbackDeviceInfo",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 3,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-114",
+      "literal": "com.dshmobile.app.model.OutgoingImage",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 3,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-115",
+      "literal": "com.dshmobile.app.security.SecretVaultException",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 3,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-116",
+      "literal": "com.dshmobile.app.state.ManualTimer",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 3,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-117",
+      "literal": "app/src/main/kotlin/com/dshmobile/app/ui/SettingsScreen.kt",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 3,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-118",
+      "literal": "apps/android/app/src/main/kotlin/com/dshmobile/app/ui/SettingsScreen.kt",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 3,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-119",
+      "literal": "src/main/kotlin/com/dshmobile/app/state/AppController.kt",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 3,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-120",
+      "literal": "com.dshmobile.app.state.AppUiState",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 3,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-121",
+      "literal": "com.dshmobile.core.json.JsonNull",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 3,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-122",
+      "literal": "com.dshmobile.app.model.FastPairingLogic",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 3,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-123",
+      "literal": "com.dshmobile.app.diag.DiagSink",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 3,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-124",
+      "literal": "com.dshmobile.app.model.ComposerLogic",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 3,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-125",
+      "literal": "com.dshmobile.app.model.DetailActionCopy",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 3,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-126",
+      "literal": "com.dshmobile.app.model.MessageLogic",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 3,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-127",
+      "literal": "com.dshmobile.app.model.SessionTexts",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 3,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-128",
+      "literal": "com.dshmobile.app.model.UnreadLogic",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 3,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-129",
+      "literal": "com.dshmobile.app.pairing.PairingController",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 3,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-130",
+      "literal": "com.dshmobile.app.model.KeepaliveLogic.MODE_OFF",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 3,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-131",
+      "literal": "com.dshmobile.app.model.KeepaliveLogic.normalizeKeepaliveMode",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 3,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-132",
+      "literal": "dshmobile-ota-ed25519-",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 3,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-133",
+      "literal": "com.dshmobile.app.model.StatsLogic.isValidAnonId",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 3,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-134",
+      "literal": "com.dshmobile.app.model.ChatMessage",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 3,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-135",
+      "literal": "com.dshmobile.app.tts.TtsService.FALLBACK_MESSAGE",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 3,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-136",
+      "literal": "com.dshmobile.app.service.KeepaliveService",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 3,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-137",
+      "literal": "releases/dshmobile-0.1.0-signed-F22194EC.hap",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 3,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-138",
+      "literal": "dshmobile.feedback.records.aes256gcm",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 3,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-139",
+      "literal": "com.dshmobile.core.pairing.PairingDeviceV2",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 2,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-140",
+      "literal": "com.dshmobile.core.settings",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 2,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-141",
+      "literal": "com.dshmobile.core.vectors",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 2,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-142",
+      "literal": "com.dshmobile.core.crypto.RawKeyPair",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 2,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-143",
+      "literal": "com.dshmobile.core.protocol.ConnectionKeys",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 2,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-144",
+      "literal": "com.dshmobile.core.crypto.B64Url.decode",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 2,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-145",
+      "literal": "com.dshmobile.core.crypto.HmacSha256",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 2,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-146",
+      "literal": "com.dshmobile.core.crypto.constantTimeEquals",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 2,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-147",
+      "literal": "com.dshmobile.core.pairing.PairingLimits",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 2,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-148",
+      "literal": "dshmobile-ota-v2",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 2,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-149",
+      "literal": "https://gz.trae.show/dsh-mobile/ota/mobile/files/harmony/dshmobile-0.2.3-harmony-arm64.hap",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 2,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-150",
+      "literal": "dshmobile-ota-ed25519-0fe870853ceac8d1",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 2,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-151",
+      "literal": "com.dshmobile.app.model.PairingScreenModel",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 2,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-152",
+      "literal": "com.dshmobile.app.pairing.PairingScanHandoff",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 2,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-153",
+      "literal": "../core/src/main/kotlin/com/dshmobile/core/",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 2,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-154",
+      "literal": "com.dshmobile.app.security.BlobStore",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 2,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-155",
+      "literal": "src/main/kotlin/com/dshmobile/app/ui/PairingScreen.kt",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 2,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-156",
+      "literal": "app/src/main/kotlin/com/dshmobile/app/ui/Common.kt",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 2,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-157",
+      "literal": "apps/android/app/src/main/kotlin/com/dshmobile/app/ui/Common.kt",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 2,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-158",
+      "literal": "com.dshmobile.app.state.AppController",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 2,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-159",
+      "literal": "app/src/main/kotlin/com/dshmobile/app/ui/SessionListScreen.kt",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 2,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-160",
+      "literal": "apps/android/app/src/main/kotlin/com/dshmobile/app/ui/SessionListScreen.kt",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 2,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-161",
+      "literal": "src/main/kotlin/com/dshmobile/app/settings/SettingsStore.kt",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 2,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-162",
+      "literal": "app/src/main/kotlin/com/dshmobile/app/ui/SessionDetailScreen.kt",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 2,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-163",
+      "literal": "src/main/kotlin/com/dshmobile/app/state/AppViewModel.kt",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 2,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-164",
+      "literal": "src/main/kotlin/com/dshmobile/app/MainActivity.kt",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 2,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-165",
+      "literal": "dshmobile-ota-ed25519-0000000000000000",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 2,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-166",
+      "literal": "com.dshmobile.app.ota.OtaConstants",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 2,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-167",
+      "literal": "com.dshmobile.app.model.OrientationLogic",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 2,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-168",
+      "literal": "src/main/kotlin/com/dshmobile/app/sound/SoundPlaybackLogic.kt",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 2,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-169",
+      "literal": "com.dshmobile.app.model.PinSyncCopy",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 2,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-170",
+      "literal": "com.dshmobile.app.model.SessionPin",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 2,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-171",
+      "literal": "com.dshmobile.app.model.ReconnectLogic",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 2,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-172",
+      "literal": "com.dshmobile.app.model.ReconnectCopy",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 2,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-173",
+      "literal": "src/main/kotlin/com/dshmobile/app/ui/AppRoot.kt",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 2,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-174",
+      "literal": "com.dshmobile.app.model.SessionDiffCopy",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 2,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-175",
+      "literal": "com.dshmobile.app.model.NavigationTransitionLogic",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 2,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-176",
+      "literal": "com.dshmobile.app.dshplug.FeedbackRepository",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 2,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-177",
+      "literal": "com.dshmobile.app.security.SecretVault",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 2,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-178",
+      "literal": "com.dshmobile.app.security.SecureStore",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 2,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-179",
+      "literal": "com.dshmobile.app.settings.HiddenSessionsRepository",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 2,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-180",
+      "literal": "com.dshmobile.app.settings.settingsDataStore",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 2,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-181",
+      "literal": "com.dshmobile.app.tts.TtsService",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 2,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-182",
+      "literal": "com.dshmobile.core.common.Diagnostics",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 2,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-183",
+      "literal": "dshmobile/phone-sessions",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 2,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-184",
+      "literal": "/dshmobile/phone-sessions",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 2,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-185",
+      "literal": "com.dshmobile.core.settings.SettingsContract",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 2,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-186",
+      "literal": "com.dshmobile.core.relay.LanUrlPolicy",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 2,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-187",
+      "literal": "dshmobile.vault.",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 2,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-188",
+      "literal": "com.dshmobile.app.R",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 2,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-189",
+      "literal": "com.dshmobile.app.model.NewSessionDraftLogic",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 2,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-190",
+      "literal": "com.dshmobile.app.model.OrientationLogic.PORTRAIT_LOCK_DEFAULT",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 2,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-191",
+      "literal": "com.dshmobile.app.model.UnreadLogic.normalizeNewMessageSoundEnabled",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 2,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-192",
+      "literal": "dshmobile_settings",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 2,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-193",
+      "literal": "com.dshmobile.app.model.SessionGroup",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 2,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-194",
+      "literal": "com.dshmobile.app.model.VoiceSendMachine",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 2,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-195",
+      "literal": "com.dshmobile.app.AppContainer",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 2,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-196",
+      "literal": "com.dshmobile.app.voice.AudioRecorder",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 2,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-197",
+      "literal": "com.dshmobile.app.image.ImageCompressor",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 2,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-198",
+      "literal": "com.dshmobile.app.model.VoiceModeCopy",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 2,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-199",
+      "literal": "com.dshmobile.app.model.WavEncoder",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 2,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-200",
+      "literal": "com.dshmobile.app.model.E2eStatusCopy",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 2,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-201",
+      "literal": "dshmobile-test-secret",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 2,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-202",
+      "literal": "releases/dshmobile-0.2.0-signed-1488C47B.hap",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 2,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-203",
+      "literal": "releases/dshmobile-0.1.0-signed-B35D2C8D.hap",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 2,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-204",
+      "literal": "show\\.trae\\.dshmobile",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 2,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-205",
+      "literal": "dshmobile.device.static.x25519",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 2,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-206",
+      "literal": "core/src/main/kotlin/com/dshmobile/core/sessionstream/SessionStreamTypes.kt",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-207",
+      "literal": "core/src/main/kotlin/com/dshmobile/core/sessionstream/ClientSessionStream.kt",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-208",
+      "literal": "core/src/main/kotlin/com/dshmobile/core/sessionstream/SessionEventsFeature.kt",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-209",
+      "literal": "core/src/test/kotlin/com/dshmobile/core/sessionstream/ClientSessionStreamTest.kt",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-210",
+      "literal": "-Pdshmobile.vectorsDir",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-211",
+      "literal": "dshmobile-android",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-212",
+      "literal": "DSHMOBILE_RELEASE_",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-213",
+      "literal": "dshmobile.vectorsDir",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-214",
+      "literal": "com.dshmobile.app.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-215",
+      "literal": "-Ddshmobile.vectors.dir",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-216",
+      "literal": "com.dshmobile.core.protocol.InnerJson",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-217",
+      "literal": "com.dshmobile.core.protocol.NonceSequence",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-218",
+      "literal": "com.dshmobile.core.protocol.buildAadBytes",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-219",
+      "literal": "com.dshmobile.core.protocol.buildAadString",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-220",
+      "literal": "com.dshmobile.core.crypto.Hkdf.sha256",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-221",
+      "literal": "com.dshmobile.core.json",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-222",
+      "literal": "com.dshmobile.core.protocol.PairingKeySchedule",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-223",
+      "literal": "com.dshmobile.app.fileprovider",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-224",
+      "literal": "https://gz.trae.show/dsh-mobile/ota/mobile/files/harmony/dshmobile-0.2.1-harmony-arm64.hap",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-225",
+      "literal": "https://gz.trae.show/dsh-mobile/ota/mobile/dshmobile-0.2.2-harmony-arm64.hap",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-226",
+      "literal": "https://gz.trae.show/dsh-mobile/ota/mobile/files/android/dshmobile-0.2.2-harmony-arm64.hap",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-227",
+      "literal": "https://gz.trae.show/dsh-mobile/ota/mobile/files/android/dshmobile-0.2.3-android-arm64-v8a.apk",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-228",
+      "literal": "dshmobile-ota-ed25519-6b0159570def8c53",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-229",
+      "literal": "src/main/kotlin/com/dshmobile/app/net/RelayClient.kt",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-230",
+      "literal": "com.dshmobile.app.security.FakeSecretVault",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-231",
+      "literal": "com.dshmobile.app.security.InMemoryBlobStore",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-232",
+      "literal": "app/src/main/kotlin/com/dshmobile/app/ui/PairingScreen.kt",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-233",
+      "literal": "apps/android/app/src/main/kotlin/com/dshmobile/app/ui/PairingScreen.kt",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-234",
+      "literal": "app/src/main/kotlin/com/dshmobile/app/state/AppController.kt",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-235",
+      "literal": "apps/android/app/src/main/kotlin/com/dshmobile/app/state/AppController.kt",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-236",
+      "literal": "com.dshmobile.app.state.FakeClipboard",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-237",
+      "literal": "com.dshmobile.app.state.FakeDevice",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-238",
+      "literal": "com.dshmobile.app.state.FakePairing",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-239",
+      "literal": "com.dshmobile.app.state.FakeSecure",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-240",
+      "literal": "com.dshmobile.app.state.FakeSettingsPort",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-241",
+      "literal": "com.dshmobile.app.state.FakeSound",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-242",
+      "literal": "com.dshmobile.app.state.FakeTts",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-243",
+      "literal": "/srv/x/dshmobile/phone-sessions",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-244",
+      "literal": "dshmobile\\",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-245",
+      "literal": "app/src/main/kotlin/com/dshmobile/app/settings/SettingsStore.kt",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-246",
+      "literal": "apps/android/app/src/main/kotlin/com/dshmobile/app/settings/SettingsStore.kt",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-247",
+      "literal": "app/src/main/kotlin/com/dshmobile/app/AppContainer.kt",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-248",
+      "literal": "apps/android/app/src/main/kotlin/com/dshmobile/app/AppContainer.kt",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-249",
+      "literal": "apps/android/app/src/main/kotlin/com/dshmobile/app/ui/SessionDetailScreen.kt",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-250",
+      "literal": "com.dshmobile.app\\",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-251",
+      "literal": "src/main/kotlin/com/dshmobile/app/ota/AndroidOtaPlatform.kt",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-252",
+      "literal": "src/main/kotlin/com/dshmobile/app/ota/OtaHttp.kt",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-253",
+      "literal": "src/main/kotlin/com/dshmobile/app/ota/OtaCrypto.kt",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-254",
+      "literal": "src/main/kotlin/com/dshmobile/app/ui/OtaSettingsCard.kt",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-255",
+      "literal": "OtaProtocolGate.DSHMOBILE_0_2_2_COMPAT.minGatewayVersion",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-256",
+      "literal": "OtaProtocolGate.DSHMOBILE_0_2_2_COMPAT.protocolRange.app",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-257",
+      "literal": "OtaProtocolGate.DSHMOBILE_0_2_2_COMPAT.protocolRange.gateway",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-258",
+      "literal": "OtaProtocolGate.DSHMOBILE_DATA_PROTOCOLS",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-259",
+      "literal": "OtaProtocolGate.DSHMOBILE_PAIR_PROTOCOLS",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-260",
+      "literal": "com.dshmobile.core.crypto.Hex.encode",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-261",
+      "literal": "com.dshmobile.core.relay.LanTransportLogic.LAN_DIRECT_ENABLED_KEY",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-262",
+      "literal": "com.dshmobile.core.relay.LanTransportLogic.SRFLX_ENABLED_KEY",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-263",
+      "literal": "com.dshmobile.core.settings.SettingsContract.KEY_VOICE_SEND_MODE",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-264",
+      "literal": "src/main/kotlin/com/dshmobile/app/sound/NotificationSound.kt",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-265",
+      "literal": "com.dshmobile.core.relay.LanTransportLogic.normalizeLanDirectEnabled",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-266",
+      "literal": "com.dshmobile.core.relay.LanTransportLogic.normalizeSrflxEnabled",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-267",
+      "literal": "com.dshmobile.core.json.MiniJson.parseObject",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-268",
+      "literal": "src/main/kotlin/com/dshmobile/app/pairing/PairingController.kt",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-269",
+      "literal": "src/main/kotlin/com/dshmobile/app/state/AndroidPorts.kt",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-270",
+      "literal": "src/main/kotlin/com/dshmobile/app/model/MessageListLogic.kt",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-271",
+      "literal": "src/main/kotlin/com/dshmobile/app/tts/TtsService.kt",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-272",
+      "literal": "src/main/kotlin/com/dshmobile/app/model/TtsSpeechTracker.kt",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-273",
+      "literal": "com.dshmobile.app.pairing.PairingTransport",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-274",
+      "literal": "src/main/kotlin/com/dshmobile/app/model/SessionListLogic.kt",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-275",
+      "literal": "com.dshmobile.app.model.FeedbackLogic.HEADER_CLIENT_ID",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-276",
+      "literal": "com.dshmobile.app.clipboard.PairingClipboard",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-277",
+      "literal": "com.dshmobile.app.diag.DiagFileStore",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-278",
+      "literal": "com.dshmobile.app.dshplug.DshPlugApi",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-279",
+      "literal": "com.dshmobile.app.dshplug.FeedbackTicketStore",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-280",
+      "literal": "com.dshmobile.app.dshplug.OkHttpDshPlugApi",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-281",
+      "literal": "com.dshmobile.app.dshplug.SettingsStatsAccess",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-282",
+      "literal": "com.dshmobile.app.dshplug.StatsReporter",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-283",
+      "literal": "com.dshmobile.app.net.LanDirectClient",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-284",
+      "literal": "com.dshmobile.app.net.LanLocalAddrProvider",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-285",
+      "literal": "com.dshmobile.app.net.LanPinStore",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-286",
+      "literal": "com.dshmobile.app.net.LanTransportManager",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-287",
+      "literal": "com.dshmobile.app.net.LanWsPingProbe",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-288",
+      "literal": "com.dshmobile.app.net.NetworkInterfaceLocalAddrProvider",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-289",
+      "literal": "com.dshmobile.app.ota.AndroidOtaPlatform",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-290",
+      "literal": "com.dshmobile.app.ota.OtaPlatform",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-291",
+      "literal": "com.dshmobile.app.ota.OtaTrustConfig",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-292",
+      "literal": "com.dshmobile.app.pairing.RelayPairingTransport",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-293",
+      "literal": "com.dshmobile.app.security.AndroidKeystoreVault",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-294",
+      "literal": "com.dshmobile.app.security.SharedPreferencesBlobStore",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-295",
+      "literal": "com.dshmobile.app.sound.NotificationSound",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-296",
+      "literal": "com.dshmobile.app.ui.DshMobileRoot",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-297",
+      "literal": "com.dshmobile.app.ui.portraitLockOrientation",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-298",
+      "literal": "com.dshmobile.app.ui.theme.DshMobileTheme",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-299",
+      "literal": "com.dshmobile.app.clipboard",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-300",
+      "literal": "com.dshmobile.app.security.WrappedSecret",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-301",
+      "literal": "com.dshmobile.app.image",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-302",
+      "literal": "com.dshmobile.app.state.ConnectTask",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-303",
+      "literal": "com.dshmobile.app.state.ConnectTimer",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-304",
+      "literal": "com.dshmobile.core.pairing.ReconnectDevice",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-305",
+      "literal": "com.dshmobile.core.relay.PendingReplay",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-306",
+      "literal": "com.dshmobile.core.relay.PendingReplayItem",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-307",
+      "literal": "com.dshmobile.core.relay.LanCandidateSelector",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-308",
+      "literal": "com.dshmobile.core.relay.LanTransportLogic.LanCertFpDecision",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-309",
+      "literal": "com.dshmobile.core.relay.LanTransportLogic.LanCandidate",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-310",
+      "literal": "com.dshmobile.app.model.KeepaliveLogic.shouldAutoReconnectAfterClose",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-311",
+      "literal": "com.dshmobile.app.model.KeepaliveLogic.keepaliveReconnectDelayMs",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-312",
+      "literal": "DSHMOBILE_DATA_PROTOCOLS",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-313",
+      "literal": "DSHMOBILE_PAIR_PROTOCOLS",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-314",
+      "literal": "DSHMOBILE_0_2_2_COMPAT",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-315",
+      "literal": "com.dshmobile.core.pairing.HandshakeFrames",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-316",
+      "literal": "com.dshmobile.core.pairing.PairDeviceConfirm",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-317",
+      "literal": "com.dshmobile.core.pairing.PairDeviceHello",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-318",
+      "literal": "com.dshmobile.core.pairing.PairHostHello",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-319",
+      "literal": "com.dshmobile.core.pairing.PairingDevice",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-320",
+      "literal": "com.dshmobile.core.pairing.PakeFrames",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-321",
+      "literal": "com.dshmobile.core.pairing.PakeInviteV2",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-322",
+      "literal": "com.dshmobile.core.pairing.PakeStartFrame",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-323",
+      "literal": "com.dshmobile.core.pairing.QrPayload",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-324",
+      "literal": "dshmobile.scan.RAW_TEXT",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-325",
+      "literal": "dshmobile.scan.ERROR",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-326",
+      "literal": "dshmobile_secure",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-327",
+      "literal": "com.dshmobile.app.service",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-328",
+      "literal": "com.dshmobile.app.MainActivity",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-329",
+      "literal": "dshmobile_keepalive",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-330",
+      "literal": "com.dshmobile.app.ota.OtaInstallLogic",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-331",
+      "literal": "com.dshmobile.app.ota.OtaPrefs",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-332",
+      "literal": "com.dshmobile.app.model.VoiceSend.MODE_HOLD",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-333",
+      "literal": "com.dshmobile.app.model.UnreadLogic.NEW_MESSAGE_SOUND_DEFAULT",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-334",
+      "literal": "com.dshmobile.app.model.StatsLogic.DEFAULT_API_BASE",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-335",
+      "literal": "com.dshmobile.app.model.UnreadLogic.NEW_MESSAGE_SOUND_KEY",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-336",
+      "literal": "com.dshmobile.app.model.OrientationLogic.PORTRAIT_LOCK_KEY",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-337",
+      "literal": "com.dshmobile.app.state.SoundPort",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-338",
+      "literal": "com.dshmobile.app.model.ChatImageRef",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-339",
+      "literal": "com.dshmobile.app.model.FastPairingAutoConfirm",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-340",
+      "literal": "com.dshmobile.app.model.GatewayResults",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-341",
+      "literal": "com.dshmobile.app.model.ImageRefsLogic",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-342",
+      "literal": "com.dshmobile.app.model.PairingSubmit",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-343",
+      "literal": "com.dshmobile.app.model.ProjectedItem",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-344",
+      "literal": "com.dshmobile.app.model.SessionGroupOptions",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-345",
+      "literal": "com.dshmobile.app.model.SessionListPartition",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-346",
+      "literal": "com.dshmobile.app.model.SessionSeen",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-347",
+      "literal": "com.dshmobile.app.model.SeqCursor",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-348",
+      "literal": "com.dshmobile.app.security.SecretVaultMessages",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-349",
+      "literal": "com.dshmobile.core.relay.RelayUrlPolicy.STRICT",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-350",
+      "literal": "com.dshmobile.core.pairing.PairingScanLogic.classifyPairPayload",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-351",
+      "literal": "com.dshmobile.app.model.ReadCursor",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-352",
+      "literal": "com.dshmobile.app.model.WavEncoder.wavToBase64",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-353",
+      "literal": "com.dshmobile.app.ota.OtaManager",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-354",
+      "literal": "com.dshmobile.app.work.KeepaliveWorker",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-355",
+      "literal": "com.dshmobile.app.tts",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-356",
+      "literal": "com.dshmobile.app.model.TtsSpeechTracker",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-357",
+      "literal": "com.dshmobile.app.dshplug.StatusOutcome",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-358",
+      "literal": "com.dshmobile.app.dshplug.SubmitOutcome",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-359",
+      "literal": "com.dshmobile.app.ota.OtaCopy",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-360",
+      "literal": "com.dshmobile.app.ota.OtaRules",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-361",
+      "literal": "com.dshmobile.app.qr.QrScanContract",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-362",
+      "literal": "com.dshmobile.app.model.BottomPullRefreshMachine",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-363",
+      "literal": "com.dshmobile.app.model.ChatAutoRefreshMachine",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-364",
+      "literal": "com.dshmobile.app.model.ChatInitialBottomGate",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-365",
+      "literal": "com.dshmobile.app.model.ChatMessageListTracker",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-366",
+      "literal": "com.dshmobile.app.model.MessageListLogic",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-367",
+      "literal": "com.dshmobile.app.model.SessionHeaderLogic",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-368",
+      "literal": "com.dshmobile.app.state.ErrorCodes",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-369",
+      "literal": "com.dshmobile.app.model.DragRowBounds",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-370",
+      "literal": "com.dshmobile.app.model.SessionDragLogic",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-371",
+      "literal": "com.dshmobile.app.model.SessionOrderCopy",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-372",
+      "literal": "com.dshmobile.app.model.SessionOrderStrings",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-373",
+      "literal": "com.dshmobile.app.model.SettingsSections",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-374",
+      "literal": "com.dshmobile.app.model.StatsLogic.normalizeApiBase",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-375",
+      "literal": "com.dshmobile.app.voice",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-376",
+      "literal": "com.dshmobile.app.work",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-377",
+      "literal": "dshmobile-keepalive-probe",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-378",
+      "literal": "com.dshmobile.app.ui.theme",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-379",
+      "literal": "dshmobile_secure_instrumented_test",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-380",
+      "literal": "show.trae.dshmobile-",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-381",
+      "literal": "releases/dshmobile-0.1.0-signed-E18A55B2.hap",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-382",
+      "literal": "releases/dshmobile-0.1.0-signed-F8FB612A.hap",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-383",
+      "literal": "releases/dshmobile-0.1.0-signed-795ED2C0.hap",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-384",
+      "literal": "dshmobile-harmony-p2-stream-",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-385",
+      "literal": "dshmobile-harmony-vectors-",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-386",
+      "literal": "dshmobile-harmony-session-i01-",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-387",
+      "literal": "dshmobile-harmony-unread-",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-388",
+      "literal": "bundle.appJson.show.trae.dshmobile",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-389",
+      "literal": "dshmobile-ota-harmony-stage-a",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-390",
+      "literal": "dshmobile.feedbackRecords.v1",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-391",
+      "literal": "OTA_DSHMOBILE_DATA_PROTOCOLS:",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-392",
+      "literal": "OTA_DSHMOBILE_PAIR_PROTOCOLS:",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-393",
+      "literal": "dshmobile.relay.token",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "TOK-394",
+      "literal": "dshmobile_ota_verify_fallback",
+      "scope": "client-trees",
+      "category": "functional technical token (exact, case-sensitive; no prefix/regex)",
+      "sourceCount": 1,
+      "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt"
+    },
+    {
+      "id": "EXC-033-01",
+      "literal": "DshMobile",
+      "scope": "release-candidate-0.3.3",
+      "category": "product-name literal — standalone product-name string in HAP ets/modules.abc string table (exact, case-sensitive)",
+      "expectedOccurrences": 12,
+      "reason": "0.3.3 P1 release HAP gate hit: standalone product-name literal DshMobile in ets/modules.abc; product name is DshMobile/DSH手控",
+      "owner": "gate-allowlist-fix (coordinator-delegated)",
+      "approval": "coordinator-20261227-2050-DSM",
+      "approvalRef": "coord/approvals/DshMobile-20261227-2050-p2-rulings.md §B (coordinator-20261227-2050-DSM)"
+    },
+    {
+      "id": "EXC-033-02",
+      "literal": "(Harmony APP, DshMobile)",
+      "scope": "release-candidate-0.3.3",
+      "category": "product-name literal — HAP ets/crypto/THIRD_PARTY_NOTICES.md title line 1",
+      "expectedOccurrences": 1,
+      "reason": "0.3.3 P1 release HAP gate hit: product name in ets/crypto/THIRD_PARTY_NOTICES.md title",
+      "owner": "gate-allowlist-fix (coordinator-delegated)",
+      "approval": "coordinator-20261227-2050-DSM",
+      "approvalRef": "coord/approvals/DshMobile-20261227-2050-p2-rulings.md §B (coordinator-20261227-2050-DSM)"
+    },
+    {
+      "id": "EXC-033-03",
+      "literal": "DshMobile/apps/harmony/test/run-host-tests.mjs",
+      "scope": "release-candidate-0.3.3",
+      "category": "repository-relative product path literal — HAP ets/crypto/THIRD_PARTY_NOTICES.md line 18",
+      "expectedOccurrences": 1,
+      "reason": "0.3.3 P1 release HAP gate hit: product repo path in ets/crypto/THIRD_PARTY_NOTICES.md",
+      "owner": "gate-allowlist-fix (coordinator-delegated)",
+      "approval": "coordinator-20261227-2050-DSM",
+      "approvalRef": "coord/approvals/DshMobile-20261227-2050-p2-rulings.md §B (coordinator-20261227-2050-DSM)"
+    },
+    {
+      "id": "EXC-033-04",
+      "literal": "DshMobile/packages/protocol/vectors/v2-pake.json",
+      "scope": "release-candidate-0.3.3",
+      "category": "repository-relative product path literal — HAP ets/crypto/THIRD_PARTY_NOTICES.md line 19",
+      "expectedOccurrences": 1,
+      "reason": "0.3.3 P1 release HAP gate hit: product repo path in ets/crypto/THIRD_PARTY_NOTICES.md",
+      "owner": "gate-allowlist-fix (coordinator-delegated)",
+      "approval": "coordinator-20261227-2050-DSM",
+      "approvalRef": "coord/approvals/DshMobile-20261227-2050-p2-rulings.md §B (coordinator-20261227-2050-DSM)"
+    },
+    {
+      "id": "EXC-033-05",
+      "literal": "Theme_DshMobile",
+      "scope": "release-candidate-0.3.3",
+      "category": "product-name identifier — Android APK classes2.dex string (Theme.kt product theme name)",
+      "expectedOccurrences": 1,
+      "reason": "0.3.3 P1 release APK gate hit: Theme_DshMobile identifier in classes2.dex",
+      "owner": "gate-allowlist-fix (coordinator-delegated)",
+      "approval": "coordinator-20261227-2050-DSM",
+      "approvalRef": "coord/approvals/DshMobile-20261227-2050-p2-rulings.md §B (coordinator-20261227-2050-DSM)"
+    },
+    {
+      "id": "EXC-033-06",
+      "literal": "# DshMobile Android — 第三方依赖与许可证清单",
+      "scope": "release-candidate-0.3.3",
+      "category": "product-name literal — Android APK assets/THIRD_PARTY_NOTICES.md title segment (full title: '# DshMobile Android — 第三方依赖与许可证清单')",
+      "expectedOccurrences": 1,
+      "reason": "0.3.3 P1 release APK gate hit: product name in assets/THIRD_PARTY_NOTICES.md title",
+      "owner": "gate-allowlist-fix (coordinator-delegated)",
+      "approval": "coordinator-20261227-2050-DSM",
+      "approvalRef": "coord/approvals/DshMobile-20261227-2050-p2-rulings.md §B (coordinator-20261227-2050-DSM)"
+    },
+    {
+      "id": "EXC-OTA-01",
+      "literal": "pending-lb-confirmation",
+      "scope": "all-surfaces",
+      "category": "OTA pubkey status protocol literal (cross-platform constant: OtaConstants.kt / OtaTrustConfig.ets / ota/lib/constants.mjs + tests; lowercase internal alias, rename deferred to next minor release per cross-platform+test coupling risk)",
+      "expectedOccurrences": 4,
+      "approval": "APP-APPROVAL-20261228-ROUTE-B (round-B review directive: allowlist declaration instead of rename)",
+      "note": "measured 4 occurrences in root README.md (status literal references)"
+    },
+    {
+      "scope": "all-surfaces",
+      "expectedOccurrences": 2,
+      "approval": "APP-APPROVAL-20261228-ROUTE-B (round-2 review directive: deny-list documentation line in root .gitignore, not a leak)",
+      "category": "root .gitignore forbidden-directory documentation line (ignore-config deny list)",
+      "id": "EXC-GIT-01",
+      "literal": "HarmonyCerts"
+    },
+    {
+      "scope": "all-surfaces",
+      "expectedOccurrences": 2,
+      "approval": "APP-APPROVAL-20261228-ROUTE-B (round-2 review directive: deny-list documentation line in root .gitignore, not a leak)",
+      "category": "root .gitignore forbidden-directory documentation line (ignore-config deny list)",
+      "id": "EXC-GIT-02",
+      "literal": "phone-sessions"
+    },
+    {
+      "scope": "all-surfaces",
+      "expectedOccurrences": 2,
+      "approval": "APP-APPROVAL-20261228-ROUTE-B (round-2 review directive: deny-list documentation line in root .gitignore, not a leak)",
+      "category": "root .gitignore forbidden-directory documentation line (ignore-config deny list)",
+      "id": "EXC-GIT-03",
+      "literal": "reqpool"
+    }
+  ],
+  "rejected": [
+    {
+      "id": "EXC-02",
+      "literal": "@dsh-shot/dshmobile-gateway-core",
+      "status": "REJECTED_RENAME",
+      "replacedBy": "@dsh-shot/gw-p2-core",
+      "approval": "coordinator-APP-20261226-DSMEXC-07"
+    }
+  ],
+  "pending": [],
+  "functionalTokens": {
+    "source": "evidence/p2-integration-20261226/desense-clean-20261226/gate-ci-tokens.txt",
+    "parsed": 402,
+    "snapshotOccurrences": 1643,
+    "allowlistEntries": 394,
+    "excluded": [
+      {
+        "token": "DshMobile",
+        "snapshotOccurrences": 6,
+        "reason": "bare internal codename permanently denied; not allowlisted"
+      }
+    ],
+    "coveredByApprovedClientExceptions": [
+      {
+        "token": "DshMobile/phone-sessions",
+        "snapshotOccurrences": 5,
+        "coveredBy": "approved client exception"
+      },
+      {
+        "token": "DshMobileLife",
+        "snapshotOccurrences": 3,
+        "coveredBy": "approved client exception"
+      },
+      {
+        "token": "DshMobileTheme",
+        "snapshotOccurrences": 2,
+        "coveredBy": "approved client exception"
+      },
+      {
+        "token": "DshMobileRoot",
+        "snapshotOccurrences": 2,
+        "coveredBy": "approved client exception"
+      },
+      {
+        "token": "https://dshplug.cn/download/DshMobile/",
+        "snapshotOccurrences": 2,
+        "coveredBy": "approved client exception"
+      },
+      {
+        "token": "Theme.DshMobile",
+        "snapshotOccurrences": 1,
+        "coveredBy": "approved client exception"
+      },
+      {
+        "token": "DshMobileDiag",
+        "snapshotOccurrences": 1,
+        "coveredBy": "approved client exception"
+      }
+    ]
+  }
+}

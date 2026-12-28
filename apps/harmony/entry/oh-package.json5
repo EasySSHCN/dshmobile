@@ -1,0 +1,10 @@
+{
+  "name": "entry",
+  "version": "0.2.4",
+  "modelVersion": "5.0.0",
+  "description": "DSH手控 entry module",
+  "main": "",
+  "author": "xmmaster",
+  "license": "UNLICENSED",
+  "dependencies": {}
+}

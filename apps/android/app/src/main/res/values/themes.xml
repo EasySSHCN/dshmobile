@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 仅作为 Activity 启动前的基础主题；实际界面配色由 Compose Material3 主题提供。 -->
+    <style name="Theme.DshMobile" parent="android:Theme.Material.Light.NoActionBar" />
+</resources>

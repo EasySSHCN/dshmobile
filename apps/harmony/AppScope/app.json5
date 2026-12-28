@@ -1,0 +1,12 @@
+{
+  "app": {
+    // 2026-12-20 AGC 已创建 APP ID（6917624981131577259）；显示名 DSH手控 / bundleName show.trae.dshmobile（Android 侧包名不变）
+    "bundleName": "show.trae.dshmobile",
+    "vendor": "xmmaster",
+    "versionCode": 19,
+    "versionName": "0.3.2",
+    // 2026-12-19 分层图标：深蓝青绿鲸尾对话泡 + 终端提示符（见 design/icon/）
+    "icon": "$media:layered_image",
+    "label": "$string:app_name"
+  }
+}
