@@ -1,0 +1,216 @@
+import { loopbackHttpRequest } from './http.js';
+import { isRecord, parseJsonObject, safeId } from './types.js';
+const TOKEN_HASH_RE = /^[A-Za-z0-9_-]{43}$/;
+function statusFailure(status) {
+    if (status === 401 || status === 403)
+        return 'unauthorized';
+    if (status === 404 || status === 405)
+        return 'unavailable';
+    return 'http_error';
+}
+function parseCommand(value) {
+    if (!isRecord(value))
+        return null;
+    if (typeof value.seq !== 'number' || !Number.isSafeInteger(value.seq) || value.seq <= 0)
+        return null;
+    const seq = value.seq;
+    const type = value.type;
+    const createdAt = typeof value.createdAt === 'number' && Number.isFinite(value.createdAt) ? value.createdAt : undefined;
+    const expiresAt = typeof value.expiresAt === 'number' && Number.isFinite(value.expiresAt) ? value.expiresAt : undefined;
+    const common = {
+        seq,
+        ...(createdAt === undefined ? {} : { createdAt }),
+        ...(expiresAt === undefined ? {} : { expiresAt }),
+    };
+    if (type === 'pair.offer') {
+        if (!safeId(value.pairingId))
+            return null;
+        const exp = typeof value.exp === 'number' && Number.isFinite(value.exp) && value.exp > 0 ? value.exp : undefined;
+        return {
+            ...common,
+            type,
+            pairingId: value.pairingId,
+            ...(exp === undefined ? {} : { exp }),
+        };
+    }
+    if (type === 'device.register') {
+        if (!safeId(value.deviceId))
+            return null;
+        if (typeof value.relayTokenHash !== 'string' || !TOKEN_HASH_RE.test(value.relayTokenHash))
+            return null;
+        if (value.deviceName !== undefined && (typeof value.deviceName !== 'string' || value.deviceName.length > 128))
+            return null;
+        return {
+            ...common,
+            type,
+            deviceId: value.deviceId,
+            relayTokenHash: value.relayTokenHash,
+            ...(typeof value.deviceName === 'string' ? { deviceName: value.deviceName } : {}),
+        };
+    }
+    if (type === 'device.revoke') {
+        if (!safeId(value.deviceId))
+            return null;
+        return { ...common, type, deviceId: value.deviceId };
+    }
+    return null;
+}
+function parseOutboundFrames(body) {
+    if (body.length === 0)
+        return { ok: true, frames: [], errors: 0 };
+    const parsed = parseJsonObject(body.toString('utf8'));
+    if (parsed === null || parsed.v !== 1)
+        return { ok: false };
+    if (!Array.isArray(parsed.frames))
+        return { ok: false };
+    const errors = Array.isArray(parsed.errors) ? parsed.errors.length : 0;
+    const frames = [];
+    for (const item of parsed.frames) {
+        if (typeof item === 'string') {
+            frames.push(item);
+        }
+        else if (isRecord(item)) {
+            try {
+                frames.push(JSON.stringify(item));
+            }
+            catch {
+                return { ok: false };
+            }
+        }
+        else {
+            return { ok: false };
+        }
+    }
+    return { ok: true, frames, errors };
+}
+/** Length-bounded loopback client for the gateway's transport/control routes. */
+export class GatewayHttpClient {
+    options;
+    constructor(options) {
+        this.options = options;
+    }
+    authHeaders() {
+        return { authorization: `Bearer ${this.options.bridgeToken}` };
+    }
+    async fetchCommands() {
+        let res;
+        try {
+            res = await loopbackHttpRequest({
+                port: this.options.port,
+                path: '/dsh-mobile/v1/bridge/commands',
+                method: 'GET',
+                headers: this.authHeaders(),
+                timeoutMs: this.options.httpTimeoutMs,
+                maxResponseBytes: 256 * 1024,
+            });
+        }
+        catch {
+            return { ok: false, commands: [], reason: 'network_error' };
+        }
+        if (res.status === 401 || res.status === 403)
+            return { ok: false, commands: [], status: res.status, reason: 'unauthorized' };
+        if (res.status === 204)
+            return { ok: true, commands: [], status: 204 };
+        if (res.status !== 200)
+            return { ok: false, commands: [], status: res.status, reason: statusFailure(res.status) };
+        const parsed = parseJsonObject(res.body.toString('utf8'));
+        if (parsed === null || !Array.isArray(parsed.commands)) {
+            return { ok: false, commands: [], status: res.status, reason: 'invalid_response' };
+        }
+        const commands = [];
+        for (const item of parsed.commands) {
+            const command = parseCommand(item);
+            if (command !== null)
+                commands.push(command);
+        }
+        return { ok: true, commands, status: res.status };
+    }
+    async ack(seqs) {
+        // The gateway's /bridge/ack accepts only `seq` or `seqs` keys (unknown keys are rejected).
+        const body = Buffer.from(JSON.stringify({ seqs: [...seqs] }), 'utf8');
+        let res;
+        try {
+            res = await loopbackHttpRequest({
+                port: this.options.port,
+                path: '/dsh-mobile/v1/bridge/ack',
+                method: 'POST',
+                headers: this.authHeaders(),
+                body,
+                timeoutMs: this.options.httpTimeoutMs,
+                maxResponseBytes: 64 * 1024,
+            });
+        }
+        catch {
+            return { ok: false, acked: [], unknown: [], reason: 'network_error' };
+        }
+        if (res.status !== 200) {
+            return { ok: false, acked: [], unknown: [], status: res.status, reason: statusFailure(res.status) };
+        }
+        const parsed = parseJsonObject(res.body.toString('utf8'));
+        const acked = parsed?.acked;
+        const unknown = parsed?.unknown;
+        if (parsed === null
+            || parsed.v !== 1
+            || !Array.isArray(acked)
+            || !Array.isArray(unknown)
+            || !acked.every((value) => typeof value === 'number')
+            || !unknown.every((value) => typeof value === 'number')) {
+            return { ok: false, acked: [], unknown: [], status: res.status, reason: 'invalid_response' };
+        }
+        const done = seqs.every((seq) => acked.includes(seq) || unknown.includes(seq));
+        return {
+            ok: done,
+            acked,
+            unknown,
+            status: res.status,
+            ...(done ? {} : { reason: 'invalid_response' }),
+        };
+    }
+    /**
+     * Submit one outer frame in the gateway's documented JSON array wrapper.
+     * The frame string inside `frames[0]` is exactly what the relay delivered;
+     * the gateway returns outer response frames (objects or strings) to send back.
+     */
+    async transport(raw, meta = {}) {
+        const headers = { ...this.authHeaders() };
+        if (meta.connectionId !== undefined)
+            headers['x-dsh-mobile-connection-id'] = meta.connectionId;
+        const requestBody = Buffer.from(JSON.stringify({
+            frames: [raw.toString('utf8')],
+        }), 'utf8');
+        let res;
+        try {
+            res = await loopbackHttpRequest({
+                port: this.options.port,
+                path: '/dsh-mobile/v1/transport',
+                method: 'POST',
+                headers,
+                body: requestBody,
+                timeoutMs: this.options.transportTimeoutMs,
+                maxResponseBytes: Math.min(64 * 1024 * 1024, this.options.maxFrameBytes + 4 * 1024 * 1024),
+            });
+        }
+        catch {
+            return { ok: false, frames: [], errors: 0, reason: 'network_error' };
+        }
+        if (res.status === 401 || res.status === 403)
+            return { ok: false, frames: [], errors: 0, status: res.status, reason: 'unauthorized' };
+        if (res.status === 404 || res.status === 405)
+            return { ok: false, frames: [], errors: 0, status: res.status, reason: 'unavailable' };
+        if (res.status === 413)
+            return { ok: false, frames: [], errors: 0, status: res.status, reason: 'http_error' };
+        if (res.status === 204)
+            return { ok: true, frames: [], errors: 0, status: 204 };
+        if (res.status !== 200)
+            return { ok: false, frames: [], errors: 0, status: res.status, reason: 'http_error' };
+        const frames = parseOutboundFrames(res.body);
+        if (!frames.ok)
+            return { ok: false, frames: [], errors: 0, status: res.status, reason: 'invalid_response' };
+        for (const frame of frames.frames) {
+            if (Buffer.byteLength(frame, 'utf8') > this.options.maxFrameBytes) {
+                return { ok: false, frames: [], errors: 0, status: res.status, reason: 'invalid_response' };
+            }
+        }
+        return { ok: true, frames: frames.frames, errors: frames.errors, status: res.status };
+    }
+}
