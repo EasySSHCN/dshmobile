@@ -1,5 +1,5 @@
 /**
- * 协议限额（与 DshMobile/packages/protocol/src/constants.ts 的 LIMITS / CRYPTO / KDF_INFO 对齐）。
+ * 协议限额（与 packages/protocol/src/constants.ts 的 LIMITS / CRYPTO / KDF_INFO 对齐）。
  */
 export class Limits {
   static readonly PROTOCOL_VERSION: number = 1;

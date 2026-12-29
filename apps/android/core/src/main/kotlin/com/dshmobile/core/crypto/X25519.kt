@@ -11,7 +11,7 @@ class RawKeyPair(
 )
 
 /**
- * X25519（RFC 7748），基于 BouncyCastle 1.80.2 lightweight API（D11/D12）。
+ * X25519（RFC 7748），基于 BouncyCastle 1.80.2 lightweight API。
  * - 不导出 DER/SPKI/PKCS8，直接使用原始 32 字节；
  * - 私钥标量钳位由 BC 内部完成（与 Node crypto 行为一致）；
  * - 全零共享秘密（低阶点）拒绝，抛 key_invalid / x25519_low_order。

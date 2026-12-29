@@ -10,7 +10,7 @@ import com.google.zxing.Result
 import com.google.zxing.common.HybridBinarizer
 
 /**
- * ZXing core 解码（仅 QR；无 ML Kit / 无 GMS 依赖，D3）。
+ * ZXing core 解码（仅 QR；无 ML Kit / 无 GMS 依赖）。
  * 只做「图像 → 原始文本」，不 trim、不重序列化：后续由 core PairingScanLogic 判定 v1/v2/非法。
  * 尝试解码失败返回 null（继续下一帧）；不抛异常到相机分析线程。
  */

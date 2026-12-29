@@ -340,7 +340,7 @@ fun AppTextField(
 }
 
 /**
- * 紧凑输入框（会话列表顶行搜索，2026-12-23）：与相邻 PillButton 同高
+ * 紧凑输入框（会话列表顶行搜索，需求方 2026-12-23）：与相邻 PillButton 同高
  * （高度由调用方用同一 token 传入；BasicTextField 避免 Material3 TextField 56dp 最小高度把搜索框撑高）。
  */
 @Composable

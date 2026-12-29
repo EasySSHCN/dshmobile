@@ -1,4 +1,4 @@
-# DshMobile Android — 第三方依赖与许可证清单
+# Android 客户端 — 第三方依赖与许可证清单
 
 > 本清单只列实际进入应用的运行时依赖（及仅测试使用的依赖）；版本在
 > `gradle/libs.versions.toml` 全部固定。

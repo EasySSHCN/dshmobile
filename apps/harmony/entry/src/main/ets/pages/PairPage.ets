@@ -60,7 +60,7 @@ struct PairPage {
   /** F2（rootcause-sas-ui-20261221）：进入 'sas' 态时把 Scroll 滚到底（SAS 卡位于滚动内容底部），
    *  保证 SAS 卡可观测（此前 SAS 卡折叠在长页下方，dump/截图看不到）。 */
   private scroller: Scroller = new Scroller();
-  /** 配对成功自动返回计时器（协调方 2026-12-22：1s 后跳回会话列表）；-1 = 未挂起。 */
+  /** 配对成功自动返回计时器（项目组 2026-12-22：1s 后跳回会话列表）；-1 = 未挂起。 */
   private autoReturnTimer: number = -1;
   private bridge: () => void = () => {
     const prevState: string = this.snap.pairingState;
@@ -79,7 +79,7 @@ struct PairPage {
         // 滚动失败不改变配对流程；SAS 卡仍可手动滚动查看。
       }
     }
-    // 协调方 2026-12-22（产品需求）：配对成功（done 首现）→ 1s 展示「配对成功」反馈
+    // 项目组2026-12-22（需求方需求）：配对成功（done 首现）→ 1s 展示「配对成功」反馈
     // → 自动返回会话列表（绿点 E2E 就绪随后在列表页点亮）。
     if (this.pageAlive && shouldAutoReturnToSessionList(prevState, this.snap.pairingState)) {
       this.schedulePairSuccessAutoReturn();

@@ -2,6 +2,7 @@ package com.dshmobile.app.state
 
 import com.dshmobile.app.clipboard.ClipboardPort
 import com.dshmobile.app.model.SessionDraft
+import com.dshmobile.app.net.SessionEventsTransport
 import com.dshmobile.app.model.PinSyncMeta
 import com.dshmobile.app.model.SessionOrderState
 import com.dshmobile.app.settings.AppSettings
@@ -37,6 +38,10 @@ interface SettingsPort {
     suspend fun setSrflxEnabled(value: Boolean) {}
     /** 0.3.3 会话列表 diff 局部刷新回滚开关（默认 false；键 sessionListDiffEnabled）。 */
     suspend fun setSessionListDiffEnabled(value: Boolean) {}
+    /** P2 session-event switch (default false; key p2_session_events_enabled; not exposed in UI). */
+    suspend fun setP2SessionEventsEnabled(value: Boolean) {}
+    /** 0.4.0 首启隐私政策同意标记（默认 false；同意后写 true，再次启动不再弹窗）。 */
+    suspend fun setPrivacyPolicyAccepted(value: Boolean) {}
     suspend fun setKeepaliveMode(value: String)
     suspend fun setKeepaliveServiceConsent(value: Boolean)
     suspend fun setKeepaliveFirstDisconnectAt(ms: Long)
@@ -59,6 +64,9 @@ interface SettingsPort {
     suspend fun restoreAllHidden(): List<HiddenSessionMeta>
     /** 会话列表排序/置顶记录（DataStore 键 session_pin_order_v1；加载容错 → 空态）。 */
     suspend fun loadSessionOrder(): SessionOrderState
+    /** P0 新会话草稿原始 JSON（独立键 new_session_draft_v1；加载容错 → 空串）。 */
+    suspend fun loadNewSessionDraftRaw(): String = ""
+    suspend fun saveNewSessionDraftRaw(raw: String) {}
     /** 持久化会话列表排序/置顶记录（JSON v1）。 */
     suspend fun saveSessionOrder(state: SessionOrderState)
     /** 置顶联动同步元数据（DataStore 键 session_pin_sync_v1；加载容错 → 空态）。 */
@@ -92,6 +100,8 @@ interface DevicePortCallbacks {
      * AppController 仅在 diagnosticLogging 开启时写入 DiagSink（默认空实现，不破坏既有替身）。
      */
     fun onDiag(event: String, result: String, bytes: Int) {}
+    /** Decrypted P2 session-event inner (never enters the legacy pending request table). */
+    fun onSessionInner(inner: JsonObject) {}
 }
 
 /** 设备业务端口（生产 = DeviceClient 适配器；JVM 测试 = 假实现）。 */
@@ -108,6 +118,16 @@ interface DevicePort {
     /** 跨网直连开关（默认开；M2 使用）。 */
     fun setSrflxEnabled(value: Boolean) {}
     fun listSessions(cursor: String?, archived: String?, query: String?, workspaceScope: String?): CompletableFuture<JsonObject>
+    /**
+     * session.list with the optional event-cursor opt-in (only when the P2 switch is on).
+     * Default delegates to the legacy call so existing test doubles are unchanged.
+     */
+    fun listSessionsWithEventCursor(cursor: String?, archived: String?, query: String?, workspaceScope: String?): CompletableFuture<JsonObject> =
+        listSessions(cursor, archived, query, workspaceScope)
+    /** Active P2 session-event transport, or null when the current connection is legacy-only. */
+    fun sessionEventsTransport(): SessionEventsTransport? = null
+    /** P2 session-event switch (default false); read only when a new reconnect connection is created. */
+    fun setP2SessionEventsEnabled(value: Boolean) {}
     fun archiveSession(sessionId: String, archived: Boolean): CompletableFuture<JsonObject>
     fun pinSession(sessionId: String): CompletableFuture<JsonObject>
     fun unpinSession(sessionId: String): CompletableFuture<JsonObject>

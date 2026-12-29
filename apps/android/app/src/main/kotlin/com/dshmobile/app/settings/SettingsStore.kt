@@ -11,10 +11,11 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.dshmobile.app.model.DraftStoreLogic
 import com.dshmobile.app.model.FastPairingLogic
+import com.dshmobile.app.model.NewSessionDraftLogic
+import com.dshmobile.app.model.SessionListDiffLogic
 import com.dshmobile.app.model.PinSyncLogic
 import com.dshmobile.app.model.PinSyncMeta
 import com.dshmobile.app.model.SessionDraft
-import com.dshmobile.app.model.SessionListDiffLogic
 import com.dshmobile.app.model.SessionOrderLogic
 import com.dshmobile.app.model.SessionOrderState
 import com.dshmobile.app.ota.OtaConstants
@@ -78,6 +79,10 @@ data class AppSettings(
     val srflxEnabled: Boolean = true,
     /** 0.3.3 会话列表 diff 局部刷新回滚开关（键 sessionListDiffEnabled；默认 false = 原整表刷新路径）。 */
     val sessionListDiffEnabled: Boolean = false,
+    /** P2 会话事件流本地开关（键 p2_session_events_enabled；默认 false；不暴露 UI，仅内部/调试配置）。 */
+    val p2SessionEventsEnabled: Boolean = false,
+    /** 0.4.0 首启隐私政策同意标记（键 privacyPolicyAccepted；默认未同意，首次启动弹窗）。 */
+    val privacyPolicyAccepted: Boolean = com.dshmobile.app.model.PrivacyConsentLogic.PRIVACY_ACCEPTED_DEFAULT,
 )
 
 /**
@@ -142,8 +147,14 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
         // 2026-12-25 LAN 直连开关（与 Harmony 同名键；默认开；仅非敏感布尔）
         val lanDirectEnabled = booleanPreferencesKey(LanTransportLogic.LAN_DIRECT_ENABLED_KEY)
         val srflxEnabled = booleanPreferencesKey(LanTransportLogic.SRFLX_ENABLED_KEY)
+        // P0 懒创建：新会话草稿独立键（按设备/账号 scope 隔离；不与已有 server sessionId 绑定）
+        val newSessionDraft = stringPreferencesKey(NewSessionDraftLogic.KEY_NEW_SESSION_DRAFT_V1)
         // 0.3.3 会话列表 diff 局部刷新回滚开关（默认 false；仅非敏感布尔）
         val sessionListDiffEnabled = booleanPreferencesKey(SessionListDiffLogic.KEY_SESSION_LIST_DIFF_ENABLED)
+        // P2 会话事件流本地开关（默认 false；仅非敏感布尔）
+        val p2SessionEventsEnabled = booleanPreferencesKey("p2_session_events_enabled")
+        // 0.4.0 首启隐私政策同意标记（默认未同意；仅非敏感布尔；与 Harmony Preferences 键同名）
+        val privacyPolicyAccepted = booleanPreferencesKey(com.dshmobile.app.model.PrivacyConsentLogic.KEY_PRIVACY_POLICY_ACCEPTED)
     }
 
     private fun Preferences.toAppSettings(): AppSettings = AppSettings(
@@ -174,6 +185,10 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
         lanDirectEnabled = LanTransportLogic.normalizeLanDirectEnabled(this[Keys.lanDirectEnabled]),
         srflxEnabled = LanTransportLogic.normalizeSrflxEnabled(this[Keys.srflxEnabled]),
         sessionListDiffEnabled = this[Keys.sessionListDiffEnabled] ?: false,
+        p2SessionEventsEnabled = this[Keys.p2SessionEventsEnabled] ?: false,
+        privacyPolicyAccepted = com.dshmobile.app.model.PrivacyConsentLogic.normalizeAccepted(
+            this[Keys.privacyPolicyAccepted] ?: com.dshmobile.app.model.PrivacyConsentLogic.PRIVACY_ACCEPTED_DEFAULT,
+        ),
     )
 
     /** 设置流（IO 异常 → 空偏好/默认值，不崩溃）。 */
@@ -236,9 +251,28 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
         it[Keys.srflxEnabled] = LanTransportLogic.normalizeSrflxEnabled(value)
     }
 
+    /** P0 新会话草稿（独立键 new_session_draft_v1；读取容错 → 空串；scope 校验在 NewSessionDraftLogic.parse）。 */
+    suspend fun loadNewSessionDraftRaw(): String = dataStore.data
+        .catch { e -> if (e is IOException) emit(emptyPreferences()) else throw e }
+        .first()[Keys.newSessionDraft] ?: ""
+
+    suspend fun saveNewSessionDraftRaw(raw: String) = dataStore.edit {
+        if (raw.isEmpty()) it.remove(Keys.newSessionDraft) else it[Keys.newSessionDraft] = raw
+    }
+
     /** 0.3.3 会话列表 diff 局部刷新回滚开关（默认 false；键 sessionListDiffEnabled）。 */
     suspend fun setSessionListDiffEnabled(value: Boolean) = dataStore.edit {
         it[Keys.sessionListDiffEnabled] = value
+    }
+
+    /** P2 会话事件流本地开关（默认 false；键 p2_session_events_enabled；不暴露 UI）。 */
+    suspend fun setP2SessionEventsEnabled(value: Boolean) = dataStore.edit {
+        it[Keys.p2SessionEventsEnabled] = value
+    }
+
+    /** 0.4.0 首启隐私政策同意标记（同意后写 true，再次启动不再弹窗）。 */
+    suspend fun setPrivacyPolicyAccepted(value: Boolean) = dataStore.edit {
+        it[Keys.privacyPolicyAccepted] = com.dshmobile.app.model.PrivacyConsentLogic.normalizeAccepted(value)
     }
 
     /** 会话列表排序/置顶记录（键 session_pin_order_v1；损坏/非法 JSON → 空态，不崩溃）。 */
@@ -463,8 +497,14 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
         // 2026-12-25：LAN 直连/跨网开关随清除本地数据复位默认开（移除键 → 读取默认 true）
         prefs.remove(Keys.lanDirectEnabled)
         prefs.remove(Keys.srflxEnabled)
+        // P0 新会话草稿随「清除本地数据」清除
+        prefs.remove(Keys.newSessionDraft)
         // 0.3.3 会话列表 diff 开关随「清除本地数据」复位默认关闭
         prefs.remove(Keys.sessionListDiffEnabled)
+        // P2 会话事件流开关随「清除本地数据」复位默认关闭
+        prefs.remove(Keys.p2SessionEventsEnabled)
+        // 0.4.0 隐私同意标记随清除本地数据复位（回到首次启动弹窗态，与清数据语义一致）
+        prefs.remove(Keys.privacyPolicyAccepted)
     }
 
     companion object {

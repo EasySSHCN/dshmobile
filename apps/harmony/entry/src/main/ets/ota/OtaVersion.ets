@@ -1,6 +1,6 @@
 /**
  * OtaVersion：严格三段版本 MAJOR.MINOR.PATCH（无前导零、无 prerelease/build）比较与 versionCode 校验。
- * 纯逻辑，与 DshMobile/ota/lib/version.mjs 行为一致；主机测试读取 vectors/version-compare.json。
+ * 纯逻辑，与 ota/lib/version.mjs 行为一致；主机测试读取 vectors/version-compare.json。
  */
 
 const OTA_VERSION_RE: RegExp = /^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$/;

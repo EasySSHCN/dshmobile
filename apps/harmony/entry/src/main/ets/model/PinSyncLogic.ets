@@ -1,7 +1,7 @@
 /**
  * PinSyncLogic：会话置顶与 PC 端 Host 双向联动的纯逻辑（无 UI/存储/网络依赖，可 host 单测）。
  *
- * 设计依据：DshMobile/docs/置顶联动-PC与手机双向同步-设计记录-20261224.md
+ * 设计依据：docs/置顶联动-PC与手机双向同步-设计记录-20261224.md
  *  - Host 权威集合 pinnedSessionIds（最近钉住在前）映射到本地 SessionOrderState 的 pinned/pinnedOrder 镜像；
  *  - 本机同步元数据（Preferences 键 sessionPinSyncV1）：{v:1, hostCapable, migrated,
  *    failedLocalPinIds, pendingUnpin}；normalOrders 始终纯本地、不参与同步；

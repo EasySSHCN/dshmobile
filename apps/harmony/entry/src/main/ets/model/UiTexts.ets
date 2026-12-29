@@ -1,7 +1,7 @@
 /**
  * UiTexts（0.3.0 四语言全界面）：Harmony 侧统一文案入口。
  *
- * 口径（docs/盘点-四语言全界面-0.3.0-20261222.md，前期裁定 已批）：
+ * 口径（docs/盘点-四语言全界面-0.3.0-20261222.md，已批）：
  *  - 语言五档：system（跟随系统）/ zh-Hans / zh-TW / en / ko；解析结果四档。
  *  - resolveUiLang(setting, systemLang) 纯函数：system 档按系统 locale 前缀匹配
  *    （zh-TW/HK/MO/Hant→繁中，其余 zh→简中；ja 收编映射→简中；ko→韩文；en→英文；未命中→简中）；
@@ -19,7 +19,7 @@ export const UI_LANG_ZH_TW: string = 'zh-TW';
 export const UI_LANG_EN: string = 'en';
 export const UI_LANG_KO: string = 'ko';
 export const UI_LANG_SYSTEM: string = 'system';
-/** 设置页五档（顺序即按钮顺序；与 前期裁定 一致）。 */
+/** 设置页五档（顺序即按钮顺序；与 一致）。 */
 export const UI_LANGUAGE_OPTIONS: string[] = ['system', 'zh-Hans', 'zh-TW', 'en', 'ko'];
 /** 解析结果四档（uiTexts 可返回的全部语言表）。 */
 export const UI_RESOLVED_LANGS: string[] = ['zh-Hans', 'zh-TW', 'en', 'ko'];
@@ -236,6 +236,8 @@ export interface UiTexts {
   listPcOffline: string;
   listConnectingPc: string;
   listRelayNoQueue: string;
+  /** 0.3.2 P0：已配对断连但有缓存列表时的横幅（不清空列表，仅标注显示的是上次列表）。 */
+  listCachedOfflineHint: string;
   listReconnect: string;
   listNewSession: string;
   listSearchPlaceholder: string;
@@ -284,6 +286,9 @@ export interface UiTexts {
   keepaliveLabelWeeks: string;
   keepaliveLabelAlways: string;
   connGreen: string;
+  /** 0.3.3 P0：E2E 就绪状态文案（设置保活卡/列表异常警告共用；按既有 connStatus 判定，不新造状态）。 */
+  connE2eReady: string;
+  connE2eNotReady: string;
   connRed: string;
   connReconnecting: string;
   connHandshaking: string;
@@ -630,9 +635,20 @@ export interface UiTexts {
   fbErrUnknown: string;
   fbErrUploadPrefix: string;
   fbErrQueryPrefix: string;
+  // 0.4.0 首启隐私政策弹窗（四语言；摘要 + 全文链接 + 同意/不同意退出）。
+  privacyTitle: string;
+  privacyBody: string;
+  privacyLinkText: string;
+  privacyAgree: string;
+  privacyDecline: string;
 }
 
 export const UI_TEXTS_ZH_HANS: UiTexts = {
+  privacyTitle: "隐私政策",
+  privacyBody: "欢迎使用 DSH手控。使用前请阅读并同意《隐私政策》：\n\n· 配对与会话数据经端到端加密传输，本机不存储会话正文以外的敏感信息；\n· 统计与反馈功能默认关闭，仅在您显式开启后匿名上报；\n· 隐私政策全文（含数据收集范围与您的权利）见下方链接。",
+  privacyLinkText: "《隐私政策》全文（dshplug.cn/privacy.html）",
+  privacyAgree: "同意并继续",
+  privacyDecline: "不同意退出",
   appBack: "返回",
   appCancel: "取消",
   appRetry: "重试",
@@ -790,8 +806,9 @@ export const UI_TEXTS_ZH_HANS: UiTexts = {
   listUnpairedDesc: "请在电脑端 DSH 生成一次性二维码（仅本机回环显示），把二维码内容粘贴到配对页并确认 SAS。",
   listGoPair: "去配对",
   listPcOffline: "电脑端离线",
-  listConnectingPc: "正在连接电脑端…",
+  listConnectingPc: "正在连接电脑端",
   listRelayNoQueue: "中继不排队消息；连接恢复后请刷新会话列表，不会自动重发未确认请求。",
+  listCachedOfflineHint: "离线/连接中，显示上次列表",
   listReconnect: "重新连接",
   listNewSession: "新建会话",
   listSearchPlaceholder: "搜索会话标题（空格分隔多关键词，回车搜索）",
@@ -839,7 +856,9 @@ export const UI_TEXTS_ZH_HANS: UiTexts = {
   keepaliveLabelDays: "24小时",
   keepaliveLabelWeeks: "7天",
   keepaliveLabelAlways: "永久",
-  connGreen: "已连接（E2E 就绪）",
+  connGreen: "已连接",
+  connE2eReady: "端到端加密已就绪",
+  connE2eNotReady: "端到端加密未就绪",
   connRed: "电脑端离线",
   connReconnecting: "重连中…",
   connHandshaking: "握手中…",
@@ -894,7 +913,7 @@ export const UI_TEXTS_ZH_HANS: UiTexts = {
   stBothOffHint: "两项都关闭时会话列表显示“已隐藏全部会话”，不会误报“暂无会话”。",
   stScopeTitle: "会话范围",
   stScopeDesc: "按 workspace 归属筛选：全部（默认）/ 仅手机端 / 仅电脑端。切换后重置分页并刷新，保留标题搜索与归档显示条件。",
-  stScopeTail: "。手机端为电脑上 DshMobile 工作区的 sessions 目录对应的 workspace。",
+  stScopeTail: "。手机端为电脑上 DshMobile/phone-sessions 对应的 workspace。",
   stHiddenTitle: "已隐藏的会话",
   stHiddenDesc: "左滑“删除”仅在本机隐藏，不会改动电脑端；恢复后回到会话列表。本机只保存会话 ID 与标题。",
   stHiddenEmpty: "暂无已隐藏的会话",
@@ -1188,6 +1207,11 @@ export const UI_TEXTS_ZH_HANS: UiTexts = {
 };
 
 export const UI_TEXTS_ZH_TW: UiTexts = {
+  privacyTitle: "隱私政策",
+  privacyBody: "歡迎使用 DSH手控。使用前請閱讀並同意《隱私政策》：\n\n· 配對與會話資料經端對端加密傳輸，本機不儲存會話內文以外的敏感資訊；\n· 統計與回饋功能預設關閉，僅在您明確開啟後匿名上報；\n· 隱私政策全文（含資料蒐集範圍與您的權利）見下方連結。",
+  privacyLinkText: "《隱私政策》全文（dshplug.cn/privacy.html）",
+  privacyAgree: "同意並繼續",
+  privacyDecline: "不同意退出",
   appBack: "返回",
   appCancel: "取消",
   appRetry: "重試",
@@ -1345,8 +1369,9 @@ export const UI_TEXTS_ZH_TW: UiTexts = {
   listUnpairedDesc: "請在電腦端 DSH 產生一次性 QR 碼（僅本機迴環顯示），把 QR 碼內容貼到配對頁並確認 SAS。",
   listGoPair: "去配對",
   listPcOffline: "電腦端離線",
-  listConnectingPc: "正在連線電腦端…",
+  listConnectingPc: "正在連線電腦端",
   listRelayNoQueue: "中繼不排隊訊息；連線恢復後請重新整理會話清單，不會自動重送未確認請求。",
+  listCachedOfflineHint: "離線/連線中，顯示上次列表",
   listReconnect: "重新連線",
   listNewSession: "新建會話",
   listSearchPlaceholder: "搜尋會話標題（空格分隔多關鍵詞，Enter 搜尋）",
@@ -1394,7 +1419,9 @@ export const UI_TEXTS_ZH_TW: UiTexts = {
   keepaliveLabelDays: "24小時",
   keepaliveLabelWeeks: "7天",
   keepaliveLabelAlways: "永久",
-  connGreen: "已連線（E2E 就緒）",
+  connGreen: "已連線",
+  connE2eReady: "端對端加密已就緒",
+  connE2eNotReady: "端對端加密未就緒",
   connRed: "電腦端離線",
   connReconnecting: "重連中…",
   connHandshaking: "握手中…",
@@ -1449,7 +1476,7 @@ export const UI_TEXTS_ZH_TW: UiTexts = {
   stBothOffHint: "兩項都關閉時會話清單顯示「已隱藏全部會話」，不會誤報「暫無會話」。",
   stScopeTitle: "會話範圍",
   stScopeDesc: "按 workspace 歸屬篩選：全部（預設）/ 僅手機端 / 僅電腦端。切換後重設分頁並重新整理，保留標題搜尋與封存顯示條件。",
-  stScopeTail: "。手機端為電腦上 DshMobile 工作區的 sessions 目錄對應的 workspace。",
+  stScopeTail: "。手機端為電腦上 DshMobile/phone-sessions 對應的 workspace。",
   stHiddenTitle: "已隱藏的會話",
   stHiddenDesc: "左滑「刪除」僅在本機隱藏，不會改動電腦端；恢復後回到會話清單。本機只儲存會話 ID 與標題。",
   stHiddenEmpty: "暫無已隱藏的會話",
@@ -1743,6 +1770,11 @@ export const UI_TEXTS_ZH_TW: UiTexts = {
 };
 
 export const UI_TEXTS_EN: UiTexts = {
+  privacyTitle: "Privacy Policy",
+  privacyBody: "Welcome to DSH. Please read and accept the Privacy Policy before use:\n\n· Pairing and session data are transferred end-to-end encrypted; no sensitive data beyond session content handling is stored locally;\n· Statistics and feedback are off by default and only report anonymously after you explicitly enable them;\n· Full Privacy Policy (data scope and your rights) via the link below.",
+  privacyLinkText: "Full Privacy Policy (dshplug.cn/privacy.html)",
+  privacyAgree: "Agree and Continue",
+  privacyDecline: "Decline and Exit",
   appBack: "Back",
   appCancel: "Cancel",
   appRetry: "Retry",
@@ -1900,8 +1932,9 @@ export const UI_TEXTS_EN: UiTexts = {
   listUnpairedDesc: "Generate a one-time QR code in DSH on your PC (shown on the PC only), paste its contents into the pairing page, and confirm the SAS.",
   listGoPair: "Pair now",
   listPcOffline: "PC offline",
-  listConnectingPc: "Connecting to your PC…",
+  listConnectingPc: "Connecting to your PC",
   listRelayNoQueue: "The relay does not queue messages; refresh the session list after reconnecting. Unconfirmed requests are not resent automatically.",
+  listCachedOfflineHint: "Offline/connecting — showing last loaded list",
   listReconnect: "Reconnect",
   listNewSession: "New session",
   listSearchPlaceholder: "Search session titles (space-separated keywords, Enter to search)",
@@ -1949,7 +1982,9 @@ export const UI_TEXTS_EN: UiTexts = {
   keepaliveLabelDays: "24h",
   keepaliveLabelWeeks: "7d",
   keepaliveLabelAlways: "Forever",
-  connGreen: "Connected (E2E ready)",
+  connGreen: "Connected",
+  connE2eReady: "End-to-end encryption ready",
+  connE2eNotReady: "End-to-end encryption not ready",
   connRed: "PC offline",
   connReconnecting: "Reconnecting…",
   connHandshaking: "Handshaking…",
@@ -2004,7 +2039,7 @@ export const UI_TEXTS_EN: UiTexts = {
   stBothOffHint: "With both off, the list shows “All sessions are hidden” rather than “No sessions”.",
   stScopeTitle: "Session scope",
   stScopeDesc: "Filter by workspace ownership: All (default) / Phone only / PC only. Changing it resets paging and refreshes while keeping the title search and archive display settings.",
-  stScopeTail: ". The Phone scope is the workspace under the sessions directory of the DshMobile workspace on the PC.",
+  stScopeTail: ". The Phone scope is the workspace mapped to DshMobile/phone-sessions on the PC.",
   stHiddenTitle: "Hidden sessions",
   stHiddenDesc: "Swipe-left “Delete” hides the session on this device only and leaves the PC untouched; restoring brings it back to the list. Only the session ID and title are stored here.",
   stHiddenEmpty: "No hidden sessions",
@@ -2298,6 +2333,11 @@ export const UI_TEXTS_EN: UiTexts = {
 };
 
 export const UI_TEXTS_KO: UiTexts = {
+  privacyTitle: "개인정보 처리방침",
+  privacyBody: "DSH手控 사용을 환영합니다. 사용 전 개인정보 처리방침을 읽고 동의해 주세요:\n\n· 페어링 및 세션 데이터는 종단 간 암호화되어 전송되며, 세션 본문 외 민감 정보는 기기에 저장하지 않습니다;\n· 통계·피드백 기능은 기본 비활성이며, 명시적으로 동의한 경우에만 익명으로 수집됩니다;\n· 전체 개인정보 처리방침(수집 범위 및 권리)은 아래 링크에서 확인하세요.",
+  privacyLinkText: "개인정보 처리방침 전문 (dshplug.cn/privacy.html)",
+  privacyAgree: "동의하고 계속",
+  privacyDecline: "동의하지 않고 종료",
   appBack: "뒤로",
   appCancel: "취소",
   appRetry: "다시 시도",
@@ -2455,8 +2495,9 @@ export const UI_TEXTS_KO: UiTexts = {
   listUnpairedDesc: "PC의 DSH에서 일회용 QR 코드를 생성한 뒤(PC에서만 표시), QR 내용을 페어링 페이지에 붙여넣고 SAS를 확인하세요.",
   listGoPair: "페어링하기",
   listPcOffline: "PC 오프라인",
-  listConnectingPc: "PC에 연결 중…",
+  listConnectingPc: "PC에 연결 중",
   listRelayNoQueue: "릴레이는 메시지를 대기열에 넣지 않습니다. 연결이 복구되면 세션 목록을 새로고침하세요. 미확인 요청은 자동으로 재전송되지 않습니다.",
+  listCachedOfflineHint: "오프라인/연결 중 — 마지막 목록 표시",
   listReconnect: "다시 연결",
   listNewSession: "새 세션",
   listSearchPlaceholder: "세션 제목 검색 (공백으로 여러 키워드 구분, Enter로 검색)",
@@ -2504,7 +2545,9 @@ export const UI_TEXTS_KO: UiTexts = {
   keepaliveLabelDays: "24시간",
   keepaliveLabelWeeks: "7일",
   keepaliveLabelAlways: "영구",
-  connGreen: "연결됨(E2E 준비)",
+  connGreen: "연결됨",
+  connE2eReady: "종단간 암호화 준비됨",
+  connE2eNotReady: "종단간 암호화 준비되지 않음",
   connRed: "PC 오프라인",
   connReconnecting: "다시 연결 중…",
   connHandshaking: "핸드셰이크 중…",
@@ -2559,7 +2602,7 @@ export const UI_TEXTS_KO: UiTexts = {
   stBothOffHint: "둘 다 끄면 세션 목록에 \"모든 세션이 숨겨짐\"이 표시되며 \"세션 없음\"으로 잘못 표시되지 않습니다.",
   stScopeTitle: "세션 범위",
   stScopeDesc: "workspace 소유 기준으로 필터링합니다: 전체(기본) / 휴대폰만 / PC만. 전환하면 페이지를 초기화하고 새로고침하며 제목 검색과 보관 표시 조건은 유지됩니다.",
-  stScopeTail: ". 휴대폰 범위는 PC의 DshMobile 워크스페이스 sessions 디렉터리에 해당하는 workspace입니다.",
+  stScopeTail: ". 휴대폰 범위는 PC의 DshMobile/phone-sessions에 해당하는 workspace입니다.",
   stHiddenTitle: "숨긴 세션",
   stHiddenDesc: "왼쪽으로 밀어 \"삭제\"하면 이 기기에서만 숨겨지며 PC는 변경되지 않습니다. 복원하면 세션 목록으로 돌아옵니다. 이 기기에는 세션 ID와 제목만 저장됩니다.",
   stHiddenEmpty: "숨긴 세션이 없습니다",
@@ -2908,7 +2951,7 @@ export function uiLanguageCurrentText(setting: string, resolvedLang: string, lan
   return t.langCurrentPrefix + uiLanguageOptionLabel(s, lang);
 }
 
-/** 选项锚点 id（前期裁定 五档；设置页与真机判据共用）。 */
+/** 选项锚点 id（五档；设置页与真机判据共用）。 */
 export function uiLanguageOptionId(setting: string): string {
   const s: string = normalizeUiLanguageSetting(setting);
   if (s === UI_LANG_ZH_HANS) { return 'settingsLanguageZhHans'; }

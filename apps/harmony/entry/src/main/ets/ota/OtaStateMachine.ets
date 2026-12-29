@@ -1,5 +1,5 @@
 /**
- * OtaStateMachine：OTA 更新 UX 状态机 reducer（纯逻辑，与 DshMobile/ota/lib/state-machine.mjs 对齐）。
+ * OtaStateMachine：OTA 更新 UX 状态机 reducer（纯逻辑，与 ota/lib/state-machine.mjs 对齐）。
  * Harmony 阶段A：update_available --START_DOWNLOAD--> manual_download_opened（只跳官网，不下载/不安装）；
  * awaiting_market_update 为 AppGallery 上架后预留在状态机中，当前运行路径不调用任何 updateManager 能力。
  * 主机测试读取 vectors/state-machine.json（含 Android 场景保持 p57 对齐 + Harmony 阶段A/市场预留）。

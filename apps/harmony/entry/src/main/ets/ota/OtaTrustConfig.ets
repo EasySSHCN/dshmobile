@@ -1,12 +1,12 @@
 /**
  * OtaTrustConfig：OTA 清单验签信任配置（构建期内置点）。
  *
- * 当前状态（0.2.2；协调方 2026-12-20 20:52 已批准采用 keyId dshmobile-ota-ed25519-90a9f0ec18d96bf4）：
+ * 当前状态（0.2.2；项目组 2026-12-20 20:52 已批准采用 keyId dshmobile-ota-ed25519-90a9f0ec18d96bf4）：
  *  - ota/mobile/manifest-pubkey.json 状态为 active；本配置内置同一生产公钥文档
  *    （raw/SPKI/keyId 与公钥文档一致），信任状态为 active。
  *  - 不内置任何测试公钥或私钥字面量；测试/内部验证通过 host 测试注入 test-fixtures/vectors 公钥，
  *    不与生产清单混用。
- *  - 本配置只表示验签信任。Harmony release 证书/Profile 仍待决策人 签发，最终 release HAP 与正式
+ *  - 本配置只表示验签信任。Harmony release 证书/Profile 仍待 需求方签发，最终 release HAP 与正式
  *    OTA manifest 待 release HAP 产出后生成；不得用 debug 候选（C6475A5F）冒充 release。
  */
 import { OtaPublicKeyDoc } from './OtaCrypto';

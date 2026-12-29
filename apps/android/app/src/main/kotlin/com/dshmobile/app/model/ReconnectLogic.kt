@@ -33,6 +33,20 @@ object ReconnectLogic {
     const val DEVICE_AUTH_FAILED_TEXT: String = "设备认证失败，请重新配对"
     const val DEVICE_CONNECTING_TEXT: String = "正在连接…"
 
+    /**
+     * C1-offline 修复（方案一 A）：用户点「重新连接」（connection=="offline"）后的手动重连窗口。
+     * 窗口内 keepalive=off 档维持退避重试并上报 reconnecting（UI「正在连接电脑端」可采样）；
+     * 窗口内成功 → authenticated；窗口到期仍失败 → offline（detail relay_offline，UI「电脑端离线」）。
+     */
+    const val MANUAL_RECONNECT_WINDOW_MS: Long = 20_000L
+
+    /** 手动重连窗口终点（毫秒时间戳）；非手动连接返回 0（无窗口）。 */
+    fun manualReconnectWindowUntilMs(nowMs: Long, manualReconnect: Boolean): Long =
+        if (manualReconnect) nowMs + MANUAL_RECONNECT_WINDOW_MS else 0L
+
+    /** 手动重连窗口是否仍活跃：untilMs<=0（非手动）或 nowMs>=untilMs（已到期）均不活跃。 */
+    fun reconnectWindowActive(nowMs: Long, untilMs: Long): Boolean = untilMs > 0L && nowMs < untilMs
+
     /** relay error 帧的 unauthenticated 在恢复窗口内延迟显示（由离线分支统一重试/报错）。 */
     fun isRetryableDeviceAuthCode(code: String): Boolean = code == "unauthenticated"
 

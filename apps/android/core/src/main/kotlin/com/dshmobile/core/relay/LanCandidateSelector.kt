@@ -2,7 +2,7 @@ package com.dshmobile.core.relay
 
 /**
  * Android 跨网直连 M2 候选择优纯逻辑（2026-12-25）—— 对齐 `docs/Android直连缺口-P0方案与排期-20261225.md`
- * C.3 与 `docs/Android直连M2实现报告-20261225.md`；协调方 决策 7（RTT 初始常量）：
+ * C.3 与 `docs/Android直连M2实现报告-20261225.md`；项目组决策 7（RTT 初始常量）：
  *  - 小包探测：每个候选每轮 1 次 WS ping/pong（≤2s），**不做大流量/带宽测速**；
  *  - RTT 记录：`effectiveRtt = prev*(1-alpha) + sample*alpha`（alpha=0.3，首样本直接作初值）；
  *  - 预热：至少 2 个有效样本（[LanTransportLogic.RTT_MIN_SAMPLES]）后才参与跨候选 RTT 比较（首样本不入比较）；

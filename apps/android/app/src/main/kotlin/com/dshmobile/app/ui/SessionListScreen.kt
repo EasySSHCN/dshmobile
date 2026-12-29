@@ -57,6 +57,8 @@ import androidx.compose.ui.zIndex
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.dshmobile.app.model.DragRowBounds
+import com.dshmobile.app.model.E2eStatusCopy
+import com.dshmobile.app.model.ReconnectCopy
 import com.dshmobile.app.model.SessionDragLogic
 import com.dshmobile.app.model.SessionGroup
 import com.dshmobile.app.model.SessionListDiffLogic
@@ -91,6 +93,10 @@ fun SessionListScreen(
     val orderCopy = remember { SessionOrderCopy.forLocale(Locale.getDefault().toLanguageTag()) }
     // 0.3.3：滚动状态提升到屏幕级（自动刷新/重连重建列表分支后仍保留首可见位置；配合稳定行 key s_<id>）
     val listState = rememberLazyListState()
+    // P0：状态行正常态仅“已连接 + 传输标签”（不含加密就绪字样）；端到端加密就绪状态在设置保活卡显示，列表仅异常时追加警告
+    val e2eCopy = remember { E2eStatusCopy.forLocale(Locale.getDefault().toLanguageTag()) }
+    // P0 重连态精确文案四语言层：“正在连接电脑端”（无省略号）/“电脑端离线”
+    val reconnectCopy = remember { ReconnectCopy.forLocale(Locale.getDefault().toLanguageTag()) }
     // 连接状态点/传输标签共用同一时刻快照；上次在线不在会话列表显示（已移至设置“连接保活”卡片）。
     val nowMs = System.currentTimeMillis()
 
@@ -138,7 +144,7 @@ fun SessionListScreen(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(text = UiTexts.APP_TITLE, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = UiColors.TEXT, modifier = Modifier.weight(1f))
-            // vc6（2026-12-23）：设置按钮宽度走统一 token；顶行刷新按钮同宽（释放宽度归搜索框）。
+            // vc6（需求方 2026-12-23）：设置按钮宽度走统一 token；顶行刷新按钮同宽（释放宽度归搜索框）。
             PillButton(
                 text = UiTexts.SETTINGS, onClick = onOpenSettings, primary = false,
                 modifier = Modifier.width(SessionListLogic.TOP_ACTION_BUTTON_WIDTH_DP.dp),
@@ -156,10 +162,11 @@ fun SessionListScreen(
                 "red" -> Color(0xFFDC2626)
                 else -> Color(0xFF9CA3AF)
             }
-            val statusText = when (status) {
-                "green" -> UiTexts.KEEPALIVE_STATUS_GREEN
-                "red" -> UiTexts.KEEPALIVE_STATUS_RED
-                "yellow" -> when (state.connection) {
+            val statusText = when {
+                // authenticated = 已连接（含加密已就绪/未就绪两态；就绪状态见设置保活卡，列表不显示正常加密就绪字样）
+                state.connection == "authenticated" -> e2eCopy.connGreen
+                status == "red" -> UiTexts.KEEPALIVE_STATUS_RED
+                status == "yellow" -> when (state.connection) {
                     "reconnecting" -> UiTexts.KEEPALIVE_STATUS_RECONNECTING
                     "open" -> UiTexts.KEEPALIVE_STATUS_HANDSHAKING
                     else -> UiTexts.KEEPALIVE_STATUS_CONNECTING
@@ -169,6 +176,11 @@ fun SessionListScreen(
             // M1 传输标签：只有 green + 直连已认证建立才显示“局域网直连/跨网直连”，其余如实显示“中继连接”；
             // 未连接/未配对不显示（不虚报直连；直连刚断立即回“中继连接”）。
             val transportSuffix = if (state.showTransportLabel()) " · " + state.transportLabel(nowMs) else ""
+            // P0：仅 authenticated 但绿色未成立（加密实证缺失/过期）时追加“端到端加密未就绪”；连接中/重连中不重复刷警告
+            val e2eWarning = if (SessionListLogic.shouldShowE2eWarning(state.connection, status)) e2eCopy.e2eNotReady else ""
+            val statusLine = SessionListLogic.statusLineWithE2eWarning(
+                SessionListLogic.connectionStatusLine(statusText, transportSuffix), e2eWarning,
+            )
             Row(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 2.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -176,12 +188,43 @@ fun SessionListScreen(
             ) {
                 Box(modifier = Modifier.size(9.dp).background(dotColor, androidx.compose.foundation.shape.CircleShape))
                 Text(
-                    text = SessionListLogic.connectionStatusLine(UiTexts.DEVICE_PREFIX, statusText, transportSuffix),
-                    fontSize = 12.sp, color = UiColors.TEXT_SECONDARY,
+                    text = statusLine,
+                    fontSize = 12.sp, color = if (e2eWarning.isEmpty()) UiColors.TEXT_SECONDARY else UiColors.WARN,
                 )
             }
         }
         if (state.errorText.isNotEmpty()) StatusBanner(state.errorText, "error")
+
+        // P0 断连保留缓存：已配对未认证但本地会话缓存非空 → 保留顶部连接状态行，并显示“重新连接”（普通断连不走配对入口）；
+        // 下方列表继续显示缓存并保持可读/可滚动；新建/发送等需连接操作在未认证时禁用/拒绝。
+        if (SessionListLogic.shouldShowCachedDisconnectedList(
+                state.paired, state.connection, state.sessions.size, state.settings.demoMode,
+            )
+        ) {
+            if (state.connection == "offline") {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        text = reconnectCopy.offline,
+                        fontSize = 12.sp, color = UiColors.WARN, modifier = Modifier.weight(1f),
+                    )
+                    PillButton(text = UiTexts.RECONNECT, onClick = { controller.connectDevice() }, primary = false)
+                }
+            } else {
+                // 重连中：居中精确文案“正在连接电脑端” + 重新连接按钮（可再次触发）；列表继续显示缓存，不清空
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Text(text = reconnectCopy.connecting, fontSize = 14.sp, color = UiColors.TEXT_SECONDARY)
+                    PillButton(text = UiTexts.RECONNECT, onClick = { controller.connectDevice() }, primary = false)
+                }
+            }
+        }
 
         when {
             !state.paired && !state.settings.demoMode -> Column(
@@ -193,22 +236,27 @@ fun SessionListScreen(
                 Text(text = UiTexts.NOT_PAIRED_BODY, fontSize = 13.sp, color = UiColors.TEXT_SECONDARY, textAlign = TextAlign.Center)
                 PillButton(text = UiTexts.GO_PAIR, onClick = onOpenPairing)
             }
-            state.paired && state.connection != "authenticated" && !state.settings.demoMode -> Column(
+            // P0 断连保留缓存：仅当本地已加载会话缓存为空（首次/无历史）时才整屏显示离线/连接中；
+            // 有缓存时走下方列表分支（继续显示缓存列表 + 顶部状态 + 重新连接按钮），不整页替换、不清空。
+            SessionListLogic.shouldShowFullScreenDisconnected(
+                state.paired, state.connection, state.sessions.size, state.settings.demoMode,
+            ) -> Column(
                 modifier = Modifier.fillMaxSize().padding(24.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Text(text = if (state.connection == "offline") UiTexts.OFFLINE_TITLE else UiTexts.CONNECTING_TITLE, fontSize = 16.sp, color = UiColors.TEXT_SECONDARY)
+                // 无缓存首次/全屏：重连中居中精确文案“正在连接电脑端”（离线显示离线文案）+ 重新连接按钮
+                Text(text = if (state.connection == "offline") reconnectCopy.offline else reconnectCopy.connecting, fontSize = 16.sp, color = UiColors.TEXT_SECONDARY)
                 Text(text = UiTexts.OFFLINE_BODY, fontSize = 12.sp, color = UiColors.TEXT_TERTIARY, textAlign = TextAlign.Center)
                 PillButton(text = UiTexts.RECONNECT, onClick = { controller.connectDevice() })
             }
             else -> {
-                // 单行操作（追加③）：[搜索框][刷新][新建会话] 同一行不换行；原独立按钮行取消（高度少一行）。
+                // 单行操作（需求方 追加③）：[搜索框][刷新][新建会话] 同一行不换行；原独立按钮行取消（高度少一行）。
                 // 搜索框仍走 250ms 防抖 → 网关分页前过滤；清空搜索框即恢复默认折叠并保留用户手动展开。
-                // 2026-12-23 追加：搜索框与相邻按钮同高（CH-A 实测搜索框 168px vs 按钮 144px）；
+                // 需求方2026-12-23 追加：搜索框与相邻按钮同高（CH-A 实测搜索框 168px vs 按钮 144px）；
                 // 高度 token = PillButton 文案行高（bodyLarge lineHeight 24sp）+ 其垂直 padding 6dp×2，
                 // 随 fontScale 联动，三控件都显式用同一高度，保证逐像素一致。
-                // vc6 追加（2026-12-23）：回车/输入法搜索键 onSearch 立即提交（跳过防抖）；
+                // vc6 追加（需求方 2026-12-23）：回车/输入法搜索键 onSearch 立即提交（跳过防抖）；
                 // 清空改为搜索框内右侧 × 图标（48dp 触控目标，空输入不显示，contentDescription=清空）；
                 // 刷新按钮宽度=设置按钮宽度 token（48dp），释放宽度由搜索框 weight(1f) 吃掉。
                 val searchRowControlHeight = with(LocalDensity.current) { 24.sp.toDp() + 12.dp }
@@ -253,7 +301,8 @@ fun SessionListScreen(
                     )
                     PillButton(
                         text = UiTexts.NEW_SESSION,
-                        onClick = { vm.launch { val id = controller.newSession(); if (id.isNotEmpty()) onOpenSession(id) } },
+                        // P0 懒创建：只打开本地草稿详情页（sessionId=""），不调用 session.create/网关、不产生服务端会话/列表空行
+                        onClick = { onOpenSession("") },
                         enabled = state.connection == "authenticated" && !state.settings.demoMode,
                         modifier = Modifier.height(searchRowControlHeight),
                     )
@@ -654,7 +703,7 @@ private fun GroupHeader(g: SessionGroup, query: String) {
 
 @Composable
 private fun SessionCard(s: SessionView, showActive: Boolean, unread: Boolean, clickEnabled: Boolean = true, onClick: () -> Unit) {
-    // 追加①：紧凑卡片——上下内边距 8dp（原 14）、行距 2dp（原 6）、标题 14sp（原 15）、副标题 11sp（原 12）
+    // 需求方追加①：紧凑卡片——上下内边距 8dp（原 14）、行距 2dp（原 6）、标题 14sp（原 15）、副标题 11sp（原 12）
     Column(
         modifier = Modifier.fillMaxWidth().background(UiColors.CARD, RoundedCornerShape(10.dp)).clickable(enabled = clickEnabled, onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 8.dp),

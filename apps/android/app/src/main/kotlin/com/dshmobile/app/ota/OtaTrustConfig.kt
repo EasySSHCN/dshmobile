@@ -5,11 +5,11 @@ import com.dshmobile.app.BuildConfig
 /**
  * OTA 信任配置（公钥 + Android 安装证书 pin）。
  *
- * 当前 0.2.2：协调方已批准采用 keyId `dshmobile-ota-ed25519-90a9f0ec18d96bf4`（2026-12-20 20:52），
+ * 当前 0.2.2：项目组 已批准采用 keyId `dshmobile-ota-ed25519-90a9f0ec18d96bf4`（2026-12-20 20:52），
  * `manifest-pubkey.json` 为 `active`，主源码内置该生产公钥文档（raw/SPKI/keyId 与公钥文档一致）。
  *
  * Android 安装证书 pin：已写入正式 release 证书的 X.509 DER SHA-256 指纹
- * （`E2946AAE…FF25`，与 apksigner --print-certs / PackageManager 签名摘要同口径；协调方 2026-12-20 确认）。
+ * （`E2946AAE…FF25`，与 apksigner --print-certs / PackageManager 签名摘要同口径；项目组 2026-12-20 确认）。
  * 另：`android-rsa-release.cer` PEM 文件字节 SHA-256 为 `39EC21CD…79A8`，仅作文件完整性记录，不作 pin。
  * debug 构建允许“调试自签 pin”（使用当前安装包自身签名证书指纹，仅 `BuildConfig.DEBUG` 生效并显示测试模式标记）；
  * release 构建绝不使用自签 pin。未配置/非法 pin 仍 fail-closed（Pending）。

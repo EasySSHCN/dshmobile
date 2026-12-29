@@ -1,7 +1,7 @@
 /**
- * DshMobile 协议 v1 —— ArkTS 强类型模型与 E2E 纯逻辑。
+ * 协议 v1 —— ArkTS 强类型模型与 E2E 纯逻辑。
  *
- * 对齐基准（只读）：DshMobile/packages/protocol/README.md、src/constants.ts、src/types.ts、
+ * 对齐基准（只读）：packages/protocol/README.md、src/constants.ts、src/types.ts、
  * src/envelope.ts、src/keys.ts、src/aead.ts、src/pairing.ts 与 vectors/v1.json。
  *
  * 约束：只使用 ArkTS 标准语法子集；不引入 Buffer/crypto 等 Node 专用库；密码原语全部通过
@@ -90,12 +90,15 @@ export interface SessionListParams {
   query?: string;
   /** 0.2.1 会话范围（旧网关不识别时同样走 invalid_argument 降级；all 可省略不发送）。 */
   workspaceScope?: string;
+  /** P2 opt-in（默认不发送）：请求追加可选事件游标字段，旧客户端/开关关路径形状不变。 */
+  eventCursor?: boolean;
 }
 
 export interface SessionListQuery {
   archived?: string;
   query?: string;
   workspaceScope?: string;
+  eventCursor?: boolean;
 }
 export interface SessionCreateParams {
   requestId: string;
@@ -261,6 +264,12 @@ export interface SessionPinParams {
   sessionId: string;
 }
 
+export interface SessionListEventsCapability {
+  v?: number;
+  maxBatchEvents?: number;
+  maxBatchBytes?: number;
+}
+
 export interface SessionListResult {
   items: SessionSummary[];
   nextCursor: string | null;
@@ -268,6 +277,10 @@ export interface SessionListResult {
   archiveSupported?: boolean;
   /** 2026-12-24 置顶联动：仅 PIN_PROBE_QUERY 探测请求由新网关下发；普通 list 无此字段。 */
   pinSupported?: boolean;
+  /** P2 opt-in 事件游标（仅请求带 eventCursor:true 时由新网关追加；是否合规由能力解析器严格判定）。 */
+  eventEpoch?: string;
+  streamRevision?: number;
+  sessionEvents?: SessionListEventsCapability;
 }
 
 export interface SessionCreateResult {
@@ -871,7 +884,7 @@ export function validateInnerMessage(value: InnerMessage): InnerMessage {
 export function validateRequestParams(method: string, value: Object): Object {
   const obj: Object = needObject(value, 'params');
   if (method === 'session.list') {
-    assertExactKeys(obj, [], ['cursor', 'archived', 'query', 'workspaceScope'], 'session.list.params');
+    assertExactKeys(obj, [], ['cursor', 'archived', 'query', 'workspaceScope', 'eventCursor'], 'session.list.params');
     const p: SessionListParams = obj as SessionListParams;
     if (p.cursor !== undefined) {
       const cur: string = needText(p.cursor, 'session.list.cursor', 1, Limits.MAX_CURSOR_BYTES);
@@ -892,6 +905,9 @@ export function validateRequestParams(method: string, value: Object): Object {
         || ['all', 'phone', 'pc'].indexOf(p.workspaceScope) < 0) {
         throw new AppError('schema_invalid', 'session.list.workspaceScope');
       }
+    }
+    if (p.eventCursor !== undefined && typeof p.eventCursor !== 'boolean') {
+      throw new AppError('schema_invalid', 'session.list.eventCursor');
     }
   } else if (method === 'session.archive') {
     assertExactKeys(obj, ['sessionId'], ['archived'], 'session.archive.params');
@@ -1163,7 +1179,8 @@ export function validateSessionPinResult(value: Object): SessionPinResult {
 
 export function validateSessionListResult(value: Object): SessionListResult {
   const obj: SessionListResult = needObject(value, 'result') as SessionListResult;
-  assertExactKeys(obj, ['items', 'nextCursor'], ['archiveSupported', 'pinSupported'], 'result');
+  assertExactKeys(obj, ['items', 'nextCursor'], ['archiveSupported', 'pinSupported',
+    'eventEpoch', 'streamRevision', 'sessionEvents'], 'result');
   const arr: Object[] = needArray(obj.items, 'result.items', Limits.MAX_LIST_ITEMS);
   const items: SessionSummary[] = [];
   for (let i = 0; i < arr.length; i++) { items.push(validateSessionSummary(arr[i])); }
@@ -1180,6 +1197,17 @@ export function validateSessionListResult(value: Object): SessionListResult {
   }
   if (obj.pinSupported !== undefined) {
     out.pinSupported = needBool(obj.pinSupported, 'result.pinSupported');
+  }
+  // P2 opt-in 事件游标字段：原样透传，由能力解析器按严格 U5 口径判定（非法即 Unsupported，不让整次
+  // 列表请求因能力字段损坏而失败）。旧网关不带这三个字段时 out 形状与旧版逐字一致。
+  if (obj.eventEpoch !== undefined) {
+    out.eventEpoch = obj.eventEpoch as string;
+  }
+  if (obj.streamRevision !== undefined) {
+    out.streamRevision = obj.streamRevision as number;
+  }
+  if (obj.sessionEvents !== undefined) {
+    out.sessionEvents = obj.sessionEvents as SessionListEventsCapability;
   }
   return out;
 }

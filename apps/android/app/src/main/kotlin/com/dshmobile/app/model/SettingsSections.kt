@@ -3,7 +3,7 @@ package com.dshmobile.app.model
 import com.dshmobile.core.settings.SettingsContract
 
 /**
- * SettingsSections：需求③「设置页分类规整」方案 B（2026-12-21 17:16 终裁）Android 对称分组定义。
+ * SettingsSections：需求③「设置页分类规整」方案 B（需求方 2026-12-21 17:16 终裁）Android 对称分组定义。
  *
  * 与 Harmony `model/SettingsSections.ets` 同构（组数/标题/成员/键清单一致）：
  *  - 持久化键零改动（SettingsContract + FastPairingLogic + demoMode + OTA 键冻结登记）；

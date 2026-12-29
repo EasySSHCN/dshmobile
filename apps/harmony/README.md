@@ -2,22 +2,22 @@
 
 > **2026-12-20 21:20 CST 包名变更覆盖（p101）**：AGC AppID **6917624981131577259**，Harmony 最终包名 **`show.trae.dshmobile`**；源码/配置/测试已全量改名（主机测试 **1190/1190 PASS**：v1 734 + OTA 456，含 p99 OTA 公钥 active）；旧包名静态扫描 0 命中（源码/测试/配置）。旧候选 **`C6475A5F` 作废保留历史**（旧包名候选）；新签名 HAP 尚未产出（debug 被旧 debug Profile 阻断并已停止，构建交 p102 做 release；仅有无签名中间件 2,120,191 B / `BACB17E4…69991`，不可安装）。新包名 CH-B **NOT_RUN**、release 未构建/未发布。下文历史段保留旧候选/旧包名实测。详见 [改包名重建回执](../../docs/0.2.2-Harmony-改包名show.trae.dshmobile-重建回执-20261220.md)。
 >
-> 最新候选（2026-12-19 19:28，p33-final-hap）：Harmony APP A–F 全量合并后的下一版候选 signed HAP 已构建并冻结为 `releases/dshmobile-0.2.0-signed-1488C47B.hap`（**1,585,171 B / SHA-256 `1488C47B126C3966C5AA5F8C90DFF1AD81C1FCF4BB6DD9176E0B9EFAEAC0F5DB`**，`versionName=0.2.0` / `versionCode=2`，**候选待 协调方 定版**）。host 472/472，protocol 73/73，gateway 58/58，relay 26/26，bridge 22/22，pairing-tool 12/12（全部 exit 0）；`verify-app` exit 0、16 类敏感扫描 0 命中、图标核对 PASS、权限仅 INTERNET+MICROPHONE。默认构建为 **debug 签名且含 `ets/sourceMaps.map`**（与既有交付基线 E18A55B2 结构一致，未做 release）；未连 CH-B/真机、未发布。证据见 [`DshMobile/docs/下一版-AF最终HAP构建与验证-20261219.md`](../../docs/下一版-AF最终HAP构建与验证-20261219.md)。当前交付基线仍为 `E18A55B2…`，回滚副本未改。
-> 状态（2026-12-19，CH-B 5 窗汇总 / p15-final-docs）：**CH-B 窗1–窗5 已执行完毕**（窗5 结论 `PASS_WITH_OBSERVATIONS`；逐项权威状态见 [`DshMobile/docs/MVP验收状态-20261219.md`](../../docs/MVP验收状态-20261219.md)）。真机已验证：HUKS/软路径 X25519（窗3）、SAS/配对/device 握手/E2E（窗4/窗5，含 SAS 等待 72.7s）、P-12 文字（MOCK）、P-05/P-13 图片上行（Host attachments=1，949×2048 JPEG 109,632 B 无 EXIF/GPS）、P-14 真实 SenseVoice 转写→可编辑→发送（6823ms/31 字）、P-04 核心（60s 墙钟自停/手动停→`voice_unavailable`；窗5 真实转写）、P-17 仅 idle 断连重连（0.64s）、P-18 吊销（窗4）、errorText 清理、键盘 RESIZE、窗2 桌面新图标。**未真机验**：P-02 设备侧固定向量（非阻塞 UNVERIFIED）、P-15 assistant 图片下行（MOCK 不产图）、P-16 自动朗读、P-04 未配对/权限拒绝路径、P-17 手机主动断网/切网、真实模型回合；`turn_end` 未单独渲染、`session.events` 未接。**观察项**：relay 120s idle vs offer TTL 300s、`session.list` 偶发 `rate_limited`、`bm clean` 是否清 Asset Store 未冷启复验；协调方 09:04 裁定观察项①②由 `p15-observations-fix` 修复并重建 signed HAP——**已完成（09:10）**：app 侧新增 `PairingLogic.ets`（110s 安全截止/倒计时/超时提示）与 `SessionListLogic.ets`（限流退避/保留旧列表/空态修正），主机测试 **340/340**，**当前 signed HAP** 重建为 `F22194EC…`（1,275,364 B，debug，verify-app/脱敏/图标 PASS；冻结副本 `releases/dshmobile-0.1.0-signed-F22194EC.hap`）；**未真机复验**（协调方裁定可随生产窗/末次真机顺带验；见 `DshMobile/docs/窗5观察项修复说明-20261219.md`）。**窗5 真机证据版本**为 `B35D2C8D…`（1,244,168 B，debug；**release 未做**）。P-03 离线 TTS 与 P-16 手动点读的**完整真机证据为窗3**；窗5 仅见「朗读」按钮节点，未单独复验朗读。**不表述为"全部验收通过"**。
-> 上一轮状态（2026-12-19，p14-app-fixes）：**CH-B window-04 已过配对/E2E/P-12/P-18/P-04 核心；窗4遗留 4 项 app 缺陷已处理：① P-05 图片 `invalid_argument` 根因是隔离栈 MOCK 模型 `input:[text]`（真实 Host 合法拒绝），非 app/gateway/protocol 形状问题，headless 已证同一图片 content 改模型为 `[text,image]` 即 accepted；app 抽出 `buildImagePromptContent` 并加主机测试；② 配对通道禁客户端心跳/看门狗、忽略瞬态 relay error；③ `errorText` 在成功/切会话/再输入时清空；④ `KeyboardAvoidMode.RESIZE` 修键盘弹出空白。signed HAP 重建 **1,244,168B / SHA-256 `B35D2C8D…E0F4`**，verify-app exit 0、脱敏 0 命中、图标核对 PASS、主机测试 310/310；详见 `DshMobile/docs/窗4app缺陷修复说明-20261219.md`；其中键盘 RESIZE 已在窗5 真机 PASS**。
-> 上一轮状态（2026-12-19，p13-pair-voice-fix）：**CH-B window-03 真机已证 HUKS X25519 静态协商/软路径/SAS/device.register PASS；配对收尾 FAIL 根因是应用层 `KeyStore.saveRelayToken` 把 43 字符 canonical base64url relayToken 按 UTF-8 32 字节校验（`relay_token_invalid`），已修为 canonical 校验 + 保存原串 + 失败时不删除已存 token；P-04 录音：窗 3 停止后实际已产出 PCM 并调用本机转写（UI 出现仅由 SessionDetailPage.onRecorded 写入的「电脑端离线（可继续用文字输入）」横幅），因未配对立即 `peer_offline` 而看不到「转写中」/结果；旧码另有 readData 共享缓冲未拷贝、无墙钟 60s 自动停、空数据静默回待录态、`Protocol.validateWav` 块大小误按大端读取等缺陷，均已修（`model/AudioFormat.ets` 纯逻辑 + 主机测试）。signed HAP 重建 1,240,951B / SHA-256 `F8FB612A…30AC`（新图标保持），verify-app exit 0、脱敏 0 命中、图标核对 PASS、主机测试 281/281**（`DshMobile/docs/relayToken与录音修复说明-20261219.md`）。
-> 上一轮状态（2026-12-19，p12-huks-params-fix）：**CH-B window-02 真机证实软路径 convertKey 修复已生效（d2i_PUBKEY 0 命中）；P-01 失败点定位到 HUKS 静态协商 updateSession ret=-19（HKS_ERROR_INVALID_KEY_INFO）。根因：HUKS X25519 协商 inData 必须是 raw 32B，上一版误传 44B SPKI DER（GetHksPubKeyInnerFormat → TranslateToInnerCurve25519Format 对非 32B 返回 -19）。修复：update inData 改回 raw 32B；init/update 使用官方 X25519 样例完整 properties（ALG/PURPOSE/KEY_SIZE/DIGEST/PADDING/BLOCK_MODE + DERIVED=KEY_EXPORT_ALLOWED）；finish 传空 properties/inData（官方 DH 导出模式），期望 outData 32B。signed HAP 已重建（1,208,995B / SHA-256 `55CA6717…7E9E`，含新图标）、`verify-app` exit 0、14 ZIP 条目 / 16 类脱敏扫描 0 命中、HAP 内新图标核对 PASS；主机侧测试 238/238 通过（原 221 项不回归 + 17 项 HUKS 参数/输入/错误码用例）**（证据见 `DshMobile/docs/HUKS-X25519参数集修复-20261219.md`）。
+> 最新候选（2026-12-19 19:28，p33-final-hap）：Harmony APP A–F 全量合并后的下一版候选 signed HAP 已构建并冻结为 `releases/dshmobile-0.2.0-signed-1488C47B.hap`（**1,585,171 B / SHA-256 `1488C47B126C3966C5AA5F8C90DFF1AD81C1FCF4BB6DD9176E0B9EFAEAC0F5DB`**，`versionName=0.2.0` / `versionCode=2`，**候选待 项目组定版**）。host 472/472，protocol 73/73，gateway 58/58，relay 26/26，bridge 22/22，pairing-tool 12/12（全部 exit 0）；`verify-app` exit 0、16 类敏感扫描 0 命中、图标核对 PASS、权限仅 INTERNET+MICROPHONE。默认构建为 **debug 签名且含 `ets/sourceMaps.map`**（与既有交付基线 E18A55B2 结构一致，未做 release）；未连 CH-B/真机、未发布。证据见 [`docs/下一版-AF最终HAP构建与验证-20261219.md`](../../docs/下一版-AF最终HAP构建与验证-20261219.md)。当前交付基线仍为 `E18A55B2…`，回滚副本未改。
+> 状态（2026-12-19，CH-B 5 窗汇总 / p15-final-docs）：**CH-B 窗1–窗5 已执行完毕**（窗5 结论 `PASS_WITH_OBSERVATIONS`；逐项权威状态见 [`docs/MVP验收状态-20261219.md`](../../docs/MVP验收状态-20261219.md)）。真机已验证：HUKS/软路径 X25519（窗3）、SAS/配对/device 握手/E2E（窗4/窗5，含 SAS 等待 72.7s）、P-12 文字（MOCK）、P-05/P-13 图片上行（Host attachments=1，949×2048 JPEG 109,632 B 无 EXIF/GPS）、P-14 真实 SenseVoice 转写→可编辑→发送（6823ms/31 字）、P-04 核心（60s 墙钟自停/手动停→`voice_unavailable`；窗5 真实转写）、P-17 仅 idle 断连重连（0.64s）、P-18 吊销（窗4）、errorText 清理、键盘 RESIZE、窗2 桌面新图标。**未真机验**：P-02 设备侧固定向量（非阻塞 UNVERIFIED）、P-15 assistant 图片下行（MOCK 不产图）、P-16 自动朗读、P-04 未配对/权限拒绝路径、P-17 手机主动断网/切网、真实模型回合；`turn_end` 未单独渲染、`session.events` 未接。**观察项**：relay 120s idle vs offer TTL 300s、`session.list` 偶发 `rate_limited`、`bm clean` 是否清 Asset Store 未冷启复验；项目组 09:04 裁定观察项①②由 `p15-observations-fix` 修复并重建 signed HAP——**已完成（09:10）**：app 侧新增 `PairingLogic.ets`（110s 安全截止/倒计时/超时提示）与 `SessionListLogic.ets`（限流退避/保留旧列表/空态修正），主机测试 **340/340**，**当前 signed HAP** 重建为 `F22194EC…`（1,275,364 B，debug，verify-app/脱敏/图标 PASS；冻结副本 `releases/dshmobile-0.1.0-signed-F22194EC.hap`）；**未真机复验**（项目组 裁定可随生产窗/末次真机顺带验；见 `docs/窗5观察项修复说明-20261219.md`）。**窗5 真机证据版本**为 `B35D2C8D…`（1,244,168 B，debug；**release 未做**）。P-03 离线 TTS 与 P-16 手动点读的**完整真机证据为窗3**；窗5 仅见「朗读」按钮节点，未单独复验朗读。**不表述为"全部验收通过"**。
+> 上一轮状态（2026-12-19，p14-app-fixes）：**CH-B window-04 已过配对/E2E/P-12/P-18/P-04 核心；窗4遗留 4 项 app 缺陷已处理：① P-05 图片 `invalid_argument` 根因是隔离栈 MOCK 模型 `input:[text]`（真实 Host 合法拒绝），非 app/gateway/protocol 形状问题，headless 已证同一图片 content 改模型为 `[text,image]` 即 accepted；app 抽出 `buildImagePromptContent` 并加主机测试；② 配对通道禁客户端心跳/看门狗、忽略瞬态 relay error；③ `errorText` 在成功/切会话/再输入时清空；④ `KeyboardAvoidMode.RESIZE` 修键盘弹出空白。signed HAP 重建 **1,244,168B / SHA-256 `B35D2C8D…E0F4`**，verify-app exit 0、脱敏 0 命中、图标核对 PASS、主机测试 310/310；详见 `docs/窗4app缺陷修复说明-20261219.md`；其中键盘 RESIZE 已在窗5 真机 PASS**。
+> 上一轮状态（2026-12-19，p13-pair-voice-fix）：**CH-B window-03 真机已证 HUKS X25519 静态协商/软路径/SAS/device.register PASS；配对收尾 FAIL 根因是应用层 `KeyStore.saveRelayToken` 把 43 字符 canonical base64url relayToken 按 UTF-8 32 字节校验（`relay_token_invalid`），已修为 canonical 校验 + 保存原串 + 失败时不删除已存 token；P-04 录音：窗 3 停止后实际已产出 PCM 并调用本机转写（UI 出现仅由 SessionDetailPage.onRecorded 写入的「电脑端离线（可继续用文字输入）」横幅），因未配对立即 `peer_offline` 而看不到「转写中」/结果；旧码另有 readData 共享缓冲未拷贝、无墙钟 60s 自动停、空数据静默回待录态、`Protocol.validateWav` 块大小误按大端读取等缺陷，均已修（`model/AudioFormat.ets` 纯逻辑 + 主机测试）。signed HAP 重建 1,240,951B / SHA-256 `F8FB612A…30AC`（新图标保持），verify-app exit 0、脱敏 0 命中、图标核对 PASS、主机测试 281/281**（`docs/relayToken与录音修复说明-20261219.md`）。
+> 上一轮状态（2026-12-19，p12-huks-params-fix）：**CH-B window-02 真机证实软路径 convertKey 修复已生效（d2i_PUBKEY 0 命中）；P-01 失败点定位到 HUKS 静态协商 updateSession ret=-19（HKS_ERROR_INVALID_KEY_INFO）。根因：HUKS X25519 协商 inData 必须是 raw 32B，上一版误传 44B SPKI DER（GetHksPubKeyInnerFormat → TranslateToInnerCurve25519Format 对非 32B 返回 -19）。修复：update inData 改回 raw 32B；init/update 使用官方 X25519 样例完整 properties（ALG/PURPOSE/KEY_SIZE/DIGEST/PADDING/BLOCK_MODE + DERIVED=KEY_EXPORT_ALLOWED）；finish 传空 properties/inData（官方 DH 导出模式），期望 outData 32B。signed HAP 已重建（1,208,995B / SHA-256 `55CA6717…7E9E`，含新图标）、`verify-app` exit 0、14 ZIP 条目 / 16 类脱敏扫描 0 命中、HAP 内新图标核对 PASS；主机侧测试 238/238 通过（原 221 项不回归 + 17 项 HUKS 参数/输入/错误码用例）**（证据见 `docs/HUKS-X25519参数集修复-20261219.md`）。
 > 真机运行时状态（2026-12-19 窗5 后）：X25519 软/HUKS 协商、离线 TTS（窗3）、录音/转写、PhotoViewPicker/ImagePacker 压缩、data URL 缩略图渲染、真实 relay/PC 联调均已真机验证/部分验证；API 21+ WS ping 选项在目标机未单独证实（窗4 的 >25s 失败与修复后窗5 72.7s 成功间接证明配对通道已不依赖客户端 ping）。未验项见上方最新状态行。
 > 方案依据：`docs/dsh-手机配套APP方案-20261218-v2.md` §4、§5.3–§5.5、§6、§10（含 §10.5 离线 TTS 朗读定稿）
-> 协议基准：`DshMobile/packages/protocol`（README + `src/**` + `vectors/v1.json`，SHA-256 `A4F8C2AB25F7BCD2C6800CF4985193E579D527F2DADEE056E7919A697036B9FF`，P2b 修订后未变）
-> 本端对齐的只读契约：`DshMobile/packages/relay`（`src/relay.ts`、`src/crypto.ts`、`src/types.ts`）、`DshMobile/packages/bridge`（`src/bridge.ts`）、`dsh-plugins/dsh-mobile-gateway`（`PROTOCOL-ALIGNMENT.md`、`src/e2e/service.ts`）
+> 协议基准：`packages/protocol`（README + `src/**` + `vectors/v1.json`，SHA-256 `A4F8C2AB25F7BCD2C6800CF4985193E579D527F2DADEE056E7919A697036B9FF`，P2b 修订后未变）
+> 本端对齐的只读契约：`packages/relay`（`src/relay.ts`、`src/crypto.ts`、`src/types.ts`）、`packages/bridge`（`src/bridge.ts`）、`dsh-plugins/dsh-mobile-gateway`（`PROTOCOL-ALIGNMENT.md`、`src/e2e/service.ts`）
 > 标识：应用显示名 **`DSH手控`**、bundleName **`show.trae.dshmobile`**（2026-12-20 AGC AppID `6917624981131577259`；旧 `com.dshmobile.app` 仅 Android 与历史候选使用）。
 
 ---
 
 ## 1. 契约对齐结论（2026-12-18 核对真实 relay/bridge/gateway 源码）
 
-### 1.1 中继传输（`DshMobile/packages/relay/src/relay.ts`）
+### 1.1 中继传输（`packages/relay/src/relay.ts`）
 
 | 项 | 中继真实行为 | 旧 APP | 本轮处理 |
 |---|---|---|---|
@@ -35,12 +35,12 @@
 
 **契约备注（仅文档/产品口径，无阻塞性代码 bug；2026-12-18 核对真实源码）**：
 
-1. **文档口径已修正（2026-12-18 p4-docs-fix）**：`DshMobile/packages/bridge/README.md` §3.2 与 `dsh-plugins/dsh-mobile-gateway/README.md` 已按真实代码改正——重连由**设备**在 `device.welcome` 后发 `ctrl device_connected` 发起；桥接不生成 ctrl，只透明转发并对无路由主机帧做 `bridge.route` 包装；若产品要求桥接自动发 ctrl 属后续改动（需 bridge 新增设备连接感知），不属现状。
+1. **文档口径已修正（2026-12-18 p4-docs-fix）**：`packages/bridge/README.md` §3.2 与 `dsh-plugins/dsh-mobile-gateway/README.md` 已按真实代码改正——重连由**设备**在 `device.welcome` 后发 `ctrl device_connected` 发起；桥接不生成 ctrl，只透明转发并对无路由主机帧做 `bridge.route` 包装；若产品要求桥接自动发 ctrl 属后续改动（需 bridge 新增设备连接感知），不属现状。
 2. **中继空闲 120s 强制断开（已写入 relay README §2.5，改法待决策）**：`relay/src/relay.ts` 认证后 120s 无应用帧即 1001 关闭，WS ping/pong 不续期；客户端需按 1001 重连（APP 已按 1001→退避重连处理），是否改为 WS pong 续期待产品决策（本任务未改代码）。
-3. **QR 的 `relay` 语义已固化（protocol README §3.5）**：gateway `/manage/pairing/offer` 将配置/请求体的 `relay` 原样写入 QR（不规范化）；当前 e2e 实际产出为带部署路径前缀的基础地址 `wss://relay.placeholder.invalid/dsh-mobile/v1/ws`（`DshMobile/e2e/run-e2e.mjs:55,325,676-681`），配对向量为完整端点 `wss://relay.example.test/v1/ws/pair`。客户端须同时兼容两种写法；APP 实现见 `Protocol.ets:1610-1628`（`relayBaseUrl`/`pairEndpointFromRelay`/`deviceEndpointFromPairing`）与 `RelayClient.ets:111-116`（仅接受 `wss://`）。
+3. **QR 的 `relay` 语义已固化（protocol README §3.5）**：gateway `/manage/pairing/offer` 将配置/请求体的 `relay` 原样写入 QR（不规范化）；当前 e2e 实际产出为带部署路径前缀的基础地址 `wss://relay.placeholder.invalid/dsh-mobile/v1/ws`（`e2e/run-e2e.mjs:55,325,676-681`），配对向量为完整端点 `wss://relay.example.test/v1/ws/pair`。客户端须同时兼容两种写法；APP 实现见 `Protocol.ets:1610-1628`（`relayBaseUrl`/`pairEndpointFromRelay`/`deviceEndpointFromPairing`）与 `RelayClient.ets:111-116`（仅接受 `wss://`）。
 4. **兼容性备注**：中继会消费 `pair.hello`，网关 `e2e/service.ts:315-324` 只接受 `pair`/`hs`/`ctrl`/`e2e`；若后续中继改为不消费 pair.hello，网关需同步接受 `t:"pair.hello"`（当前不需要改）。
 
-### 1.2 协议 v1（`DshMobile/packages/protocol`，P2b）
+### 1.2 协议 v1（`packages/protocol`，P2b）
 
 - 方法白名单 7 个：`session.list/create/history/prompt/await/voice.transcribe/attachments.get`；`session.events` 仅预留（不收发）。
 - `session.history`：请求 `{sessionId,beforeSeq?,limit?}`；结果 `{items,hasMore,nextCursor?:number|null}`；APP 校验并按升序展示，详情页「加载更早消息」用 `nextCursor` 作为下一页 `beforeSeq`。
@@ -56,7 +56,7 @@
 ## 2. 目录结构
 
 ```text
-DshMobile/apps/harmony/
+apps/harmony/
   AppScope/app.json5 / build-profile.json5 / oh-package.json5 / hvigorfile.ts / hvigor/
   entry/src/main/module.json5                仅 INTERNET + MICROPHONE（含使用理由）
   entry/src/main/ets/
@@ -104,15 +104,15 @@ ArkTS 严格模式；`build-profile.json5` 的 product default 沿用既有 `sig
 
 ## 3. 构建与验证（命令原文 + exit code + 产物）
 
-工作目录：`<workspace>\DshMobile\apps\harmony`
+工作目录：`<workspace>\apps\harmony`
 
-### 3.0-cand 2026-12-19 19:28 下一版 A–F 候选 signed HAP（0.2.0 / versionCode 2，待 协调方 定版）
+### 3.0-cand 2026-12-19 19:28 下一版 A–F 候选 signed HAP（0.2.0 / versionCode 2，待 项目组定版）
 
-依据：`DshMobile/docs/下一版-AF最终HAP构建与验证-20261219.md`（全量 A–F 合并：p27 D/E/F、p30 B 扫码/剪贴板/8 位口令 UI、p31 C ArkTS PAKE、p23 残余修复等）。
+依据：`docs/下一版-AF最终HAP构建与验证-20261219.md`（全量 A–F 合并：p27 D/E/F、p30 B 扫码/剪贴板/8 位口令 UI、p31 C ArkTS PAKE、p23 残余修复等）。
 
 ```powershell
-# cwd: DshMobile/apps/harmony
-& 'C:\Program Files\Huawei\DevEco Studio\tools\hvigor\bin\hvigorw.bat' assembleHap --no-daemon -p product=default
+# cwd: apps/harmony
+& "$env:DEVECO_STUDIO_HOME\tools\hvigor\bin\hvigorw.bat" assembleHap --no-daemon -p product=default
 # exit code 0（2026-12-19 19:28:21 +08:00）
 # > hvigor BUILD SUCCESSFUL in 27 s 643 ms
 # 33 tasks in total: 27 executed, 6 up-to-date
@@ -130,15 +130,15 @@ ArkTS 严格模式；`build-profile.json5` 的 product default 沿用既有 `sig
 | 权限 | 仅 `INTERNET` + `MICROPHONE`（无 CAMERA、无 READ_PASTEBOARD） |
 | 主机测试 | host **472/472**；protocol **73/73**；gateway **58/58**；relay **26/26**；bridge **22/22**；pairing-tool **12/12**（全部 exit 0） |
 | 构建属性 | debug 签名，含 `ets/sourceMaps.map`（465,713 B）；与基线 E18A55B2 一样含 sourceMaps，**release 未做** |
-| 当前状态 | **候选待 协调方 定版；未连 CH-B/真机；未发布**；可进入维护窗/CH-B 验证（按审批流程）；当前交付基线 E18A55B2 与回滚副本未改 |
+| 当前状态 | **候选待 项目组定版；未连 CH-B/真机；未发布**；可进入维护窗/CH-B 验证（按审批流程）；当前交付基线 E18A55B2 与回滚副本未改 |
 
 ### 3.0 2026-12-19 13:17 窗8残余修复后的 signed HAP（当前交付）
 
-依据：`DshMobile/docs/窗8残余问题修复-20261219.md`（`p23-app-reconnect-residuals`：① 配对后首连等 800ms + 1008/unauthenticated 按 500/1500ms 最多 2 次重试（4001 不重试），② `SessionChannel.encryptInner` 发送帧 Promise 队列串行化修复 seq 并发复用 + `session.list` 超时自动重试 1 次保留旧列表）。**未真机复验**。
+依据：`docs/窗8残余问题修复-20261219.md`（`p23-app-reconnect-residuals`：① 配对后首连等 800ms + 1008/unauthenticated 按 500/1500ms 最多 2 次重试（4001 不重试），② `SessionChannel.encryptInner` 发送帧 Promise 队列串行化修复 seq 并发复用 + `session.list` 超时自动重试 1 次保留旧列表）。**未真机复验**。
 
 ```powershell
-# cwd: DshMobile/apps/harmony
-& 'C:\Program Files\Huawei\DevEco Studio\tools\hvigor\bin\hvigorw.bat' assembleHap --no-daemon -p product=default
+# cwd: apps/harmony
+& "$env:DEVECO_STUDIO_HOME\tools\hvigor\bin\hvigorw.bat" assembleHap --no-daemon -p product=default
 # exit code 0（2026-12-19 13:17 +08:00）
 # > hvigor BUILD SUCCESSFUL in 1 min 1 s 104 ms
 # 33 tasks in total: 17 executed, 16 up-to-date
@@ -154,17 +154,17 @@ ArkTS 严格模式；`build-profile.json5` 的 product default 沿用既有 `sig
 | 脱敏复扫 | 14 个 ZIP 条目、16 类模式：`total_hits 0` |
 | HAP 内图标核对 | `result: PASS`、`errors: []` |
 | 冻结副本 | `releases/dshmobile-0.1.0-signed-E18A55B2.hap`，1,294,366 bytes，SHA-256 与构建输出一致 `E18A55B2F579CFE5E10C4C29B8617DD923CA1DB26DDB60D07066C76BDDA1C5F1` |
-| 主机侧测试 | `node DshMobile\apps\harmony\test\run-host-tests.mjs` exit 0：`total 358 / passed 358 / failed 0`（原 340 项不回归 + 18 项新增：首连恢复 11、SessionChannel 并发 3、列表超时 4） |
+| 主机侧测试 | `node apps\harmony\test\run-host-tests.mjs` exit 0：`total 358 / passed 358 / failed 0`（原 340 项不回归 + 18 项新增：首连恢复 11、SessionChannel 并发 3、列表超时 4） |
 | 修复内容 | ① `model/ReconnectLogic.ets` + `store/AppStore.ets`：配对成功后等 800ms 首连；瞬时 `terminal 1008 unauthenticated` 自动退避 500ms→1500ms 最多 2 次，重试期 UI「正在连接…」不写红字，重试耗尽/4001 才最终报错；`connectInFlight`/live 状态防并发重复 connect。② `model/Protocol.ets` `SessionChannel.sendQueue` 串行化加密发送；`model/SessionListLogic.ets` + `AppStore.refreshSessions`：timeout 自动重试 1 次（600ms，保留旧列表），原 `rate_limited` 逻辑不变 |
 | 当前状态 | **当前交付版（debug 签名；release 未做）**；**未真机复验**；窗8 真机装机/证据版为 `F22194EC…`（下一节，窗5观察项修复版） |
 
 ### 3.0a 2026-12-19 09:10 窗5观察项修复后的 signed HAP（窗8 真机装机/证据版，历史留档）
 
-依据：`DshMobile/docs/窗5观察项修复说明-20261219.md`（`p15-observations-fix`：① 配对确认安全截止/倒计时/超时提示；② `session.list` 限流退避/保留旧列表/空态修正）。**未真机复验**（协调方裁定可随生产窗/末次真机顺带验）。
+依据：`docs/窗5观察项修复说明-20261219.md`（`p15-observations-fix`：① 配对确认安全截止/倒计时/超时提示；② `session.list` 限流退避/保留旧列表/空态修正）。**未真机复验**（项目组 裁定可随生产窗/末次真机顺带验）。
 
 ```powershell
-# cwd: DshMobile/apps/harmony
-& 'C:\Program Files\Huawei\DevEco Studio\tools\hvigor\bin\hvigorw.bat' assembleHap --no-daemon -p product=default
+# cwd: apps/harmony
+& "$env:DEVECO_STUDIO_HOME\tools\hvigor\bin\hvigorw.bat" assembleHap --no-daemon -p product=default
 # exit code 0（2026-12-19 09:10:15 +08:00）
 # > hvigor BUILD SUCCESSFUL in 30 s 550 ms
 # 33 tasks in total: 17 executed, 16 up-to-date
@@ -180,17 +180,17 @@ ArkTS 严格模式；`build-profile.json5` 的 product default 沿用既有 `sig
 | 脱敏复扫 | 14 个 ZIP 条目、16 类模式：`total_hits 0` |
 | HAP 内图标核对 | `result: PASS`、`errors: []` |
 | 冻结副本 | `releases/dshmobile-0.1.0-signed-F22194EC.hap`，1,275,364 bytes，SHA-256 与构建输出一致 `F22194EC4BA6844F0400DE5FAC650F425D50493AFC05E947A259321844D73AD3` |
-| 主机侧测试 | `node DshMobile\apps\harmony\test\run-host-tests.mjs` exit 0：`total 340 / passed 340 / failed 0`（原 310 项不回归 + 30 项新增：配对确认窗口 17、会话列表限流/空态 13） |
+| 主机侧测试 | `node apps\harmony\test\run-host-tests.mjs` exit 0：`total 340 / passed 340 / failed 0`（原 310 项不回归 + 30 项新增：配对确认窗口 17、会话列表限流/空态 13） |
 | 修复内容 | ① `model/PairingLogic.ets`：确认安全截止 `min(pair 连接建立+110s, QR exp)`、1s 倒计时、relay 1001/idle timeout 映射为超时文案；② `model/SessionListLogic.ets`：`rate_limited` 优先 `retryAfterMs`，否则 1s→2s→4s、最多 3 次、上限 8s；失败保留旧列表；空态仅在"无列表+未加载+无错误"时显示 |
-| 当前状态 | **当前交付版（debug 签名；release 未做）**；**未真机复验**（协调方裁定可随生产窗/末次真机顺带验）；窗5 真机装机/证据版为下一节 `B35D2C8D…`（历史留档） |
+| 当前状态 | **当前交付版（debug 签名；release 未做）**；**未真机复验**（项目组 裁定可随生产窗/末次真机顺带验）；窗5 真机装机/证据版为下一节 `B35D2C8D…`（历史留档） |
 
 ### 3.0b 2026-12-19 窗4 app 缺陷修复后的 signed HAP（窗5 真机装机/证据版，历史留档）
 
-依据：`DshMobile/docs/CH-B-真机窗口回执-20261219-窗4.md`（缺陷 ①–④）。详见 `DshMobile/docs/窗4app缺陷修复说明-20261219.md`。
+依据：`docs/CH-B-真机窗口回执-20261219-窗4.md`（缺陷 ①–④）。详见 `docs/窗4app缺陷修复说明-20261219.md`。
 
 ```powershell
-# cwd: DshMobile/apps/harmony
-& 'C:\Program Files\Huawei\DevEco Studio\tools\hvigor\bin\hvigorw.bat' assembleHap --no-daemon -p product=default
+# cwd: apps/harmony
+& "$env:DEVECO_STUDIO_HOME\tools\hvigor\bin\hvigorw.bat" assembleHap --no-daemon -p product=default
 # exit code 0（2026-12-19 08:36:07 +08:00）
 # > hvigor BUILD SUCCESSFUL in 23 s 495 ms
 # 33 tasks in total: 17 executed, 16 up-to-date
@@ -202,11 +202,11 @@ ArkTS 严格模式；`build-profile.json5` 的 product default 沿用既有 `sig
 | 大小 | **1,244,168 bytes** |
 | SHA-256 | **`B35D2C8DC9CAD95B2491028BEC6B327FF9B0F1F87AB1DEFDFE0379941464E0F4`** |
 | 未签名中间件 | `entry/build/default/outputs/default/entry-default-unsigned.hap`，1,198,420 bytes，SHA-256 `C13D2EFF9AE4DA7B8D14F58B869B837685C4F9420AE60D6EFB78B55C67824A04` |
-| 验签 | `java -jar "C:\Program Files\Huawei\DevEco Studio\sdk\default\openharmony\toolchains\lib\hap-sign-tool.jar" verify-app -inFile <signed.hap> -outCertChain <tmp>/chain.cer -outProfile <tmp>/profile.p7b` exit 0：`Digest verify result: true, DigestAlgorithm: SHA-256`；`verify permission sign success.`；`verify: Verify success`；`verify-app success` |
-| 脱敏复扫 | `python DshMobile\apps\harmony\design\icon\scan_hap_sensitive.py <signed.hap>` exit 0：`hap_bytes 1244168 / zip_entries_scanned 14 / pattern_classes 16 / total_hits 0` |
-| HAP 内图标核对 | `python DshMobile\apps\harmony\design\icon\verify_hap_icons.py <signed.hap>` exit 0：`result: PASS`、`errors: []` |
+| 验签 | `java -jar "$env:DEVECO_STUDIO_HOME\sdk\default\openharmony\toolchains\lib\hap-sign-tool.jar" verify-app -inFile <signed.hap> -outCertChain <tmp>/chain.cer -outProfile <tmp>/profile.p7b` exit 0：`Digest verify result: true, DigestAlgorithm: SHA-256`；`verify permission sign success.`；`verify: Verify success`；`verify-app success` |
+| 脱敏复扫 | `python apps\harmony\design\icon\scan_hap_sensitive.py <signed.hap>` exit 0：`hap_bytes 1244168 / zip_entries_scanned 14 / pattern_classes 16 / total_hits 0` |
+| HAP 内图标核对 | `python apps\harmony\design\icon\verify_hap_icons.py <signed.hap>` exit 0：`result: PASS`、`errors: []` |
 | 冻结副本 | `releases/dshmobile-0.1.0-signed-B35D2C8D.hap`，1,244,168 bytes，SHA-256 与构建输出一致 `B35D2C8DC9CAD95B2491028BEC6B327FF9B0F1F87AB1DEFDFE0379941464E0F4` |
-| 主机侧测试 | `node DshMobile\apps\harmony\test\run-host-tests.mjs` exit 0：`total 310 / passed 310 / failed 0`（原 281 项不回归 + 29 项新增：图片 content 形状/schema 13、配对静默/错误容忍 8、errorText 清理 8） |
+| 主机侧测试 | `node apps\harmony\test\run-host-tests.mjs` exit 0：`total 310 / passed 310 / failed 0`（原 281 项不回归 + 29 项新增：图片 content 形状/schema 13、配对静默/错误容忍 8、errorText 清理 8） |
 | 修复①（P-05/P-13） | **根因非 app/gateway/protocol**：window-04 隔离栈 MOCK 模型 `input:[text]`（无图像输入能力），真实 Host 以 `MODEL_DOES_NOT_SUPPORT_IMAGES` 拒绝（网关映射 `invalid_argument`，内层 payload 74B 与窗4一致）。headless 同一图片 content：`input:[text]` → `invalid_argument(bytes 74)`；`input:[text, image]` → `accepted` + history user `attachments=1`。app 抽出 `ImageDraft.buildImagePromptContent` 纯函数并接入 `AppStore.sendImages`；**window-05 隔离栈需把 MOCK 模型改为 `input: [text, image]`**（窗脚本不在本轮写权限内） |
 | 修复②（配对 >25s） | `RelayLogic.shouldEnableClientHeartbeat('pair')=false`：`RelayClient` 配对通道 `pingInterval/pongTimeout=0`（仅 device 通道启用）；配对通道不启用 135s 看门狗；`AppStore.onRelayError` 配对阶段忽略瞬态 `invalid_argument/rate_limited/peer_offline/internal`，致命错误仍 failed |
 | 修复③（errorText 粘滞） | 新增 `model/UiLogic.ets`：消息状态推进到 submitted/replied/input-required、刷新/新建/历史/附件成功、切换会话、用户再次输入时清空；`Composer.onTextChange` → `AppStore.noteUserEditing` |
@@ -216,8 +216,8 @@ ArkTS 严格模式；`build-profile.json5` 的 product default 沿用既有 `sig
 ### 3.1 2026-12-19 P-13 relayToken + 录音修复后的 signed HAP（历史留档）
 
 ```powershell
-# cwd: DshMobile/apps/harmony
-& 'C:\Program Files\Huawei\DevEco Studio\tools\hvigor\bin\hvigorw.bat' assembleHap --no-daemon -p product=default
+# cwd: apps/harmony
+& "$env:DEVECO_STUDIO_HOME\tools\hvigor\bin\hvigorw.bat" assembleHap --no-daemon -p product=default
 # exit code 0（2026-12-19 08:00:53，增量；CompileArkTS 执行、PackageHap/SignHap 重新执行）
 # > hvigor BUILD SUCCESSFUL in 39 s 325 ms
 # 33 tasks in total: 17 executed, 16 up-to-date
@@ -231,22 +231,22 @@ ArkTS 严格模式；`build-profile.json5` 的 product default 沿用既有 `sig
 | 大小 | **1,240,951 bytes** |
 | SHA-256 | **`F8FB612AEECBEC4A389A19658E9EAC69457D944823EABCCE0B4B79E5CADE30AC`** |
 | 构建时刻 | 2026-12-19 08:00:53 +08:00 |
-| 验签 | `java -jar "C:\Program Files\Huawei\DevEco Studio\sdk\default\openharmony\toolchains\lib\hap-sign-tool.jar" verify-app -inFile <signed.hap> -outCertChain <tmp>/chain.cer -outProfile <tmp>/profile.p7b` exit 0：`Digest verify result: true, DigestAlgorithm: SHA-256`；`verify permission sign success.`；`verify: Verify success`；`verify-app success`（临时证书链/profile 已删除，未落盘） |
-| 脱敏复扫 | `python DshMobile\apps\harmony\design\icon\scan_hap_sensitive.py <signed.hap>` exit 0：`hap_bytes 1240951 / zip_entries_scanned 14 / pattern_classes 16 / total_hits 0` |
-| HAP 内图标核对 | `python DshMobile\apps\harmony\design\icon\verify_hap_icons.py <signed.hap>` exit 0：`result: PASS`、`errors: []`（新图标保持） |
+| 验签 | `java -jar "$env:DEVECO_STUDIO_HOME\sdk\default\openharmony\toolchains\lib\hap-sign-tool.jar" verify-app -inFile <signed.hap> -outCertChain <tmp>/chain.cer -outProfile <tmp>/profile.p7b` exit 0：`Digest verify result: true, DigestAlgorithm: SHA-256`；`verify permission sign success.`；`verify: Verify success`；`verify-app success`（临时证书链/profile 已删除，未落盘） |
+| 脱敏复扫 | `python apps\harmony\design\icon\scan_hap_sensitive.py <signed.hap>` exit 0：`hap_bytes 1240951 / zip_entries_scanned 14 / pattern_classes 16 / total_hits 0` |
+| HAP 内图标核对 | `python apps\harmony\design\icon\verify_hap_icons.py <signed.hap>` exit 0：`result: PASS`、`errors: []`（新图标保持） |
 | 未签名中间件 | `entry/build/default/outputs/default/entry-default-unsigned.hap`，1,189,668 bytes（本轮中间件） |
 | 冻结副本 | `releases/dshmobile-0.1.0-signed-F8FB612A.hap`，1,240,951 bytes，SHA-256 与构建输出一致 `F8FB612AEECBEC4A389A19658E9EAC69457D944823EABCCE0B4B79E5CADE30AC` |
 | 修复 | relayToken：`KeyStore.saveRelayToken/loadRelayToken` 改按 canonical 32B 无填充 base64url（43 字符）校验并保存原串；`RelayLogic.decodeCanonicalRelayToken/isCanonicalRelayToken/encodeRelayTokenStorage/decodeRelayTokenStorage`；`Protocol.isValidBase64UrlId/hashRelayToken` 补 canonical 重编码校验；`Protocol.validateWav` 块大小/采样参数改按小端（对齐 protocol 包 `readUInt32LE`）并补 blockAlign/数据对齐校验。录音：`VoiceRecorder` 深拷贝 readData 数据块、不回调内 stop/release、墙钟 60s + 1,920,000B 双上限、空数据明确报错、状态机；`SessionDetailPage.onRecorded` 先构 WAV 再判未配对/离线并明确提示；`VoiceService.buildWav` 复用 `model/AudioFormat.ets` |
-| 主机侧测试 | `node 'DshMobile\apps\harmony\test\run-host-tests.mjs'` exit 0：`total 281 / passed 281 / failed 0`（原 238 项不回归 + 21 项 relayToken + 22 项 WAV/PcmAccumulator/状态机） |
+| 主机侧测试 | `node 'apps\harmony\test\run-host-tests.mjs'` exit 0：`total 281 / passed 281 / failed 0`（原 238 项不回归 + 21 项 relayToken + 22 项 WAV/PcmAccumulator/状态机） |
 | 当时状态（历史，已被后续版本取代） | signed HAP 已就绪（沿用 product=default，内置 `buildMode=debug` / profile type=debug）；未安装、未连接设备；**P-04 录音真机行为（权限→采集→60s 自动停/手动停→WAV→转写中/错误可重试）与 relayToken 配对收尾/P-01→P-11 全链路待下一 CH-B 窗口复验** |
 
-**根因/证据/改动/测试/新 HAP/待验项**：见 `DshMobile/docs/relayToken与录音修复说明-20261219.md`。
+**根因/证据/改动/测试/新 HAP/待验项**：见 `docs/relayToken与录音修复说明-20261219.md`。
 
 ### 3.1b 上一版：2026-12-19 HUKS X25519 参数集/输入修复后的 signed HAP（历史留档）
 
 ```powershell
-# cwd: DshMobile/apps/harmony
-& 'C:\Program Files\Huawei\DevEco Studio\tools\hvigor\bin\hvigorw.bat' assembleHap --no-daemon -p product=default
+# cwd: apps/harmony
+& "$env:DEVECO_STUDIO_HOME\tools\hvigor\bin\hvigorw.bat" assembleHap --no-daemon -p product=default
 # exit code 0（2026-12-19 07:37:22，增量；CompileArkTS 执行、PackageHap/SignHap 重新执行）
 # > hvigor BUILD SUCCESSFUL in 20 s 724 ms
 # 33 tasks in total: 17 executed, 16 up-to-date
@@ -262,22 +262,22 @@ ArkTS 严格模式；`build-profile.json5` 的 product default 沿用既有 `sig
 | 构建时刻 | 2026-12-19 07:37:22 +08:00 |
 | 验签 | `java -jar hap-sign-tool.jar verify-app -inFile … -outCertChain <tmp> -outProfile <tmp>` exit 0：`Digest verify result: true, DigestAlgorithm: SHA-256`；`verify permission sign success.`；`verify: Verify success`；`verify-app success`（临时证书链/profile 已删除，未落盘） |
 | HAP 内 `module.json` | `bundleName=com.dshmobile.app`；`app.icon=$media:layered_image`；`ability.icon=$media:layered_image`；`startWindowIcon=$media:startWindowIcon`；权限仍为 INTERNET + MICROPHONE |
-| 脱敏复扫 | `python DshMobile\apps\harmony\design\icon\scan_hap_sensitive.py <signed.hap>` exit 0：14 个 ZIP 条目 / 16 类模式 / **0 命中**（文本全文 UTF-8/UTF-16LE/Latin-1 解码 + 二进制 ASCII/UTF-16LE 可打印串提取） |
-| HAP 内图标核对 | `python DshMobile\apps\harmony\design\icon\verify_hap_icons.py <signed.hap>` exit 0：`PASS`；6 个 media 条目；新图标已入包；`old_jmail_icon_hash_hits=[]`；app_icon/icon/startWindowIcon 与源 hash 精确一致；分层图由工具链重编码为 512×512 |
+| 脱敏复扫 | `python apps\harmony\design\icon\scan_hap_sensitive.py <signed.hap>` exit 0：14 个 ZIP 条目 / 16 类模式 / **0 命中**（文本全文 UTF-8/UTF-16LE/Latin-1 解码 + 二进制 ASCII/UTF-16LE 可打印串提取） |
+| HAP 内图标核对 | `python apps\harmony\design\icon\verify_hap_icons.py <signed.hap>` exit 0：`PASS`；6 个 media 条目；新图标已入包；`old_jmail_icon_hash_hits=[]`；app_icon/icon/startWindowIcon 与源 hash 精确一致；分层图由工具链重编码为 512×512 |
 | 未签名中间件 | `entry/build/default/outputs/default/entry-default-unsigned.hap`，1,166,318 bytes，SHA-256 `8CC45EC87744D86643E0C8EED5E1567F0A5249C3A035E5E6D53C8F1F3D9EE6BB` |
 | 上一版（仅留档，不再作当前装包） | p11 X25519 编码修复轮 signed HAP：1,192,934 bytes，SHA-256 `D69A038CFB24F7BC37F40653FCE6D9A8F0DB9FCBAC07B93749EACFACA3C0688C`（window-02 真机已装，P-01 失败于 HUKS updateSession -19） |
 | 冻结旧签名副本 | `releases/dshmobile-0.1.0-signed-795ED2C0.hap`，887,380 bytes，SHA-256 `795ED2C09F2094F0DE0C96F9B421AD4AF8679BCF4671B56B64CD4BEC69E22556`（未改动，留档） |
 | 当时状态（历史，已被后续版本取代） | signed HAP 已就绪（沿用 product=default，内置 `buildMode=debug` / profile type=debug）；未安装、未连接设备；真机 P-01 复验待下一 CH-B 窗口（需重新 coord_apply） |
 
-**图标设计、完整命令与逐项证据**：见 `DshMobile/docs/应用图标设计说明.md`；生成脚本与预览在 `design/icon/`。
-**本轮 HUKS X25519 参数集/输入修复根因/依据/测试/新 HAP**：见 `DshMobile/docs/HUKS-X25519参数集修复-20261219.md`；上一轮软路径编码修复见 `DshMobile/docs/X25519编码修复说明-20261219.md`。
+**图标设计、完整命令与逐项证据**：见 `docs/应用图标设计说明.md`；生成脚本与预览在 `design/icon/`。
+**本轮 HUKS X25519 参数集/输入修复根因/依据/测试/新 HAP**：见 `docs/HUKS-X25519参数集修复-20261219.md`；上一轮软路径编码修复见 `docs/X25519编码修复说明-20261219.md`。
 
-> 签名与装包路径见 `DshMobile/docs/HAP签名与装包路径.md`（其中 2026-12-18 的“未签名/无 signingConfigs”为历史状态；当前状态以本节与图标设计说明为准）。
+> 签名与装包路径见 `docs/HAP签名与装包路径.md`（其中 2026-12-18 的“未签名/无 signingConfigs”为历史状态；当前状态以本节与图标设计说明为准）。
 
 主机侧契约/向量校验（工作目录工作区根）：
 
 ```powershell
-node 'DshMobile\apps\harmony\test\run-host-tests.mjs'
+node 'apps\harmony\test\run-host-tests.mjs'
 # exit code 0
 # tsc compile (ArkTS 纯逻辑原样复制为 .ts，含 crypto/X25519Codec.ets、crypto/HuksX25519Params.ets、model/AudioFormat.ets) → PASS
 # { "suite": "x25519-hkdf-sha256-aes256gcm-v1", "total": 281, "passed": 281, "failed": 0 }
@@ -303,13 +303,13 @@ node 'DshMobile\apps\harmony\test\run-host-tests.mjs'
 
 | 项 | 值 |
 |---|---|
-| DevEco Studio | `C:\Program Files\Huawei\DevEco Studio`（26.0.1.450） |
+| DevEco Studio | `$env:DEVECO_STUDIO_HOME`（26.0.1.450） |
 | SDK | `DEVECO_SDK_HOME = …\sdk`，OpenHarmony ETS API 26（platform 26.0.1） |
 | hvigor | 6.26.22；ohpm 26.0.1.220；bundled node v24.14.1 |
 | 编译基线 | compatibleSdkVersion 5.0.0(12)，targetSdkVersion 26.0.0，runtimeOS HarmonyOS |
 | WS 心跳选项 | `WebSocketRequestOptions.pingInterval/pongTimeout` 为 API 21+（d.ts 声明）；API 12–20 运行时是否忽略需真机确认（见 §8） |
 
-X25519 结论（2026-12-19 p12-huks-params-fix 更新）：CryptoArchitectureKit `createAsyKeyGenerator('X25519')` / `createKeyAgreement('X25519')` 与 HUKS `HUKS_ALG_X25519` + `HUKS_KEY_PURPOSE_AGREE` 均被 ArkTS 编译接受（HAP 构建 exit 0，仅既有 deprecated/syscap 告警）。CH-B window-01 真机已证 HUKS gen/export ret=0；软路径对 raw 32B 调 `convertKey` 被 HCF `d2i_PUBKEY` 拒绝 → p11 包装为 44B X.509 SPKI DER 后导入。CH-B window-02 真机证实 **软路径 SPKI 包装已生效（`d2i_PUBKEY`/`ConvertAlg25519` 0 命中）**，失败点是 HUKS 静态协商 `updateSession` 返回 **-19（HKS_ERROR_INVALID_KEY_INFO）**：HUKS X25519 协商的 inData 与导出公钥都必须是 **raw 32B**（`GetHksPubKeyInnerFormat → TranslateToInnerCurve25519Format` 对非 32B 返回 -19；`Curve25519ToX509PublicKey` 直接复制 32B），p11 在 HUKS update 传 44B SPKI DER 正是触发点。p12 修复：update inData 回 raw 32B；init/update 用官方 X25519 样例完整 properties（增补 DIGEST=NONE/PADDING=NONE/BLOCK_MODE=CBC，DERIVED=KEY_EXPORT_ALLOWED）；finish 按官方 DH 导出模式传空 properties/inData，`outData` 校验 32B。主机侧 238/238 通过。**修复后的运行时 API 行为仍待真机 P-01 复验**；失败仍报 `key_invalid`/`huks_error`/`x25519_unsupported`，不降级 P-256。详见 `DshMobile/docs/HUKS-X25519参数集修复-20261219.md`。
+X25519 结论（2026-12-19 p12-huks-params-fix 更新）：CryptoArchitectureKit `createAsyKeyGenerator('X25519')` / `createKeyAgreement('X25519')` 与 HUKS `HUKS_ALG_X25519` + `HUKS_KEY_PURPOSE_AGREE` 均被 ArkTS 编译接受（HAP 构建 exit 0，仅既有 deprecated/syscap 告警）。CH-B window-01 真机已证 HUKS gen/export ret=0；软路径对 raw 32B 调 `convertKey` 被 HCF `d2i_PUBKEY` 拒绝 → p11 包装为 44B X.509 SPKI DER 后导入。CH-B window-02 真机证实 **软路径 SPKI 包装已生效（`d2i_PUBKEY`/`ConvertAlg25519` 0 命中）**，失败点是 HUKS 静态协商 `updateSession` 返回 **-19（HKS_ERROR_INVALID_KEY_INFO）**：HUKS X25519 协商的 inData 与导出公钥都必须是 **raw 32B**（`GetHksPubKeyInnerFormat → TranslateToInnerCurve25519Format` 对非 32B 返回 -19；`Curve25519ToX509PublicKey` 直接复制 32B），p11 在 HUKS update 传 44B SPKI DER 正是触发点。p12 修复：update inData 回 raw 32B；init/update 用官方 X25519 样例完整 properties（增补 DIGEST=NONE/PADDING=NONE/BLOCK_MODE=CBC，DERIVED=KEY_EXPORT_ALLOWED）；finish 按官方 DH 导出模式传空 properties/inData，`outData` 校验 32B。主机侧 238/238 通过。**修复后的运行时 API 行为仍待真机 P-01 复验**；失败仍报 `key_invalid`/`huks_error`/`x25519_unsupported`，不降级 P-256。详见 `docs/HUKS-X25519参数集修复-20261219.md`。
 
 ---
 
@@ -361,7 +361,7 @@ X25519 结论（2026-12-19 p12-huks-params-fix 更新）：CryptoArchitectureKit
 | `AppScope/resources/base/media/` | 新 `app_icon.png`（216）、`foreground.png`/`background.png`（1024 源）、`layered_image.json` |
 | `entry/src/main/resources/base/media/` | 新 `icon.png`（96）、`startWindowIcon.png`（288）、`foreground.png`/`background.png`（1024 源）、`layered_image.json` |
 | `design/icon/` | 生成脚本 `generate_icons.py`、SVG 源、预览、`manifest.json`、构建/验签/扫描/HAP 图标核对证据 |
-| `DshMobile/docs/应用图标设计说明.md` | 设计理念、色值、分层规范、复算命令、资源 hash、验签/脱敏/真机待确认说明 |
+| `docs/应用图标设计说明.md` | 设计理念、色值、分层规范、复算命令、资源 hash、验签/脱敏/真机待确认说明 |
 
 图标为原创「鲸尾对话泡 × 终端提示符」：深海军蓝→青绿渐变背景、白色/青色鲸身线稿与尾鳍、内部 `>`（白）+ `_`（青），不含 Jmail 红色 J/信封元素。通知小图标引用核查：`module.json5`、`AppScope/app.json5`、`entry/src/main/ets/**` 中 `notification|Notification|通知|smallIcon|slotType` 0 命中，当前无通知小图标需要替换。
 
@@ -374,7 +374,7 @@ X25519 结论（2026-12-19 p12-huks-params-fix 更新）：CryptoArchitectureKit
 | `entry/src/main/ets/services/KeyStore.ets` | HUKS `exportKeyItem` 公钥改用 `x25519RawPubFromEncoded`（X.509 DER 或 raw32 → raw32；异常编码抛 `key_invalid`），不再“长度 ≥32 取末尾 32B”宽松截断；设备静态公钥上线缆仍为 raw 32B |
 | `test/run-host-tests.mjs` | 复制新增纯模块 `crypto/X25519Codec.ets` 进入 host 编译 |
 | `test/host/run-vectors.ts` | +19 项 X25519 编码用例（202 → 221），含 Node/OpenSSL 独立解析与共享秘密复算、错误长度/前缀/OID 拒绝、raw32 直接当 SPKI 被拒的反证 |
-| `DshMobile/docs/X25519编码修复说明-20261219.md`（新） | 根因、SDK/官方样例/内核源码依据、修复、测试、新 HAP 哈希、排除项、真机待验项与 P-256 回退衔接点 |
+| `docs/X25519编码修复说明-20261219.md`（新） | 根因、SDK/官方样例/内核源码依据、修复、测试、新 HAP 哈希、排除项、真机待验项与 P-256 回退衔接点 |
 | 未改 | protocol 包/向量、relay/gateway、线缆格式（raw 32B base64url）、图标资源、`.sign`/签名配置、`probe/run/chb-20261219-window-01` 历史证据 |
 
 ### 5.4 2026-12-19 HUKS X25519 参数集/输入格式修复（p12-huks-params-fix）
@@ -387,7 +387,7 @@ X25519 结论（2026-12-19 p12-huks-params-fix 更新）：CryptoArchitectureKit
 | `entry/src/main/ets/services/KeyStore.ets` | 仅修正注释（HUKS exportKeyItem 对 X25519 实际返回 raw 32B；`x25519RawPubFromEncoded` 仍兼容 raw32/SPKI44 并归一 raw）；生成 props 未改（避免破坏已成功的 gen/export），按文档表格“生成未设 DERIVED flag + 协商设 KEY_EXPORT_ALLOWED”合法。 |
 | `test/run-host-tests.mjs` | 复制新增纯模块 `crypto/HuksX25519Params.ets` 进入 host 编译 |
 | `test/host/run-vectors.ts` | +17 项 HUKS 用例（221 → 238）：属性键序/值、tag 数值、raw32 接受且为副本、44B SPKI 拒绝、错误长度拒绝、-19 等错误码映射 |
-| `DshMobile/docs/HUKS-X25519参数集修复-20261219.md`（新） | -19 含义/源码依据、根因（输入格式而非参数缺 tag）、官方样例对照、改动、测试/构建/验签/脱敏/图标、新 HAP 哈希、排除项与真机待验项 |
+| `docs/HUKS-X25519参数集修复-20261219.md`（新） | -19 含义/源码依据、根因（输入格式而非参数缺 tag）、官方样例对照、改动、测试/构建/验签/脱敏/图标、新 HAP 哈希、排除项与真机待验项 |
 | 未改 | protocol 包/向量、relay/gateway、线缆格式（raw 32B base64url）、图标资源/UI、`.sign`/签名配置、`probe/run/chb-20261219-window-02` 及更早历史证据、创建/导出 HUKS 密钥的算法与参数 |
 
 ### 5.5 2026-12-19 relayToken 校验 + P-04 录音修复（p13-pair-voice-fix）
@@ -404,7 +404,7 @@ X25519 结论（2026-12-19 p12-huks-params-fix 更新）：CryptoArchitectureKit
 | `entry/src/main/ets/pages/SessionDetailPage.ets` | `onRecorded`：先构 WAV 校验；未配对/电脑端未就绪时显示明确错误「尚未配对电脑端（或电脑端离线），录音已结束但无法转写；请先完成配对后重试」，不在无结果时静默；`peer_offline` 单独文案；`transcribing` 用 try/finally 复位 |
 | `test/run-host-tests.mjs` | 复制新增 `model/AudioFormat.ets` 进入 host 编译 |
 | `test/host/run-vectors.ts` | +43 项（238 → 281）：21 项 relayToken（43 字符合法/32 字符 UTF-8 拒/带填充拒/长度 42/44 拒/非法字符拒/非规范尾比特拒/存储 roundtrip/device.hello 原样/协议 canonical）+ 22 项音频（WAV 头字段与 payload/协议 `validateWav` 通过/奇数字节/错误采样率/超限/60s 整段合法/时长/自动停止规则/累积器深拷贝与 60s 截断/状态机迁移） |
-| `DshMobile/docs/relayToken与录音修复说明-20261219.md`（新） | 根因与证据、改动、排除项、测试/构建/验签/脱敏/图标、新 HAP 哈希、真机待验项 |
+| `docs/relayToken与录音修复说明-20261219.md`（新） | 根因与证据、改动、排除项、测试/构建/验签/脱敏/图标、新 HAP 哈希、真机待验项 |
 | `README.md` | 本节与 §3.1、§1/§6/§7/§8 更新 |
 | 未改 | X25519/HUKS 密码代码（`crypto/**`）、protocol 包/向量、relay/gateway、图标资源、`.sign`/生产 profile、Host、`probe/run/chb-20261219-window-03` 历史证据 |
 
@@ -413,7 +413,7 @@ X25519 结论（2026-12-19 p12-huks-params-fix 更新）：CryptoArchitectureKit
 ## 6. 排除项与依据（我排除了什么）
 
 1. **应用层 JSON ping**：`relay/src/relay.ts` `handleDeviceFrame` 只接受 `e2e`/`ctrl`/`hs`，`t:"ping"` 落 `invalid_argument` 分支且先扣除连接/设备限流令牌 → 移除；以 WS ping/pong + 中继空闲关闭 + 客户端僵死兜底替代。中继无 JSON ping/pong 帧实现，未擅改 relay。
-2. **改 relay/bridge/protocol/gateway/e2e/DSH 安装包/profile**：均未改（只读核对）；只写 `DshMobile/apps/harmony/**`。
+2. **改 relay/bridge/protocol/gateway/e2e/DSH 安装包/profile**：均未改（只读核对）；只写 `apps/harmony/**`。
 3. **P-256/算法降级**：protocol 套件固定 X25519；HUKS 失败报 `huks_error`，不静默降级（未改 `HarmonyCrypto/KeyStore` 算法行为）。
 4. **相机扫码**：方案 §6.3 不允许新增 CAMERA；`PairPage` 仅粘贴/手输。
 5. **8 位口令 PAKE**：protocol `createPinOffer()` 抛 `pake_unavailable`，无回退实现。
@@ -431,7 +431,7 @@ X25519 结论（2026-12-19 p12-huks-params-fix 更新）：CryptoArchitectureKit
 17. **手机侧新增错误反馈通道/新错误码**：未新增；B-06 复用现有 `MessageState` 与 `Errors.userMessageFor` 文案。
 18. **图片落盘/Preferences 缓存正文**：未写入；base64 只在内存（待发送状态、乐观消息对象、失败重试），重启后需重新选图；`pendingState` 仍只存 requestId/sessionId/createdAt + seq 游标（既有测试覆盖无正文/图片/data/token）。
 19. **签名/装包/真机/模拟器**：2026-12-18 轮次未配置 signingConfigs、未签名、未安装、未连接任何设备或模拟器；2026-12-19 图标轮次沿用既有 `default` 签名配置重建 signed HAP 且 `verify-app` 通过，但未安装、未连接任何设备/模拟器（CH-B 由 `chb-window-01` 占用）。
-20. **旧 bundleName 残留检查范围**：在 `DshMobile/apps/harmony` 下递归全部文本文件（排除 `build/`、`oh_modules/`、`node_modules/`、`.hvigor/`、`.test-cache/` 与二进制 `.hap/.har/.abc`）搜旧占位 bundleName（字面量 `com` + `.` + `example`）= 0 命中；仅 `SettingsPage.ets:260` 原有的旧占位文案本轮已改为 `com.dshmobile.app`（即本轮修复点）。
+20. **旧 bundleName 残留检查范围**：在 `apps/harmony` 下递归全部文本文件（排除 `build/`、`oh_modules/`、`node_modules/`、`.hvigor/`、`.test-cache/` 与二进制 `.hap/.har/.abc`）搜旧占位 bundleName（字面量 `com` + `.` + `example`）= 0 命中；仅 `SettingsPage.ets:260` 原有的旧占位文案本轮已改为 `com.dshmobile.app`（即本轮修复点）。
 21. **P-10 不是 HUKS/Crypto/网络/协议问题**：window-03 已证 HUKS AGREE code 18/19/20 ret:0、SAS 显示、网关 register active；失败点仅在 `KeyStore.saveRelayToken` 的 UTF-8 长度 32 检查（`relay_token_invalid`），在 `savePairedMeta`/`paired=true`/`connectDevice()` 之前抛出；本轮不改 crypto/**。
 22. **P-10 不是网关/中继 token 形状不一致**：protocol README §3.2/§3.5、relay `src/crypto.ts` 的 `hashRelayToken`（解码 32B 后 SHA-256）与网关 `PairFinish` 均以 43 字符 canonical base64url 为线缆/内存形状；修复后 `KeyStore` 保存/读出原串，`device.hello` 原样发送，中继哈希规则不变。
 23. **P-04 不是「readData 从未交付 / pcm 为空」**：window-03 两次停止后 UI 都出现仅由 `SessionDetailPage.onRecorded` catch 写入的横幅「电脑端离线（可继续用文字输入）」（`after-recording-autostop`/`after-stop-transcribe`/`after-stop-30s` 三份 dump 均在 `[274,408][986,510]` 含该文本；录制中 dump 无此文本），说明 `finishRecording` 已被调用且 `pcm.length>0`、已构建 WAV 并调用 `voice.transcribe`，因未配对在 `SessionService.request` 立即抛 `peer_offline`，所以看不到「转写中」/结果——窗口回执中「无任何错误提示」与 dump 不符（错误横幅存在但文案是通用「电脑端离线」）。
@@ -444,15 +444,15 @@ X25519 结论（2026-12-19 p12-huks-params-fix 更新）：CryptoArchitectureKit
 ## 7. 缺口 / 风险（不伪装完成）
 
 - **真机运行时（2026-12-19 窗1–窗5 后）**：X25519 软路径（SPKI 修复后 `d2i_PUBKEY` 0 命中）与 HUKS 静态路径（AGREE code 18/19/20 ret:0）**窗3 PASS**；CryptoArchitectureKit/HKDF/GCM 与 Asset Store 在窗4/窗5 配对、握手与加密往返中实际使用；离线 TTS（窗3 PASS，瞬态横幅视觉未捕获）；AudioCapturer/录音/转写（窗4 核心修复生效、窗5 真实 SenseVoice 转写 PASS）；PhotoViewPicker/ImagePacker 压缩与去 EXIF（窗3/4/5 PASS，窗5 上传对象 949×2048 JPEG 109,632 B 无 EXIF/GPS）；data-URL `Image` 缩略图渲染（窗3/4/5 PASS；大图点开未单独确认）；`WebSocketRequestOptions.pingInterval/pongTimeout` API 21+ 未单独证实（窗4 >25s 失败、窗5 72.7s 成功与修复后配对通道关闭客户端心跳一致）。**未验**：P-02、P-15 下行图、P-16 自动朗读、P-04 未配对/权限拒绝路径、P-17 主动切网、真实模型、release。
-- **B-14 已实现（隔离验证；真机 P-14 PASS（窗5）；生产启用待审批）**：本机 SenseVoice `VoiceAdapter` 已接线，隔离 4.695s 中文 WAV 逐字一致（见 `DshMobile/docs/SenseVoice适配说明.md` §8）；窗5 真机 `voice.transcribe ok` 6823ms → 31 字中文可编辑 → 发送 → `pong-from-stub`（仅证链路，清晰近场准确率未评）。B-15 上行缩略图预览真机 PASS（窗3/4/5），窗5 发送后 Host `attachments=1`。
-- **HAP 签名/重建**：`bundleName` 已定稿 `com.dshmobile.app`；**窗5 真机证据版（p14-app-fixes）signed HAP** 1,244,168 bytes，SHA-256 `B35D2C8DC9CAD95B2491028BEC6B327FF9B0F1F87AB1DEFDFE0379941464E0F4`（冻结副本 `releases/dshmobile-0.1.0-signed-B35D2C8D.hap`），`verify-app` 通过、脱敏 0 命中、图标核对 PASS、主机测试 310/310；**当前构建（09:10 p15-observations-fix，观察项①②修复）** signed HAP 1,275,364 bytes，SHA-256 `F22194EC4BA6844F0400DE5FAC650F425D50493AFC05E947A259321844D73AD3`（冻结副本 `releases/dshmobile-0.1.0-signed-F22194EC.hap`，主机测试 340/340，verify-app/脱敏/图标 PASS，**未真机复验**，协调方裁定可随生产窗/末次真机顺带验）；历史版本：`F8FB612A…`（窗4，1,240,951 B）、`55CA6717…`（窗3，1,208,995 B）、`D69A038C…`（窗2，1,192,934 B）、`795ED2C0…`（窗1，887,380 B）均保留未改。`buildMode=debug`，正式分发前另按发布流程重建 release。
+- **B-14 已实现（隔离验证；真机 P-14 PASS（窗5）；生产启用待审批）**：本机 SenseVoice `VoiceAdapter` 已接线，隔离 4.695s 中文 WAV 逐字一致（见 `docs/SenseVoice适配说明.md` §8）；窗5 真机 `voice.transcribe ok` 6823ms → 31 字中文可编辑 → 发送 → `pong-from-stub`（仅证链路，清晰近场准确率未评）。B-15 上行缩略图预览真机 PASS（窗3/4/5），窗5 发送后 Host `attachments=1`。
+- **HAP 签名/重建**：`bundleName` 已定稿 `com.dshmobile.app`；**窗5 真机证据版（p14-app-fixes）signed HAP** 1,244,168 bytes，SHA-256 `B35D2C8DC9CAD95B2491028BEC6B327FF9B0F1F87AB1DEFDFE0379941464E0F4`（冻结副本 `releases/dshmobile-0.1.0-signed-B35D2C8D.hap`），`verify-app` 通过、脱敏 0 命中、图标核对 PASS、主机测试 310/310；**当前构建（09:10 p15-observations-fix，观察项①②修复）** signed HAP 1,275,364 bytes，SHA-256 `F22194EC4BA6844F0400DE5FAC650F425D50493AFC05E947A259321844D73AD3`（冻结副本 `releases/dshmobile-0.1.0-signed-F22194EC.hap`，主机测试 340/340，verify-app/脱敏/图标 PASS，**未真机复验**，项目组 裁定可随生产窗/末次真机顺带验）；历史版本：`F8FB612A…`（窗4，1,240,951 B）、`55CA6717…`（窗3，1,208,995 B）、`D69A038C…`（窗2，1,192,934 B）、`795ED2C0…`（窗1，887,380 B）均保留未改。`buildMode=debug`，正式分发前另按发布流程重建 release。
 - **P-04 录音（窗4/5 已真机验证核心）**：权限弹窗/允许（窗3）、计时递增、墙钟 60s 自动停（窗4 帧 3,413,761 B=60s WAV base64+封套→`voice_unavailable`，非 `invalid_argument`）、手动「停止并转写」→「转写中…」→`voice_unavailable`/真实 SenseVoice 成功（窗5）→可编辑→发送、未配对/离线明确错误（窗3 证据与修复说明更正）；**未测**：未配对路径的专门复验、权限拒绝路径（窗3 已授权后沿用）、清晰近场准确率。
 - **P-10/P-01→P-11 已真机验证（窗4/窗5）**：relayToken 修复后配对收尾（`配对成功`、`/v1/ws/device`、`device.hello`→`device.welcome`、`ctrl device_connected`、`hs` 握手、E2E 就绪）PASS；P-12（MOCK）、P-13、P-14、P-18（窗4）、P-17（idle，窗5）PASS；P-15 下行图/P-16 自动朗读未验；P-17 主动断网/切网未验。
-- **真机桌面图标**：window-02 已确认桌面新图标 PASS（`DshMobile/docs/CH-B-真机窗口回执-20261219-窗2.md` §3）；后续 signed HAP 沿用同一套新图标；启动窗图标/系统应用信息页图标未单独截取。`buildMode=debug`，正式分发前另按发布流程重建 release。
+- **真机桌面图标**：window-02 已确认桌面新图标 PASS（`docs/CH-B-真机窗口回执-20261219-窗2.md` §3）；后续 signed HAP 沿用同一套新图标；启动窗图标/系统应用信息页图标未单独截取。`buildMode=debug`，正式分发前另按发布流程重建 release。
 - **B-15 内存/渲染**：缩略图/预览渲染窗3/4/5 真机 PASS；大图点开/关闭未单独确认；预览 data URL 会与 base64 各持一份字符串（压缩后 ≤4 张合计 8MiB → base64 ≈10.7MB，data URL 再加一份）；已用 `sourceSize` 限制解码尺寸、发送/移除/退出页面清空引用；长会话连续选大图的最大内存峰值仍未真机观察。
 - **B-15 去 EXIF/方向**：窗5 上传对象复算 **EXIF keys=[]、无 GPS** PASS；EXIF 方向是否被解码阶段自动应用（竖拍照片是否旋转正确）未单独真机确认。
 - **B-06 状态细化依赖 `MessageState` 既有枚举**：`SUBMITTED`（已提交/待确认）不提供重试按钮，需刷新历史或等待重连恢复；`TIMEOUT`/`FAILED` 才显示重试；`sendContent` 阶段 `peer_offline` 等传输失败仍标 `FAILED`（同一 requestId 重试幂等）。
-- **真实链路前置（已就绪并真机验证）**：WSS 测试端点 `wss://gz.trae.show/dsh-mobile-test`（证书 notAfter 2027-02-23；bridge 认证探针 PASS）；loopback headless MOCK 与真实 WSS headless PASS；CH-B 窗1–窗5 已跑，窗4/窗5 完成配对、握手、文字/图片/语音、吊销/重连；生产启用待决策人+协调方 维护窗；APP 不得改 `ws://` 或跳过校验。
+- **真实链路前置（已就绪并真机验证）**：WSS 测试端点 `wss://gz.trae.show/dsh-mobile-test`（证书 notAfter 2027-02-23；bridge 认证探针 PASS）；loopback headless MOCK 与真实 WSS headless PASS；CH-B 窗1–窗5 已跑，窗4/窗5 完成配对、握手、文字/图片/语音、吊销/重连；生产启用待 需求方+项目组 维护窗；APP 不得改 `ws://` 或跳过校验。
 - **P-02 设备侧向量自检**：不作为窗口阻塞项；以真实 pairing/reconnect 互操作与 gateway 固定向量测试作为行为级证据，能加自检则加；当前无自检页 → UNVERIFIED。
 - **真实 WSS/PC 链**：已打通（窗4/窗5 真机经 gz WSS + 隔离 DSH Host/gateway/bridge 完成；headless WSS runId `20261218134355-c817a6` PASS）；生产链未启用（待维护窗）。
 - **host_hello 无响应恢复**：仅当 relay 错误帧为 `peer_offline/not_found` 时 5s 后重发 ctrl；若 ctrl 已送达但网关/桥接内部卡住无回包，依赖中继 120s 空闲关闭触发重连恢复（无独立握手超时）。

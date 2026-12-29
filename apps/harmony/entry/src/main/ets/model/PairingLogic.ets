@@ -2,9 +2,9 @@
  * PairingLogic：配对确认窗口与 relay 空闲关闭的纯逻辑（主机测试可直接复算，不依赖 ArkUI/Kit）。
  *
  * 对齐依据（只读，2026-12-19 核对）：
- *  - DshMobile/packages/relay/src/relay.ts：连接（含 pair 通道）无应用帧超过 idleTimeoutMs（默认 120000ms）
+ *  - packages/relay/src/relay.ts：连接（含 pair 通道）无应用帧超过 idleTimeoutMs（默认 120000ms）
  *    即以 ws.close(1001, 'idle timeout') 关闭；配对通道唯一合法应用帧是 pair/e2e，SAS 等待期间无应用帧。
- *  - 窗5 offer 脚本（DshMobile/probe/run/p14-isolated-voice-stack/scripts/common.mjs）pairingTtlSec=300，
+ *  - 窗5 offer 脚本（probe/run/p14-isolated-voice-stack/scripts/common.mjs）pairingTtlSec=300，
  *    QR 的 exp 为 Unix 秒；gateway 侧 offer 过期时间晚于 relay 的 120s idle。
  *
  * 结论：app 侧在“pair 连接建立时间”起算一个安全确认截止 = min(连接建立 + 110s, QR exp)，
@@ -68,7 +68,7 @@ export function pairFailureDisplay(error: string, lang: string = 'zh-Hans'): str
 }
 
 /**
- * 协调方 2026-12-22 补充派单（产品需求，并入 r2B+）：配对成功后页面自动跳回会话列表。
+ * 项目组2026-12-22 补充派单（需求方需求，并入 r2B+）：配对成功后页面自动跳回会话列表。
  * 触发锚点 = pairingState 首次进入 'done'（凭据下发/配对成功卡出现；绿点 E2E
  * 就绪紧随其后在列表页点亮）。延迟 PAIR_SUCCESS_AUTO_RETURN_DELAY_MS 让用户
  * 看到「配对成功」反馈。prev === 'done' 防重复触发；重进配对页（初始即 done）

@@ -1,15 +1,15 @@
 package com.dshmobile.app.net
 
 // TODO(LAN-DIRECT-ANDROID / 0.2.5 直连一期 Android 对称，二期口径)：
-//  Android 侧直连实现方案对齐 Harmony M1（docs/设计评审-直连一期-20261222.md，协调方 5 项决策全批）：
-//  1) 信令接收：OkHttp 设备通道接收 relay 转发的 `t:"lan"` 帧候选广播（relay 白名单 +1，前期裁定）；
+//  Android 侧直连实现方案对齐 Harmony M1（docs/设计评审-直连一期-20261222.md，项目组 5 决策全批）：
+//  1) 信令接收：OkHttp 设备通道接收 relay 转发的 `t:"lan"` 帧候选广播（relay 白名单 +1）；
 //     现有 RelayUrlPolicy 需新增 isLanDirectUrl（独立校验函数，wss://<IP 字面量>[:port]，不改 wss 规则）。
 //  2) 同网段校验：候选 IP:port 与本机网段（/24 IPv4、/64 IPv6）比对，不匹配落 RELAY
 //     （参照 apps/harmony/entry/src/main/ets/model/LanTransportLogic.ets 逐条实现矩阵）。
-//  3) 直连通道：wss 连 bridge lan-listener（前期裁定 WebSocket；前期裁定 自签证书 + 配对 hostFp pin——
+//  3) 直连通道：wss 连 bridge lan-listener（WebSocket；自签证书 + 配对 hostFp pin——
 //     OkHttp 需自定义 X509TrustManager 按指纹 pin 桥接证书，安全严格不降级，token 永不出 TLS）；
 //     帧构造复用 core RelayLogic.buildDeviceHelloFrame（与 relay 同帧，解析器零改动）。
-//  4) 状态机：DIRECT-LAN/RELAY 三态（前期裁定：传输切换不发新 hs，只重放未 ack 队列；3 次探测失败
+//  4) 状态机：DIRECT-LAN/RELAY 三态（传输切换不发新 hs，只重放未 ack 队列；3 次探测失败
 //     2s/次自动回退 RELAY；终态 1008/4000/4001/unauthenticated/forbidden/conflict 停一切重连，
 //     终态码映射与 RelayLogic 终态表同表）。二期实施时按本 TODO 与 Harmony 参照实现逐条对齐。
 
@@ -46,7 +46,10 @@ import java.util.concurrent.TimeUnit
  *    `sendRawOrdered` 返回的 Future 在底层 `ws.send` 完成（OkHttp 已将帧排入单 writer FIFO）后以 true/false 结束，
  *    PairingController 用它逐帧等待 pake_confirm(191) 完成后才发 device_hello(312)（Harmony 窗10 竞态修复）。
  *  - 关闭码/错误映射：1008/4000/4001 或错误码 unauthenticated/forbidden/conflict → 终态 offline 不再重连；
- *    其他关闭 → 退避重连 min(30s, 1s*2^attempt)±20%，attempt 仅在 device.welcome 时归零。
+ *    keepalive=off 档其他关闭 → offline（detail `relay_offline`），不自动重试；用户「重新连接」时
+ *    connect(manualReconnect=true) 开 20s 手动重连窗口（ReconnectLogic.MANUAL_RECONNECT_WINDOW_MS），
+ *    窗口内按退避重连（reconnecting）→ 成功 authenticated / 窗口到期回 offline；keepalive≠off 档保持
+ *    原档位窗口/退避逻辑。attempt 仅在 device.welcome 时归零。
  *  - 设备通道无入站帧超过 135s（120s idle + 15s）→ 主动关闭并按退避重连（watchdog 5s）。
  *  - 诊断回调只传事件/结果/字节数/关闭码，绝不传 token 或帧文本。
  *
@@ -101,6 +104,11 @@ class RelayClient(
     /** 0.3.0 保活二期档位（off 默认，零回归）与首次断开时间（自首次断开起算档位上限）。 */
     private var keepaliveMode: String = com.dshmobile.app.model.KeepaliveLogic.MODE_OFF
     private var firstDisconnectAtMs: Long = 0L
+    /**
+     * 手动重连窗口终点（0=无窗口）。仅 keepalive=off 档生效：窗口内非终态断连按退避重连（reconnecting），
+     * 窗口外/无窗口 → offline（detail relay_offline）。见 ReconnectLogic.MANUAL_RECONNECT_WINDOW_MS。
+     */
+    private var reconnectWindowUntilMs: Long = 0L
 
     @Volatile
     private var state: String = "disconnected"
@@ -116,10 +124,31 @@ class RelayClient(
     fun isAuthenticated(): Boolean = authenticated
     fun isConnected(): Boolean = state == "open" || state == "authenticated"
 
-    /** 0.3.0 保活二期：档位约束注入（off/hours/days/weeks/always；非法 → off）。 */
+    /**
+     * 0.3.0 保活二期：档位约束注入（off/hours/days/weeks/always；非法 → off）。
+     * C1-offline 返工（复核残余②）：切到 off 档立即按 off 语义处理——清 20s 手动重连窗口、取消非 off 档
+     * 遗留的退避 timer；若正等待重连（无 socket、未认证），立即 offline/relay_offline，不再继续退避。
+     * 非 off 档之间切换（hours↔days 等）不触碰既有窗口/timer。
+     */
     fun setKeepaliveMode(mode: String) {
+        val normalized = com.dshmobile.app.model.KeepaliveLogic.normalizeKeepaliveMode(mode)
+        var offlineGen: Int = -1
         synchronized(lock) {
-            keepaliveMode = com.dshmobile.app.model.KeepaliveLogic.normalizeKeepaliveMode(mode)
+            keepaliveMode = normalized
+            if (normalized == com.dshmobile.app.model.KeepaliveLogic.MODE_OFF) {
+                reconnectWindowUntilMs = 0L
+                if (reconnectTimer != null) {
+                    reconnectTimer?.cancel(false)
+                    reconnectTimer = null
+                    if (!manualClose && !terminalStopped && role == "device" && ws == null && !authenticated) {
+                        offlineGen = generation
+                    }
+                }
+            }
+        }
+        if (offlineGen >= 0) {
+            diag("reconnect", "relay_offline", 0)
+            setOfflineIfCurrent(offlineGen, "relay_offline")
         }
     }
 
@@ -128,8 +157,18 @@ class RelayClient(
         synchronized(lock) { firstDisconnectAtMs = 0L }
     }
 
-    /** 设备通道：连接 /v1/ws/device 并发送 device.hello；成功以 onAuthenticated（device.welcome）为准。 */
-    fun connect(url: String, token: String, deviceId: String, callbacks: Callbacks): CompletableFuture<Unit> {
+    /**
+     * 设备通道：连接 /v1/ws/device 并发送 device.hello；成功以 onAuthenticated（device.welcome）为准。
+     * [manualReconnect] 仅由「重新连接」入口（当前为 offline）置 true：keepalive=off 档开启 20s 手动重连窗口
+     * （窗口内失败按退避重试并上报 reconnecting）；默认 false 不设窗口（off 档失败即 offline/relay_offline）。
+     */
+    fun connect(
+        url: String,
+        token: String,
+        deviceId: String,
+        callbacks: Callbacks,
+        manualReconnect: Boolean = false,
+    ): CompletableFuture<Unit> {
         synchronized(lock) {
             role = "device"
             this.url = url
@@ -143,6 +182,10 @@ class RelayClient(
             authenticated = false
             lastRelayErrorCode = ""
             firstDisconnectAtMs = 0L
+            reconnectWindowUntilMs = com.dshmobile.app.model.ReconnectLogic.manualReconnectWindowUntilMs(
+                nowMs(),
+                manualReconnect,
+            )
             clearReconnectTimer()
         }
         return openSocket()
@@ -157,6 +200,7 @@ class RelayClient(
         synchronized(lock) {
             terminalStopped = true
             authenticated = false
+            reconnectWindowUntilMs = 0L
             old = ws
             ws = null
             generation++
@@ -170,7 +214,7 @@ class RelayClient(
 
     /**
      * 立即恢复 relay 连接（设备通道、手动关闭/终态之外）：用于直连丢失时 relay 可能因 keepalive
-     * `offline_idle` 已停止自动重连（M-02 第三症状）；取消已有重连定时器避免重复 socket。
+     * `offline_idle` 已停止自动重连（第三症状）；取消已有重连定时器避免重复 socket。
      */
     fun ensureConnected() {
         val shouldOpen: Boolean
@@ -200,6 +244,7 @@ class RelayClient(
             reconnectAttempt = 0
             authenticated = false
             lastRelayErrorCode = ""
+            reconnectWindowUntilMs = 0L
             clearReconnectTimer()
         }
         return openSocket()
@@ -520,6 +565,7 @@ class RelayClient(
         var delay: Long = 0L
         var attempt: Int = 0
         var stoppedByKeepaliveWindow: Boolean = false
+        var stoppedByManualWindow: Boolean = false
         var scheduledGen: Int = 0
         synchronized(lock) {
             if (manualClose || terminalStopped || role != "device" || url.isEmpty()) return
@@ -543,20 +589,40 @@ class RelayClient(
                     reconnectAttempt++
                     attempt = reconnectAttempt
                 }
+            } else if (!com.dshmobile.app.model.ReconnectLogic.reconnectWindowActive(now, reconnectWindowUntilMs)) {
+                // C1-offline 修复（方案一 A）：keepalive=off 档非终态断连且无手动重连窗口
+                // → 明确 offline（detail relay_offline），不再无限自动重试；用户点「重新连接」再开窗口。
+                stoppedByManualWindow = true
+                reconnectTimer = null
+                delay = 0L
+                attempt = reconnectAttempt
             } else {
                 stoppedByKeepaliveWindow = false
                 delay = RelayLogic.nextBackoffDelay(reconnectAttempt, random)
+                // 窗口内保持退避重试；下一次尝试不排到窗口终点之后（到点即回 offline）。
+                val remaining = reconnectWindowUntilMs - now
+                if (remaining > 0L && delay > remaining) delay = remaining
                 reconnectAttempt++
                 attempt = reconnectAttempt
             }
-            if (stoppedByKeepaliveWindow) {
+            if (stoppedByKeepaliveWindow || stoppedByManualWindow) {
                 reconnectTimer = null
             } else {
                 reconnectTimer = scheduler.schedule({
-                synchronized(lock) { reconnectTimer = null }
-                if (synchronized(lock) { manualClose || terminalStopped }) return@schedule
-                openSocket()
-            }, delay, TimeUnit.MILLISECONDS)
+                    synchronized(lock) { reconnectTimer = null }
+                    if (synchronized(lock) { manualClose || terminalStopped }) return@schedule
+                    // 手动重连窗口可能在等待退避期间到期（delay 已钳到窗口终点）：到期直接回 offline，不再尝试。
+                    val manualWindowExpired = synchronized(lock) {
+                        keepaliveMode == com.dshmobile.app.model.KeepaliveLogic.MODE_OFF &&
+                            !com.dshmobile.app.model.ReconnectLogic.reconnectWindowActive(nowMs(), reconnectWindowUntilMs)
+                    }
+                    if (manualWindowExpired) {
+                        diag("reconnect", "relay_offline", 0)
+                        setOfflineIfCurrent(scheduledGen, "relay_offline")
+                        return@schedule
+                    }
+                    openSocket()
+                }, delay, TimeUnit.MILLISECONDS)
             }
         }
         if (stoppedByKeepaliveWindow) {
@@ -565,11 +631,28 @@ class RelayClient(
             setState("offline", "offline_idle")
             return
         }
+        if (stoppedByManualWindow) {
+            // 无手动窗口（或窗口已过）的普通断连：明确 offline（不伪装在连，也不自动重试）。
+            diag("reconnect", "relay_offline", 0)
+            setOfflineIfCurrent(scheduledGen, "relay_offline")
+            return
+        }
         diag("reconnect", "scheduled", 0)
         // 与 close()/enterTerminal()/新 connect 的 generation++ 原子判定：若在调度与上报之间已被手动关闭/
         // 终态/替换连接，则不再把状态写成 reconnecting（修复 server close 与 close() 竞态导致的手动关闭后残留
         // reconnecting；不改变既有重连/退避/状态契约）。
         setReconnectingIfCurrent(scheduledGen, attempt, delay)
+    }
+
+    /** 仅当连接代次仍有效（未被 close/enterTerminal/新 connect 替换）时写 offline；用于手动窗口到期/无窗口回离线。 */
+    private fun setOfflineIfCurrent(expectedGen: Int, detail: String) {
+        var cb: Callbacks? = null
+        synchronized(lock) {
+            if (manualClose || terminalStopped || generation != expectedGen) return
+            state = "offline"
+            cb = callbacks
+        }
+        cb?.onState("offline", detail)
     }
 
     private fun setReconnectingIfCurrent(expectedGen: Int, attempt: Int, delay: Long) {
@@ -600,6 +683,7 @@ class RelayClient(
             manualClose = true
             terminalStopped = false
             authenticated = false
+            reconnectWindowUntilMs = 0L
             old = ws
             ws = null
             generation++

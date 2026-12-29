@@ -1,5 +1,5 @@
 /**
- * SessionHeaderLogic：会话详情页头部逻辑（2026-12-24 决策人 紧急需求）。
+ * SessionHeaderLogic：会话详情页头部逻辑（2026-12-24 需求方紧急需求）。
  * 头部布局：标题「会话详情」+ 小号 session ID 同一行；下方一行显示当前会话主题（title）。
  * 数据来源：AppStore 快照的 sessions 列表（SessionView.title）。
  * 兜底：

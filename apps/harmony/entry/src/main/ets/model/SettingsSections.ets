@@ -1,5 +1,5 @@
 /**
- * SettingsSections：需求③「设置页分类规整」方案 B（2026-12-21 17:16 终裁）的纯逻辑分组定义。
+ * SettingsSections：需求③「设置页分类规整」方案 B（需求方 2026-12-21 17:16 终裁）的纯逻辑分组定义。
  *
  * 方案：`docs/方案-保活与设置分类-20261221.md` §3（卡片分组 + 吸顶组头）。
  * 硬约束（§3.3）：
@@ -41,7 +41,7 @@ export const SETTINGS_CARD_ID_VOICE_ENGINE: string = 'settingsCardVoiceEngine';
 export const SETTINGS_CARD_ID_ONLINE_SWITCHES: string = 'settingsCardOnlineSwitches';
 export const SETTINGS_CARD_ID_READ_ALOUD: string = 'settingsCardReadAloud';
 export const SETTINGS_CARD_ID_OTA: string = 'settingsCardOta';
-/** 0.3.0 r13（产品需求）：更新卡操作区锚点 —— 三按钮同一行（检查更新 / 前往官网下载 / 稍后）。 */
+/** 0.3.0 r13（需求方需求）：更新卡操作区锚点 —— 三按钮同一行（检查更新 / 前往官网下载 / 稍后）。 */
 export const SETTINGS_OTA_ACTIONS_ROW_ID: string = 'settingsOtaActionsRow';
 export const SETTINGS_OTA_CHECK_BUTTON_ID: string = 'settingsOtaCheckButton';
 export const SETTINGS_OTA_GO_OFFICIAL_BUTTON_ID: string = 'settingsOtaGoOfficialButton';
@@ -50,7 +50,7 @@ export const SETTINGS_CARD_ID_SERVER_DEVICE: string = 'settingsCardServerDevice'
 /** 需求② 新增：连接保活卡（挂连接组；见 docs/方案-保活与设置分类-20261221.md §2.4）。 */
 export const SETTINGS_CARD_ID_KEEPALIVE: string = 'settingsCardKeepalive';
 /**
- * 0.3.0 r18（产品需求）：保活卡五档按钮同一行（关 / 12小时 / 24小时 / 7天 / 永久）。
+ * 0.3.0 r18（需求方需求）：保活卡五档按钮同一行（关 / 12小时 / 24小时 / 7天 / 永久）。
  * 行锚点 + 每档按钮锚点（顺序与 KEEPALIVE_MODES 一致：off/hours/days/weeks/always）。
  */
 export const SETTINGS_KEEPALIVE_ACTIONS_ROW_ID: string = 'settingsKeepaliveActionsRow';
@@ -74,7 +74,7 @@ export const SETTINGS_CARD_ID_VERSION_DIAG: string = 'settingsCardVersionDiag';
 export const SETTINGS_CARD_ID_USAGE_STATS: string = 'settingsCardUsageStats';
 /** 0.3.0 stats/feedback: feedback entry card (About group; anchor settingsCardFeedback). */
 export const SETTINGS_CARD_ID_FEEDBACK: string = 'settingsCardFeedback';
-/** 0.3.0 四语言全界面（前期裁定）：语言卡（挂通用组；锚点 settingsCardLanguage）。 */
+/** 0.3.0 四语言全界面：语言卡（挂通用组；锚点 settingsCardLanguage）。 */
 export const SETTINGS_CARD_ID_LANGUAGE: string = 'settingsCardLanguage';
 /** 语言卡五档选项锚点 id（顺序：system / zh-Hans / zh-TW / en / ko，与 UI_LANGUAGE_OPTIONS 一致）。 */
 export const SETTINGS_LANGUAGE_OPTION_IDS: string[] = [

@@ -7,7 +7,7 @@
  *   - initialized 态调用 prepare() → prepared；
  *   - prepared 态调用 play() → playing → completed。
  *
- * 2026-12-23 根因（实测提示音从来不响）：旧实现在 'initialized' 事件回调里才赋 fdSrc，
+ * 2026-12-23 根因（需求方 实测提示音从来不响）：旧实现在 'initialized' 事件回调里才赋 fdSrc，
  * 但是不先赋 fdSrc 就永远不会产生 'initialized' 事件 —— 死锁在 idle，无任何播放/错误日志。
  * 本模块把状态→动作的表抽成纯逻辑，主机单测可复算、可回归。
  */

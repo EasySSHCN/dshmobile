@@ -2,7 +2,7 @@
  * LanTransportManager：0.2.5 直连一期手机侧传输编排（纯逻辑，可注入探测/连接，主机测试可复算）。
  *
  * 职责（方案 docs/设计评审-直连一期-20261222.md §2.5/§4）：
- *  - 接收 relay 信令 `t:"lan"` 帧（PC 候选广播，前期裁定 relay 白名单 +1 后透传）；
+ *  - 接收 relay 信令 `t:"lan"` 帧（PC 候选广播，relay 白名单 +1 后透传）；
  *  - 候选校验 + 候选类型感知门控（0.3.0 M1：host 同网段过滤一期口径零回归；srflx 跨网直通；
  *    非法候选落 RELAY，现状路径零影响）；
  *  - 直连通道尝试（wss + hostFp pin，LanDirectClient 同构 RelayClient）；
@@ -16,7 +16,7 @@
  *    产品调用链不再调用。
  *  - 终态红线：直连关闭码 1008/4000/4001 或错误码 unauthenticated/forbidden/conflict
  *    停止一切自动重连/迁移（与 RelayLogic 终态表同表，不伪装在线红线延续）；
- *  - 前期裁定：直连就绪后回调 onDirectReady（上层不发新 hs、只重放未 ack 队列）。
+ *  - 直连就绪后回调 onDirectReady（上层不发新 hs、只重放未 ack 队列）。
  *
  * 探测/连接/关闭均经注入接口（LanTransportHooks），SessionService 注入真实实现，
  * 主机单测注入桩——本文件不 import 任何 Kit。
@@ -55,7 +55,7 @@ export interface LanTransportHooks {
   probe: (candidate: LanCandidate, timeoutMs: number) => Promise<boolean>;
   /** 状态机迁移通知（UI 展示"局域网直连/中继连接"标签 + 诊断）。 */
   onTransportChange: (state: string, detail: string) => void;
-  /** 直连就绪（已 device.welcome）：上层不发新 hs、只重放未 ack 队列（前期裁定）。 */
+  /** 直连就绪（已 device.welcome）：上层不发新 hs、只重放未 ack 队列。 */
   onDirectReady: (transport: LanDirectTransport) => void;
   /** 直连非终态关闭：上层可决定是否立即回退（本管理器自己驱动 3 次失败阈值）。 */
   onDirectLost: (code: number, lastErrorCode: string) => void;
@@ -88,7 +88,7 @@ export class LanTransportManager {
 
   getTransport(): string { return this.transport; }
 
-  /** M-07：候选 gen 是否旧于已见最大 gen（旧 gen 不得触发 TOFU / 直连尝试）。 */
+  /** 候选 gen 是否旧于已见最大 gen（旧 gen 不得触发 TOFU / 直连尝试）。 */
   isStaleGen(gen: number): boolean {
     return this.gen >= 0 && gen < this.gen;
   }
@@ -193,7 +193,7 @@ export class LanTransportManager {
       this.hooks.onDirectTerminal(code, lastErrorCode);
       return;
     }
-    // R-01：非终态直连通道关闭/协议错是确定性丢失，不是“探测失败一次”——立即退出 direct 态回 RELAY，
+    // 非终态直连通道关闭/协议错是确定性丢失，不是“探测失败一次”——立即退出 direct 态回 RELAY，
     // 允许新 gen lan_offer 重新入队尝试直连（或继续失败保持 relay）；避免 manager 卡在 direct 态、
     // 而 SessionService 已停 60s recheck 且候选被忽略导致无法恢复/回退。
     this.hooks.onDirectLost(code, lastErrorCode);

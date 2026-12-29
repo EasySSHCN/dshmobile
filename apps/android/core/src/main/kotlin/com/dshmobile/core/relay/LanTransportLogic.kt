@@ -7,10 +7,10 @@ import com.dshmobile.core.json.MiniJson
 
 /**
  * Android 局域网直连（M1）纯逻辑 —— 对齐 Harmony `model/LanTransportLogic.ets` 与
- * `docs/Android直连缺口-P0方案与排期-20261225.md` B 节；协调方 2026-12-25 决策：
+ * `docs/Android直连缺口-P0方案与排期-20261225.md` B 节；项目组 2026-12-25 决策：
  *  - `lanCertFp` 来自 relay 转发 `lan_offer` payload（P1）+ 首次 TOFU（[LanCertFpDecision]）；
  *    缺失/不匹配/证书变更一律 fail-closed 回 relay，不静默重学；P2 后续不做；
- *  - 前期裁定 采用策略 A（见 [PendingReplay]）：只重放从未成功交给传输的密封帧，不重放已 handed-off 帧；
+ *  - 采用策略 A（见 [PendingReplay]）：只重放从未成功交给传输的密封帧，不重放已 handed-off 帧；
  *    gateway seq 严格递增/重复即拒，因此绝不重放已交给 socket 的帧；切换不发新 hs；
  *  - 状态机 direct-lan / direct-remote / relay（M1 管理器只激活 direct-lan 与 relay）；
  *    3 次探测失败（2s/次）回退 relay；纯探测恢复 2 次成功迟滞；完整直连认证成功视为已达 2 次；
@@ -48,7 +48,7 @@ object LanTransportLogic {
     /** DIRECT 态周期复查间隔 60s。 */
     const val RECHECK_INTERVAL_MS = 60_000L
 
-    /** 协调方 决策 7：RTT 迟滞常量（M2 使用；本次锁定常量值）。 */
+    /** 项目组决策 7：RTT 迟滞常量（M2 使用；本次锁定常量值）。 */
     const val RTT_EWMA_ALPHA = 0.3
     const val RTT_SWITCH_MARGIN = 0.30
     const val RTT_MIN_SAMPLES = 2
@@ -56,7 +56,7 @@ object LanTransportLogic {
     /** 直连通道应用帧白名单（`lan` 信令帧不得出现在直连通道；手机外发白名单不变）。 */
     val DIRECT_ALLOWED_FRAME_TYPES = setOf("e2e", "ctrl", "hs")
 
-    /** 前期裁定 红线：传输切换永不发新 hs（E2E 会话密钥延续）。 */
+    /** 红线：传输切换永不发新 hs（E2E 会话密钥延续）。 */
     const val TRANSPORT_SWITCH_SENDS_NEW_HS = false
 
     const val LAN_DIRECT_ENABLED_KEY = "lanDirectEnabled"
@@ -139,7 +139,7 @@ object LanTransportLogic {
     }
 
     /**
-     * TOFU 决策（协调方 决策 1）：
+     * TOFU 决策（项目组决策 1）：
      *  - offer 指纹缺失/非法 → MISSING（fail-closed）；
      *  - 本机 pin 为空（首次）且 offer 合法 → TOFU_LEARN；
      *  - 本机 pin 存在且与 offer 一致 → MATCH；
@@ -360,7 +360,7 @@ object LanTransportLogic {
     )
 
     /**
-     * M-04 多网卡：host 候选与本机**任一**有效地址同网段即合格（Wi‑Fi + 蜂窝/VPN 并存时不再只看
+     * 多网卡：host 候选与本机**任一**有效地址同网段即合格（Wi‑Fi + 蜂窝/VPN 并存时不再只看
      * 单个 selected() 地址，避免枚举顺序导致误判 not_same_subnet）。
      */
     fun isCandidateEligible(

@@ -1,12 +1,12 @@
 /**
  * LanTransportLogic：0.2.5 直连一期（同局域网直连）手机侧纯逻辑（可主机复算，不依赖任何 Kit）。
  *
- * 方案：`DshMobile/docs/设计评审-直连一期-20261222.md`（协调方 5 项决策全批）：
- *  - 前期裁定 WebSocket（wss://，手机侧复用 RelayClient 同构代码路径）；
- *  - 前期裁定 wss 自签证书 + 配对 hostFp pin（本文件提供 verifyHostFingerprint 比对逻辑；
+ * 方案：`docs/设计评审-直连一期-20261222.md`（项目组 5 决策全批）：
+ *  - WebSocket（wss://，手机侧复用 RelayClient 同构代码路径）；
+ *  - wss 自签证书 + 配对 hostFp pin（本文件提供 verifyHostFingerprint 比对逻辑；
  *    安全严格不降级——token 永不出 TLS，不得回落 ws://）；
- *  - 前期裁定 relay 信令白名单 +1：新帧类型 `t:"lan"`（PC→手机单向广播候选；手机不广播自身候选）；
- *  - 前期裁定 传输切换不发新 hs（E2E 会话密钥延续），只重放从未成功交给传输的密封帧（策略 A）。
+ *  - relay 信令白名单 +1：新帧类型 `t:"lan"`（PC→手机单向广播候选；手机不广播自身候选）；
+ *  - 传输切换不发新 hs（E2E 会话密钥延续），只重放从未成功交给传输的密封帧（策略 A）。
  *
  * 红线延续（0.2.3 保活口径）：
  *  - 终态关闭码/错误码在直连通道上同样停止一切自动重连（同表映射，单测锁定与 RelayLogic 一致）；
@@ -76,7 +76,7 @@ export interface LanCandidate {
    * 来自 relay 信令 lan_offer；缺省/空表示旧 bridge 未发布 → 直连层 fail-closed 回 relay。
    */
   lanCertFp?: string;
-  /** 内部字段（不上线缆）：manager 从多本地地址中选出的同网段本地地址，用于 TLSSocket.bind（R-01-CHB）。 */
+  /** 内部字段（不上线缆）：manager 从多本地地址中选出的同网段本地地址，用于 TLSSocket.bind（-CHB）。 */
   localBindAddr?: string;
 }
 
@@ -311,7 +311,7 @@ export function shouldAttemptDirect(localAddr: string | string[], candidate: Lan
 }
 
 // ---------------------------------------------------------------------------
-// 0.3.0 M1 跨网语义（直连二期 M1，前期裁定 已批）：srflx 候选不走同网段过滤
+// 0.3.0 M1 跨网语义（直连二期 M1，已批）：srflx 候选不走同网段过滤
 // ---------------------------------------------------------------------------
 
 /**
@@ -401,7 +401,7 @@ function anySameSubnet(localAddr: string | string[], candidateAddr: string, pref
 }
 
 /**
- * 候选有效优先级（0.3.0 G2/前期裁定 统一唯一实现）：
+ * 候选有效优先级（0.3.0 G2/统一唯一实现）：
  *  - relay 类型恒最低（LAN_PRIORITY_DEFAULT_RELAY=0，显式 priority 亦不抬升，兜底钉尾）；
  *  - 显式 priority 须为非负整数（u32 语义；负数/非整数/非数字视为缺省），>0xFFFFFFFF 钳制为 0xFFFFFFFF；
  *  - 缺省按类型兜底（host=1000 > srflx=500 > relay=0，RFC8445 语义）。
@@ -515,7 +515,7 @@ export function shouldFallbackToRelayOnClose(code: number, lastErrorCode: string
 }
 
 // ---------------------------------------------------------------------------
-// 前期裁定 E2E 密钥延续：传输切换不发新 hs，只重放未 ack 队列
+// E2E 密钥延续：传输切换不发新 hs，只重放未 ack 队列
 // ---------------------------------------------------------------------------
 
 /** 红线常量：传输切换永不发新 hs（gateway 未重启时会话密钥延续；gateway 重启走既有 gateway_restarted→重握手）。 */
@@ -525,7 +525,7 @@ export interface ReplayQueueItem {
   id: string;
   acked: boolean;
   /**
-   * 前期裁定 策略 A（协调方决策 2）：true = 该密封帧曾经成功交给某个传输（relay/直连）。
+   * 策略 A（项目组决策 2）：true = 该密封帧曾经成功交给某个传输（relay/直连）。
    * 已交给传输但未 ack 的帧不自动重放（避免 gateway seq 严格递增下 seq_replayed / 重复副作用）；
    * 缺省/false = 从未成功交给传输（可重放）。已 ack 永远不重放。
    */
@@ -533,7 +533,7 @@ export interface ReplayQueueItem {
 }
 
 /**
- * 传输切换时需要重放的待发队列条目 id（保持原序）——前期裁定 策略 A：
+ * 传输切换时需要重放的待发队列条目 id（保持原序）——策略 A：
  *  - 已 ack 不重发；
  *  - 已成功交给传输（sentToTransport=true）不自动重放（保留既有超时/调用方幂等重试）；
  *  - 仅重放从未成功交给传输的密封帧。
@@ -552,7 +552,7 @@ export function framesToReplayOnTransportSwitch(queue: ReplayQueueItem[]): strin
 }
 
 /**
- * 前期裁定 replay 门控（r10）：PendingCall.wire 在 e2e.seal 完成前为空串，此时重放会把空帧发到
+ * replay 门控（r10）：PendingCall.wire 在 e2e.seal 完成前为空串，此时重放会把空帧发到
  * 直连通道，bridge 解析失败→invalid_argument/1008 关闭。只有已 seal 的非空 wire 才允许重放；
  * 未 seal 的 pending 留给 seal().then 完成后的 sendRawActive 发送（届时直连已就绪）。
  */
@@ -566,7 +566,7 @@ export function isReplayablePendingWire(wire: string): boolean {
 
 /**
  * lan_offer TTL：必须 now < receivedAt + ttlMs 才可用。
- * R-02 口径校正：TTL 从“本机接收时刻”起算，仅限制接收后的处理/入队时长，**不能识别重放本身**
+ * 口径校正：TTL 从“本机接收时刻”起算，仅限制接收后的处理/入队时长，**不能识别重放本身**
  * （帧内无签发时间/单调序号绑定）；防旧候选依赖 gen 单调（manager gen 槽位），不宣称 TTL 防重放。
  */
 export function isLanOfferExpired(ttlMs: number, receivedAtMs: number, nowMs: number): boolean {
@@ -576,7 +576,7 @@ export function isLanOfferExpired(ttlMs: number, receivedAtMs: number, nowMs: nu
 }
 
 /**
- * M-07：lan_offer 进入 TOFU/直连前的完整资格门（类型/开关/TTL/网段）。
+ * lan_offer 进入 TOFU/直连前的完整资格门（类型/开关/TTL/网段）。
  * gen 防旧由 LanTransportManager 的 gen 槽位另行判定；任一不满足都不得学习 pin。
  */
 export function isLanOfferEligibleForPin(localAddr: string | string[], candidate: LanCandidate,
@@ -588,21 +588,21 @@ export function isLanOfferEligibleForPin(localAddr: string | string[], candidate
 }
 
 /**
- * M-05：relay 重认证时是否允许发起新的 ctrl→hs 握手。
+ * relay 重认证时是否允许发起新的 ctrl→hs 握手。
  * 直连就绪时只允许例外路径（force=true：gateway 重启/会话不存在/rekey_required）发起；
- * 普通 relay 抖动重连不得清 E2E 通道或并发新 hs（前期裁定 密钥延续）。
+ * 普通 relay 抖动重连不得清 E2E 通道或并发新 hs（密钥延续）。
  */
 export function canStartRelayHandshake(directReady: boolean, force: boolean): boolean {
   return !directReady || force === true;
 }
 
-/** M-05：直连就绪时 relay 的重连/重认证事件不得清 E2E 通道/证据（终态 offline 仍全局生效）。 */
+/** 直连就绪时 relay 的重连/重认证事件不得清 E2E 通道/证据（终态 offline 仍全局生效）。 */
 export function shouldPreserveE2EOnRelayReauth(directReady: boolean, state: string): boolean {
   return directReady === true && state !== 'offline';
 }
 
 /**
- * R-03：直连就绪时，relay 错误帧是否应被忽略（不 rejectAll 在途业务、不弹 relay 错误）。
+ * 直连就绪时，relay 错误帧是否应被忽略（不 rejectAll 在途业务、不弹 relay 错误）。
  * 采用**显式白名单**（Minor 复核整改）：仅以下六类非认证 relay 错误在直连活跃时忽略：
  *   peer_offline / rate_limited / too_large / invalid_argument / not_found / internal
  *  - 直连未就绪：一律不忽略（保持既有 relay-only 语义）；
@@ -617,7 +617,7 @@ export function shouldIgnoreRelayErrorWhileDirect(directReady: boolean, code: st
 }
 
 /**
- * I-01：bridge/gateway 显式会话失效三码（仅这三个；普通抖动/认证失败/未知 code 均 false）。
+ * bridge/gateway 显式会话失效三码（仅这三个；普通抖动/认证失败/未知 code 均 false）。
  * 外层 `t:"error"` 在 relay 或 LAN 直连通道收到后，必须重置 E2E 并经当前活动传输重握手。
  */
 export function isSessionInvalidationCode(code: string): boolean {
@@ -625,7 +625,7 @@ export function isSessionInvalidationCode(code: string): boolean {
 }
 
 /**
- * I-01：是否允许对三码执行会话重置（仅已认证 relay 或直连就绪；未认证/配对前不得触发）。
+ * 是否允许对三码执行会话重置（仅已认证 relay 或直连就绪；未认证/配对前不得触发）。
  * 与认证语义隔离：未认证连接仍走既有 unauthenticated/1008，绝不因三码获得状态或绕过认证。
  */
 export function canApplySessionInvalidation(code: string, relayAuthenticated: boolean,
@@ -634,7 +634,7 @@ export function canApplySessionInvalidation(code: string, relayAuthenticated: bo
 }
 
 // ---------------------------------------------------------------------------
-// 前期裁定 hostFp pin：配对记录里 PC 证书指纹 pin 比对（安全严格不降级）
+// hostFp pin：配对记录里 PC 证书指纹 pin 比对（安全严格不降级）
 // ---------------------------------------------------------------------------
 
 /** hostFp 规范形：小写 hex、去冒号/空格。 */
@@ -765,7 +765,7 @@ export function transportStatusLabel(transport: string, lang: string = 'zh-Hans'
 }
 
 /**
- * 2026-12-25 UI 调整（与 Android 同口径）：已配对且连接处于 open/authenticated/reconnecting 时显示传输标签；
+ * 2026-12-25 需求方UI（与 Android 同口径）：已配对且连接处于 open/authenticated/reconnecting 时显示传输标签；
  * 未配对/离线（disconnected/connecting/error 等）不显示。
  */
 export function shouldShowTransportTag(paired: boolean, connection: string): boolean {
@@ -903,7 +903,7 @@ function isUsableLocalLanAddr(addr: string): boolean {
 }
 
 /**
- * 多网卡 LAN 地址列表挑选（R-01-CHB）：
+ * 多网卡 LAN 地址列表挑选（-CHB）：
  *  - 排除虚拟/非 LAN 接口（ancowlan*、p2p*、rmnet*、vpn*、tun*、docker*、br-*、lo*）；
  *  - 若存在 wlan* 或 eth* 的有效地址 → 只返回这些优先接口地址（消除 ancowlan/p2p 干扰）；
  *  - 否则回退所有非虚拟接口的有效地址（IPv4/IPv6；无真实 LAN → 空列表 → host 全拒/保守 relay）；

@@ -3,8 +3,8 @@ package com.dshmobile.core.pairing
 /**
  * 协议 v2（8 位口令 PAKE / SPAKE2+ P-256）常量。
  *
- * 权威来源：DshMobile/packages/protocol/src/constants.ts（PAKE_SUITE / PAKE / PAKE_ERROR_REASONS）
- * 与 DshMobile/docs/下一版-C-PAKE实现说明-20261219.md §2。跨端逐字节一致，不得自行改动。
+ * 权威来源：packages/protocol/src/constants.ts（PAKE_SUITE / PAKE / PAKE_ERROR_REASONS）
+ * 与 docs/下一版-C-PAKE实现说明-20261219.md §2。跨端逐字节一致，不得自行改动。
  */
 object PakeConstants {
     /** RFC 9383 SPAKE2+ P-256 套件名（@cipherman/pake-js p256.SUITE_NAME）。 */

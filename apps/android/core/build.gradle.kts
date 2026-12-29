@@ -1,4 +1,4 @@
-// DshMobile Android — :core（纯 Kotlin/JVM 模块，协议 v1 加密基础 + 向量 harness）
+// Android 客户端 — :core（纯 Kotlin/JVM 模块，协议 v1 加密基础 + 向量 harness）
 // 不依赖 Android SDK / Android Keystore；Keystore 包裹放 :app（M1）。
 plugins {
     alias(libs.plugins.kotlin.jvm)
@@ -16,7 +16,7 @@ kotlin {
 }
 
 dependencies {
-    // X25519 / HKDF-SHA256 / HMAC-SHA256 / SHA-256 使用 BouncyCastle 1.80.2（D11/D12 批准）。
+    // X25519 / HKDF-SHA256 / HMAC-SHA256 / SHA-256 使用 BouncyCastle 1.80.2（已批准）。
     implementation(libs.bouncycastle.bcprov)
     testImplementation(libs.junit)
 }
@@ -24,7 +24,7 @@ dependencies {
 tasks.test {
     useJUnit()
     // 向量文件只读复用 protocol 包（单一事实来源，不复制）：
-    //   DshMobile/apps/android/core -> ../../../packages/protocol/vectors/v1.json
+    //   apps/android/core -> ../../../packages/protocol/vectors/v1.json
     val defaultVectorsDir = layout.projectDirectory.dir("../../../packages/protocol/vectors")
     val vectorsDir = providers.gradleProperty("dshmobile.vectorsDir")
         .getOrElse(defaultVectorsDir.asFile.absolutePath)

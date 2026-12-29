@@ -5,7 +5,7 @@ package com.dshmobile.app.sound
  *
  * 背景：Harmony 端由 AVPlayer 每次新建 → 设 fdSrc → prepare → setVolume(1.0) → play →
  * completed/error 后 release，并用 `playing` 标志保证同一时刻只播一次。Android 原先用
- * SoundPool（自带混音/重采样路径，与 AVPlayer 媒体管线不同），听感与 Harmony 不一致。
+ * SoundPool（自带混音/重采样路径，与 AVPlayer 媒体管线不同），需求方 听感与 Harmony 不一致。
  * 2026-12-23 起 Android 改用 MediaPlayer（与 AVPlayer 同为媒体播放器管线），本类把
  * 「何时接受播放 / 生命周期事件如何推进 / 哪些日志锚点」抽成纯逻辑，供 JVM 单测复算。
  *

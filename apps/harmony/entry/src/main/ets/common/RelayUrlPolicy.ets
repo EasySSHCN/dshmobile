@@ -76,11 +76,11 @@ export function isRelayUrlAllowed(relay: string): boolean {
 }
 
 /**
- * 0.2.5 直连一期（前期裁定/前期裁定/前期裁定 接缝点五处白名单口径的第 +1 项，独立函数不改 wss 规则）：
+ * 0.2.5 直连一期（接缝点五处白名单口径的第 +1 项，独立函数不改 wss 规则）：
  * LAN 直连 endpoint 校验——只接受 `wss://<IP 字面量>[:port]`（bridge lan-listener，
  * 自签证书 + 配对 hostFp pin，见 model/LanTransportLogic.verifyHostFingerprint）。
  * 严格口径：
- *  - 必须 wss://（前期裁定 安全严格不降级：token 永不出 TLS，禁止 ws:// 明文直连）；
+ *  - 必须 wss://（安全严格不降级：token 永不出 TLS，禁止 ws:// 明文直连）；
  *  - 主机必须是 IPv4/IPv6 字面量（禁域名/localhost/userinfo/query/fragment/反斜杠/空白）；
  *  - 禁 127.*、169.254.*（候选层已滤，此处再兜底）；端口 1..65535 十进制无前导 0；
  *  - 路径只允许空或以 / 开头的合法片段（bridge lan-listener 无 relay /v1/ws/* 路径语义）。

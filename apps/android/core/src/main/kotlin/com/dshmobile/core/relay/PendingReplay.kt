@@ -1,7 +1,7 @@
 package com.dshmobile.core.relay
 
 /**
- * 前期裁定 传输切换重放纯逻辑 —— 协调方 2026-12-25 决策 2：**策略 A**。
+ * 传输切换重放纯逻辑 —— 项目组2026-12-25 决策 2：**策略 A**。
  *
  * 背景：gateway `ReplayGuard` 要求 seq 严格递增（重复帧 → `seq_replayed`），
  * inner `(deviceId, id)` 10 分钟去重（重复 → `conflict`）。因此“已成功交给传输但未收到 ack”

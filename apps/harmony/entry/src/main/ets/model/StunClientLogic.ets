@@ -1,7 +1,7 @@
 /**
  * StunClientLogic：0.3.0 M2 手机侧 STUN 客户端（RFC 5389 最小实现，纯逻辑、Kit-free、主机可复算）。
  *
- * 决策依据：`docs/设计评审-跨网打洞-0.3.0-20261222.md` 前期裁定（自研 STUN 客户端 + gz relay 同机自建 STUN；
+ * 决策依据：`docs/设计评审-跨网打洞-0.3.0-20261222.md` （自研 STUN 客户端 + gz relay 同机自建 STUN；
  * 公共 STUN 默认关）。任务书口径：
  *  - ①Binding Request/Response + XOR-MAPPED-ADDRESS（MAPPED-ADDRESS 兜底解析）；
  *  - ②STUN 服务器地址可注入（本文件只出编解码与编排，UDP socket 真实传输由上层注入；
@@ -16,7 +16,7 @@
  *    在场但校验失败=拒收（防伪造响应）；
  *  - HMAC-SHA1 为 RFC 3174/2104 纯逻辑实现（本文件保持零 import、零 Kit，主机可复算）。
  * 红线：不产 relay 式候选（M3）；本文件不 import 任何 Kit（真机 UDP socket 由调用方注入 transport）。
- * R9-03 纠偏（2026-12-23 协调方裁定）：候选生成只在 PC bridge 侧，手机不做主动 STUN 探测；
+ * R9-03 纠偏（2026-12-23 项目组裁定）：候选生成只在 PC bridge 侧，手机不做主动 STUN 探测；
  * 本文件不接入产品调用链（保留为 M2 纯逻辑资产与主机测试对象）。
  */
 

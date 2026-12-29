@@ -153,7 +153,7 @@ class HuksFallbackVerifier implements OtaCryptoFallbackPort {
  * 原生 Ed25519 验签（CryptoArchitectureKit 主路径 + HUKS raw 32B 确定性回退）：
  *  - 主路径 44B SPKI convertKey 失败或 verify false 时回退 HUKS raw 32B 导入再验；
  *    两路径任一 verify=true 即通过（P0 根因报告 §6 修复方案）。
- *  - 每阶段结果进 diag（DshMobileDiag：ota.verify.primary_ok/fallback_ok/both_fail + 失败环与 ret 码）
+ *  - 每阶段结果进 diag（Diag：ota.verify.primary_ok/fallback_ok/both_fail + 失败环与 ret 码）
  *    与 lastVerifyDiagnostics 返回结构，不再静默吞异常；保守总语义不变（失败仍判 false）。
  */
 export class HarmonyOtaVerifier implements OtaVerifyPort {

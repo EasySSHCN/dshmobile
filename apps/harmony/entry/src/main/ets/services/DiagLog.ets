@@ -34,7 +34,7 @@ export function diagRecord(event: string, result: string, bytes: number = 0, dur
 const LIFE_TAG: string = 'DshMobileLife';
 
 /**
- * r2D 运行时取证锚点（lan-activation-wiring，协调方门禁升级令）：
+ * r2D 运行时取证锚点（lan-activation-wiring，项目组 门禁升级令）：
  * 常开轻量生命周期日志——不走 diagnosticLogging 门（r2C 窗口实证：diag 关 ⇒ hilog 零运行时行，
  * "接线在包内跑没跑"无法判定）。只打事件名与白名单短语/计数（无 token/正文/地址/密钥），
  * 频率受控（tick 只在实际拉取时记，非每次空转）。

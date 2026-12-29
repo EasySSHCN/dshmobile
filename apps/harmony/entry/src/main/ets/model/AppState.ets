@@ -73,6 +73,10 @@ export interface AppSnapshot {
   /** 0.2.1 旧网关兼容模式（当前列表为旧参数响应，范围筛选/归档不可用，需要提示）。 */
   sessionsLegacy: boolean;
   currentSessionId: string;
+  /** 0.3.2 P0：当前是否处于「新建会话本地草稿」态（无 sessionId、未调用 session.create；首次发送才懒创建）。 */
+  newSessionDraft: boolean;
+  /** 0.3.2 P0：新建会话草稿恢复文本（独立键 newSessionDraftV1；仅同 scope 账号/设备匹配时非空）。 */
+  newSessionDraftText: string;
   messages: ChatMessage[];
   historyLoading: boolean;
   /** session.history 分页：hasMore 与 nextCursor（下一页 beforeSeq，-1 表示无更多） */

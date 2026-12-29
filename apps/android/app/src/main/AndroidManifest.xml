@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  DshMobile Android — AndroidManifest（M0 最小壳 + M1b 基础设施）
+  Android 客户端 — AndroidManifest（M0 最小壳 + M1b 基础设施）
   - INTERNET：WSS 中继（仅 wss://，usesCleartextTraffic=false，系统证书校验）。
-  - CAMERA（D3 扫码，运行时申请；uses-feature camera required=false 以兼容无相机设备）：
+  - CAMERA（扫码，运行时申请；uses-feature camera required=false 以兼容无相机设备）：
     仅用于扫描电脑端配对二维码，不拍照、不保存、不上传。
-  - 不声明存储/相册/通讯录/位置/通知；无前台服务/推送（D8）。
+  - 不声明存储/相册/通讯录/位置/通知；无前台服务/推送。
   - RECORD_AUDIO（M2 语音改版：按住说话 → 松开自动转写 → 自动发送）：运行时申请；
     仅用于录制语音转写音频（16kHz 单声道 PCM16，≤60s，内存 WAV），不落盘、不保存到相册/本地文件。
   - 选图使用系统 Photo Picker（ActivityResultContracts.PickMultipleVisualMedia，无需存储权限）。
@@ -44,14 +44,14 @@
         android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
-        android:theme="@style/Theme.DshMobile"
+        android:theme="@style/Theme.AppBase"
         android:usesCleartextTraffic="false">
 
         <activity
             android:name=".MainActivity"
             android:exported="true"
             android:windowSoftInputMode="adjustResize"
-            android:theme="@style/Theme.DshMobile">
+            android:theme="@style/Theme.AppBase">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -63,7 +63,7 @@
             android:name=".qr.QrScanActivity"
             android:exported="false"
             android:screenOrientation="portrait"
-            android:theme="@style/Theme.DshMobile" />
+            android:theme="@style/Theme.AppBase" />
 
         <!-- 0.3.0 保活二期前台服务（非导出；常驻通知 + 同进程 RelayClient 心跳承载） -->
         <service
@@ -83,7 +83,7 @@
         </provider>
     </application>
 
-    <!-- Android 11+ 包可见性：系统 TTS 引擎查询（D7 系统 TextToSpeech） -->
+    <!-- Android 11+ 包可见性：系统 TTS 引擎查询（系统 TextToSpeech） -->
     <queries>
         <intent>
             <action android:name="android.intent.action.TTS_SERVICE" />

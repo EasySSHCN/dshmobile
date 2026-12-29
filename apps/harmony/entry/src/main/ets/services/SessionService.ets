@@ -56,10 +56,13 @@ import {
   makeRequest,
   makeControlFrame,
   parseEnvelopeText,
+  serializeEnvelope,
   validateResult,
   deviceEndpointFromPairing
 } from '../model/Protocol';
 import { E2EClient } from './E2EClient';
+import { DecodedInner } from '../model/P2SessionChannel';
+import { E2eeOuterFrame, SessionEventsTransport, SessionInnerMessage } from '../model/ClientSessionStream';
 import { RelayClient } from './RelayClient';
 import {
   LanDirectClient,
@@ -88,9 +91,38 @@ export interface SessionCallbacks {
   onItems: (sessionId: string, items: ProjectedItem[]) => void;
   onMessageState: (localId: string, state: string, requestId: string) => void;
   onError: (code: string, message: string) => void;
+  /** P2 session.* inner decrypted on a P2 dual-codec connection (never enters the legacy pending table). */
+  onSessionInner?: (inner: SessionInnerMessage) => void;
 }
 
-/** M-04 生产 timer 端口：全局 setInterval/clearInterval（ArkTS 不允许无类型对象字面量，故用显式类）。 */
+/** P2 事件传输端口：显式类实现（ArkTS 不允许用对象字面量实现接口，故用显式类）。 */
+class ServiceSessionEventsTransport implements SessionEventsTransport {
+  private readonly seal: (inner: SessionInnerMessage) => Promise<E2eeOuterFrame | null>;
+  private readonly send: (frame: E2eeOuterFrame) => boolean;
+  private readonly ready: () => boolean;
+
+  constructor(seal: (inner: SessionInnerMessage) => Promise<E2eeOuterFrame | null>,
+    send: (frame: E2eeOuterFrame) => boolean,
+    ready: () => boolean) {
+    this.seal = seal;
+    this.send = send;
+    this.ready = ready;
+  }
+
+  sealSessionInner(inner: SessionInnerMessage): Promise<E2eeOuterFrame | null> {
+    return this.seal(inner);
+  }
+
+  sendOuterFrame(frame: E2eeOuterFrame): boolean {
+    return this.send(frame);
+  }
+
+  isReady(): boolean {
+    return this.ready();
+  }
+}
+
+/** 生产 timer 端口：全局 setInterval/clearInterval（ArkTS 不允许无类型对象字面量，故用显式类）。 */
 class SystemLanRecheckTimerPort implements LanRecheckTimerPort {
   schedule(handler: () => void, intervalMs: number): number {
     return setInterval(handler, intervalMs);
@@ -133,9 +165,9 @@ class PendingCall {
   reject: (reason: Error) => void;
   timer: number;
   method: string;
-  /** 已 seal 的线缆字节（前期裁定：传输切换按策略 A 只重放从未成功交给传输的密封帧）。 */
+  /** 已 seal 的线缆字节（传输切换按策略 A 只重放从未成功交给传输的密封帧）。 */
   wire: string;
-  /** M-01 策略 A：该帧是否曾成功交给某个传输（relay/直连）；true 的未 ack 帧不自动重放。 */
+  /** 策略 A：该帧是否曾成功交给某个传输（relay/直连）；true 的未 ack 帧不自动重放。 */
   sentToTransport: boolean;
 
   constructor(method: string, resolve: (value: InnerMessage) => void, reject: (reason: Error) => void, timer: number, wire: string) {
@@ -156,7 +188,7 @@ export class SessionService {
   private pending: Map<string, PendingCall> = new Map();
   private ready: boolean = false;
   private handshakeInFlight: boolean = false;
-  /** I-01 M-1：当前在途握手是否由三码失效触发；仅在“失效握手在途”期间吸收重复/并发三码。 */
+  /** 当前在途握手是否由三码失效触发；仅在“失效握手在途”期间吸收重复/并发三码。 */
   private handshakeFromInvalidation: boolean = false;
   /** 需求②：ctrl device_connected 连续未达 host_hello 计数（方案 §2.3-5，N=3 封顶）。 */
   private ctrlFailures: number = 0;
@@ -164,7 +196,7 @@ export class SessionService {
   private lastEvidenceAtMs: number = 0;
   private record?: PairedDeviceRecord;
   private token: string = '';
-  /** 0.2.5 直连一期：LAN 候选管理器（relay 信令 `t:"lan"` 帧驱动；前期裁定 白名单 +1 接缝）。 */
+  /** 0.2.5 直连一期：LAN 候选管理器（relay 信令 `t:"lan"` 帧驱动；白名单 +1 接缝）。 */
   private lan?: LanTransportManager;
   /** 本机 IP 提供器（同网段校验用；缺省恒 ''=不同网段→全走 RELAY，零行为回归）。 */
   private lanLocalAddrProvider: () => string[] = () => [];
@@ -214,7 +246,7 @@ export class SessionService {
   }
   /** 0.2.5 激活接线：直连功能总开关（默认 false；AppStore.init 接线后跟随设置）。 */
   private lanDirectEnabled: boolean = false;
-  /** 直连生命周期（directReady/直连句柄/60s recheck 调度；Kit-free 可注入，R-01/R-04）。 */
+  /** 直连生命周期（directReady/直连句柄/60s recheck 调度；Kit-free 可注入）。 */
   private lanLifecycle?: LanDirectLifecycle;
   /** LAN TLS 证书 pin（TOFU）持久化端口；AppStore 注入（缺省 fail-closed：不直连）。 */
   private lanCertPinStore?: LanCertPinStore;
@@ -241,6 +273,48 @@ export class SessionService {
   }
 
   isReady(): boolean { return this.ready; }
+
+  /**
+   * P2 event transport for the active connection: non-null ONLY while the connection was created as a
+   * P2 dual-codec connection (new reconnect key + local switch on) and the session is ready. Pairing /
+   * legacy connections return null -> the coordinator stays fail-closed (no probe, no P2 frame).
+   */
+  eventTransportOrNull(): SessionEventsTransport | null {
+    if (!this.ready || !this.e2e.isP2Active()) {
+      return null;
+    }
+    const service: SessionService = this;
+    const transport: SessionEventsTransport = new ServiceSessionEventsTransport(
+      (inner: SessionInnerMessage): Promise<E2eeOuterFrame | null> => {
+        return service.sealSessionInner(inner);
+      },
+      (frame: E2eeOuterFrame): boolean => {
+        return service.sendOuterFrame(frame);
+      },
+      (): boolean => {
+        return service.ready && service.e2e.isP2Active();
+      }
+    );
+    return transport;
+  }
+
+  /** P2 inner seal through the active P2 channel (async crypto); null when no P2 channel is active. */
+  private async sealSessionInner(inner: SessionInnerMessage): Promise<E2eeOuterFrame | null> {
+    if (!this.e2e.isP2Active() || this.record === undefined) {
+      return null;
+    }
+    const sealed: SealedFrame = await this.e2e.sealP2(inner, 'd:' + this.record.deviceId);
+    return sealed.envelope;
+  }
+
+  /** Send one already-sealed outer envelope over the active transport (LAN direct first, then relay). */
+  sendOuterFrame(frame: E2eeOuterFrame): boolean {
+    if (!this.ready || !this.e2e.isP2Active() || this.record === undefined) {
+      return false;
+    }
+    const wire: string = serializeEnvelope(frame as OuterEnvelope);
+    return this.sendRawActive(wire);
+  }
 
   /** 直连一期：注入本机 IP 提供器（EntryAbility/AppStore 启动时接线；缺省恒 RELAY 零回归）。 */
   setLanLocalAddrProvider(provider: () => string[]): void {
@@ -276,7 +350,7 @@ export class SessionService {
 
   /**
    * 直连一期：当前传输状态（direct-lan / direct-remote / relay；UI 状态标签并入 KeepaliveLogic 口径）。
-   * M-02：直连通道已关闭（lanDirectReady=false）时即便管理器仍在 3 次失败计数窗口内，
+   * 直连通道已关闭（lanDirectReady=false）时即便管理器仍在 3 次失败计数窗口内，
    * 对外也按 relay 展示，不虚报直连。
    */
   getLanTransport(): string {
@@ -314,7 +388,7 @@ export class SessionService {
       },
       onState: (state: string, detail: string) => {
         // 0.2.5 直连一期：直连就绪时 relay 仅承载信令——relay 非终态抖动/重认证不等于会话断
-        // （E2E 在直连通道上延续，前期裁定 不清通道/实证时间戳）。relay 终态（offline）仍全局生效。
+        // （E2E 在直连通道上延续，不清通道/实证时间戳）。relay 终态（offline）仍全局生效。
         const directActive: boolean = shouldPreserveE2EOnRelayReauth(this.isLanDirectReady(), state);
         if (state === 'disconnected' || state === 'offline' || state === 'error' || state === 'reconnecting') {
           if (!directActive) {
@@ -331,7 +405,7 @@ export class SessionService {
           }
         }
         if (state === 'open') {
-          // M-05：直连就绪时 relay 重连打开不得清 E2E 通道/握手态（普通 relay 抖动，不发新 hs）。
+          // 直连就绪时 relay 重连打开不得清 E2E 通道/握手态（普通 relay 抖动，不发新 hs）。
           if (directActive) {
             diagRecord('lan_transport', 'relay_open_ignored_direct_active', 0, 0);
             return;
@@ -342,7 +416,7 @@ export class SessionService {
           this.e2e.clearChannel();
         }
         if (state === 'authenticated') {
-          // M-05：直连就绪时 relay 重认证不清 E2E、不发起新 hs（前期裁定 密钥延续）。
+          // 直连就绪时 relay 重认证不清 E2E、不发起新 hs（密钥延续）。
           if (directActive) {
             diagRecord('lan_transport', 'relay_reauth_ignored_direct_active', 0, 0);
             return;
@@ -384,14 +458,14 @@ export class SessionService {
   }
 
   // -------------------------------------------------------------------------
-  // 0.2.5 直连一期（同局域网直连）：信令接收 / 直连通道 / 状态机 / 前期裁定 密钥延续
-  // 方案：docs/设计评审-直连一期-20261222.md（协调方 5 项决策全批）。
+  // 0.2.5 直连一期（同局域网直连）：信令接收 / 直连通道 / 状态机 / 密钥延续
+  // 方案：docs/设计评审-直连一期-20261222.md（项目组 5 决策全批）。
   // -------------------------------------------------------------------------
 
   private setupLanTransport(): void {
     if (this.lanLifecycle !== undefined) { this.lanLifecycle.clear(); }
     if (this.lan !== undefined) { this.lan.close(); }
-    // R-01/R-04：直连生命周期 + 60s recheck 调度下沉到 Kit-free LanDirectLifecycle（主机测试可组合 manager 验证）。
+    // 直连生命周期 + 60s recheck 调度下沉到 Kit-free LanDirectLifecycle（主机测试可组合 manager 验证）。
     const lifecycleCallbacks: LanDirectLifecycleCallbacks = {
       onTransportDiag: (state: string, detail: string) => {
         diagRecord('lan_transport', state + ' ' + detail, 0, 0);
@@ -400,7 +474,7 @@ export class SessionService {
         this.callbacks?.onConnection(state, detail);
       },
       onReady: (_transport: LanDirectTransport) => {
-        // 前期裁定：E2E 会话密钥延续——不发新 hs；只重放从未成功交给传输的密封帧（策略 A）。
+        // E2E 会话密钥延续——不发新 hs；只重放从未成功交给传输的密封帧（策略 A）。
         this.replayPendingOnTransportSwitch();
       },
       onLostDiag: (code: number, lastErrorCode: string) => {
@@ -427,7 +501,7 @@ export class SessionService {
         return this.probeDirectCandidate(candidate, timeoutMs);
       },
       onTransportChange: (state: string, detail: string) => {
-        // M-1b：直连失效握手在途时传输离开直连（含回退 relay），旧握手的传输上下文已失效；
+        // 直连失效握手在途时传输离开直连（含回退 relay），旧握手的传输上下文已失效；
         // 清握手标记，允许 relay 已认证时后续三码再次复位（不自动重发、不改普通握手）。
         if (!isDirectTransport(state) && this.handshakeInFlight && this.handshakeFromInvalidation) {
           this.handshakeInFlight = false;
@@ -439,13 +513,13 @@ export class SessionService {
         if (this.lanLifecycle !== undefined) { this.lanLifecycle.onDirectReady(transport); }
       },
       onDirectLost: (code: number, lastErrorCode: string) => {
-        // M-1b：直连在失效握手在途时丢失 → 清握手标记（下次三码可重新复位；不自动重发）。
+        // 直连在失效握手在途时丢失 → 清握手标记（下次三码可重新复位；不自动重发）。
         this.handshakeInFlight = false;
         this.handshakeFromInvalidation = false;
         if (this.lanLifecycle !== undefined) { this.lanLifecycle.onDirectLost(code, lastErrorCode); }
       },
       onDirectTerminal: (code: number, lastErrorCode: string) => {
-        // M-1b：直连终态同样中断在途失效握手；清标记，终态红线由 lifecycle.onTerminal 执行。
+        // 直连终态同样中断在途失效握手；清标记，终态红线由 lifecycle.onTerminal 执行。
         this.handshakeInFlight = false;
         this.handshakeFromInvalidation = false;
         if (this.lanLifecycle !== undefined) { this.lanLifecycle.onDirectTerminal(code, lastErrorCode); }
@@ -575,7 +649,7 @@ export class SessionService {
           this.setLanDiagClient('conn_evt ' + event + ':' + result + ' ' + candidate.addr);
         },
         onTransportError: (code: string, message: string, retryable: boolean, retryAfterMs: number) => {
-          // I-01：仅在已认证直连连接（client 内已门控 authenticated）收到的三显式码 → 复位+经当前传输重握手。
+          // 仅在已认证直连连接（client 内已门控 authenticated）收到的三显式码 → 复位+经当前传输重握手。
           if (isSessionInvalidationCode(code)) {
             diagRecord('lan_direct', 'session_error_' + code, 0, 0);
             this.reportError(new AppError(code, message, retryable, retryAfterMs) as Error);
@@ -617,7 +691,7 @@ export class SessionService {
   }
 
   /**
-   * 前期裁定 策略 A（协调方决策 2）：传输切换只重放「从未成功交给传输」的密封帧（保持原序）。
+   * 策略 A（项目组决策 2）：传输切换只重放「从未成功交给传输」的密封帧（保持原序）。
    *  - 未 seal（wire 空）跳过，由 seal().then 完成发送；
    *  - 已成功交给任一传输（sentToTransport=true）的未 ack 帧不自动重放（避免 gateway seq_replayed/重复副作用），
    *    保留既有超时/调用方幂等重试；
@@ -650,7 +724,7 @@ export class SessionService {
   }
 
   /**
-   * I-01：三显式会话失效码的统一复位（与 Android M-02r B 对齐）。
+   * 三显式会话失效码的统一复位（与 Android B 对齐）。
    * 只在已认证 relay 或直连就绪时由外层 error / 内层 e2e 错误进入；清 E2E 与会话状态后强制重握手。
    * 普通 relay 抖动/重连不调用本方法（不 reset、不重握手、不 reject 在途）。
    */
@@ -665,7 +739,7 @@ export class SessionService {
   private reportError(e: Error): void {
     const code: string = errorCodeOf(e, 'internal');
     diagRecord('frame', code, 0, 0);
-    // I-01 M-1：同一会话上下文的“失效握手”在途期间，重复/并发三码只吸收（不重复 clearChannel/ctrl/UI）；
+    // 同一会话上下文的“失效握手”在途期间，重复/并发三码只吸收（不重复 clearChannel/ctrl/UI）；
     // 握手完成/失败后会清 handshakeFromInvalidation，后续真实的新失效码仍可再次复位。
     if (isSessionInvalidationCode(code) && this.handshakeInFlight && this.handshakeFromInvalidation) {
       diagRecord('handshake', 'session_invalidation_duplicate_ignored', 0, 0);
@@ -695,7 +769,7 @@ export class SessionService {
   }
 
   private handleRelayError(code: string, message: string, retryable: boolean, retryAfterMs: number): void {
-    // R-03（显式白名单）：直连就绪时 relay 仅承载信令——仅六类非认证 relay 错误
+    // （显式白名单）：直连就绪时 relay 仅承载信令——仅六类非认证 relay 错误
     // （peer_offline/rate_limited/too_large/invalid_argument/not_found/internal）不 rejectAll 直连在途业务；
     // unauthenticated/forbidden/conflict/未知 code 仍按原逻辑处理（不吞）；
     // gateway_restarted/session_absent/rekey_required 由 reportError 的强制重握手例外处理（不在此忽略）。
@@ -703,7 +777,7 @@ export class SessionService {
       diagRecord('lan_transport', 'relay_error_ignored_direct_active', 0, 0);
       return;
     }
-    // I-01：外层 relay error 三显式码（仅已认证 relay/直连就绪）→ 复用 reportError 的复位+强制重握手；
+    // 外层 relay error 三显式码（仅已认证 relay/直连就绪）→ 复用 reportError 的复位+强制重握手；
     // 未认证/配对前不触发、不改既有 onError/认证路径；普通抖动/未知 code 不走此分支。
     if (canApplySessionInvalidation(code, this.relay.isAuthenticated(), this.isLanDirectReady())) {
       diagRecord('lan_transport', 'session_error_' + code, 0, 0);
@@ -743,7 +817,7 @@ export class SessionService {
    */
   private startHandshake(force: boolean = false, skipE2EClear: boolean = false): void {
     if (this.record === undefined) { return; }
-    // M-05：直连就绪时普通 relay 重认证不得发起新 hs；仅 force（gateway_restarted/session_absent/rekey_required）例外。
+    // 直连就绪时普通 relay 重认证不得发起新 hs；仅 force（gateway_restarted/session_absent/rekey_required）例外。
     if (!canStartRelayHandshake(this.isLanDirectReady(), force)) {
       diagRecord('lan_transport', 'handshake_skipped_direct_active', 0, 0);
       return;
@@ -751,7 +825,7 @@ export class SessionService {
     if (this.handshakeInFlight) { return; }
     this.handshakeInFlight = true;
     this.ready = false;
-    // I-01：resetSessionForInvalidation 已清过 channel；失效重握手传 skipE2EClear=true，保证一次失效只清一次。
+    // resetSessionForInvalidation 已清过 channel；失效重握手传 skipE2EClear=true，保证一次失效只清一次。
     if (!skipE2EClear) { this.e2e.clearChannel(); }
     try {
       const ctrl: ControlFrame = makeControlFrame('device_connected', this.record.deviceId);
@@ -806,11 +880,20 @@ export class SessionService {
     if (kind === 'e2e') {
       const env: OuterEnvelope = parseEnvelopeText(text);
       if (this.record === undefined) { throw new AppError('handshake_state', 'not_paired'); }
-      const inner: InnerMessage = await this.e2e.open(env, 'd:' + this.record.deviceId);
-      if (inner.kind === 'res') {
-        // e2e 响应 = 在线实证：刷新绿点判据时间戳（keepalive 四态锚定 hs finish/e2e 响应）。
-        this.lastEvidenceAtMs = Date.now();
-        this.resolvePending(inner as InnerResponse);
+      const decoded: DecodedInner = await this.e2e.openRaw(env, 'd:' + this.record.deviceId);
+      // Any successfully decrypted e2e frame (legacy response or P2 session.* event) = online evidence.
+      this.lastEvidenceAtMs = Date.now();
+      if (decoded.family === 'legacy') {
+        const inner: InnerMessage | undefined = decoded.legacy;
+        if (inner !== undefined && inner.kind === 'res') {
+          this.resolvePending(inner as InnerResponse);
+        }
+        return;
+      }
+      // P2 inner never enters the legacy pending request table.
+      if (decoded.family === 'p2' && decoded.p2 !== undefined && this.callbacks !== undefined
+        && this.callbacks.onSessionInner !== undefined) {
+        this.callbacks.onSessionInner(decoded.p2);
       }
       return;
     }
@@ -843,9 +926,9 @@ export class SessionService {
         return;
       }
     }
-    // M-07/R-02：TOFU/入队前先做完整资格门（gen 防旧 + TTL 限制本机处理时长 + 类型/开关/网段）。
+    // TOFU/入队前先做完整资格门（gen 防旧 + TTL 限制本机处理时长 + 类型/开关/网段）。
     // 旧 gen 或已超出本机 TTL 窗口的候选不得学习 pin、不得探测；TTL 不识别重放本身（防旧依赖 gen 单调），
-    // 不宣称 TTL 防重放（R-02 口径）。
+    // 不宣称 TTL 防重放（口径）。
     const localAddrs: string[] = this.lanLocalAddrProvider();
     const diagBase: string = 't=' + c.type + ' g=' + c.gen + ' locals=' + localAddrs.length
       + ' first=' + (localAddrs.length > 0 ? localAddrs[0] : 'none');
@@ -958,7 +1041,8 @@ export class SessionService {
 
   /** 发送一个内层 req 并等待同 id 的 res。 */
   async request(method: string, params: Object, timeoutMs: number = 30000): Promise<InnerMessage> {
-    if (!this.ready || this.e2e.getChannel() === undefined) {
+    // Active channel includes the P2 dual-codec connection: legacy RPC rides its byte-equivalent legacy branch.
+    if (!this.ready || !this.e2e.hasChannel() || this.e2e.getChannel() === undefined) {
       throw new AppError('peer_offline', 'The peer is offline.');
     }
     const id: string = this.newInnerId();
@@ -983,7 +1067,7 @@ export class SessionService {
           const call: PendingCall | undefined = this.pending.get(id);
           if (call !== undefined) { call.wire = sealed.wire; }
           const ok: boolean = this.sendRawActive(sealed.wire);
-          // M-01 策略 A：发送成功即标记“已交给传输”，后续传输切换不再自动重放该帧。
+          // 策略 A：发送成功即标记“已交给传输”，后续传输切换不再自动重放该帧。
           if (ok && call !== undefined) { call.sentToTransport = true; }
           if (!ok) {
             clearTimeout(timer);
@@ -1028,6 +1112,10 @@ export class SessionService {
       // p27 旧网关降级（去掉扩展参数重试一次，按不支持分组处理）。
       if (filters.workspaceScope !== undefined) {
         params.workspaceScope = filters.workspaceScope;
+      }
+      // P2 opt-in（仅开关 on 且能力 Unknown 探测/Supported 对账时由调用方置 true）；缺省不发送，旧形状不变。
+      if (filters.eventCursor === true) {
+        params.eventCursor = true;
       }
     }
     const inner: InnerMessage = await this.request('session.list', params, 20000);

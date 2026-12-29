@@ -1,10 +1,10 @@
-// DshMobile Android — :app（Compose 最小壳 + M1b 基础设施：Keystore 包裹/OkHttp 中继/配对编排/
+// Android 客户端 — :app（Compose 最小壳 + M1b 基础设施：Keystore 包裹/OkHttp 中继/配对编排/
 // CameraX+ZXing 扫码/剪贴板/DataStore 设置/TTS 封装；M2 在其上做页面与 UI/文案对齐；
 // M4 新增 OTA：Ed25519 清单验签（BouncyCastle 1.80.2 已批准依赖）/下载/APK 校验/FileProvider 系统安装器）
-// 版本/包名依据 D2 与 协调方裁定（M2）：applicationId=com.dshmobile.app；versionName 0.3.0、versionCode 8
+// 版本/包名依据 与 项目组裁定（M2）：applicationId=com.dshmobile.app；versionName 0.3.0、versionCode 8
 // （vc7：新增 DSHPlug 对接——匿名使用统计 opt-in 开关/接口基地址可配置/24h 去抖 + 用户反馈表单/附件上传/回执查询）
 // （r20：多关键词 AND 搜索 + 下载页按项目分目录；0.3.0 基线含未读+提示音+紧凑化+搜索行、保活二期+OTA 自动安装）；minSdk=28；targetSdk=compileSdk=35。
-// D10：正式 release 签名只从受控环境变量读取（不入库/不打印口令），缺失时 release 构建失败关闭；
+// 正式 release 签名只从受控环境变量读取（不入库/不打印口令），缺失时 release 构建失败关闭；
 // debug 签名保持不变。
 plugins {
     alias(libs.plugins.android.application)
@@ -39,8 +39,8 @@ android {
         applicationId = "com.dshmobile.app"
         minSdk = 28
         targetSdk = 35
-        versionCode = 13
-        versionName = "0.3.2"
+        versionCode = 16
+        versionName = "0.4.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -58,7 +58,7 @@ android {
 
     buildTypes {
         debug {
-            // 默认 debug 签名（测试期用，D10）。
+            // 默认 debug 签名（测试期用）。
         }
         release {
             // 正式 release 签名（受控环境变量注入，缺失时上面的 fail-closed 检查终止构建）。
@@ -96,7 +96,7 @@ android {
     }
 }
 
-// JVM 单测只读复用 DshMobile/packages/protocol/vectors（与 :core 测试同一事实来源，不复制）
+// JVM 单测只读复用 packages/protocol/vectors（与 :core 测试同一事实来源，不复制）
 tasks.withType<Test>().configureEach {
     val vectorsDir = rootProject.layout.projectDirectory.dir("../../packages/protocol/vectors")
     systemProperty("dshmobile.vectors.dir", vectorsDir.asFile.absolutePath)
@@ -116,7 +116,7 @@ dependencies {
     implementation(libs.androidx.compose.material3)
     debugImplementation(libs.androidx.compose.ui.tooling)
 
-    // M1b 基础设施（D3/D11 已批准；无 ML Kit / 无 sherpa-onnx）
+    // M1b 基础设施（已批准；无 ML Kit / 无 sherpa-onnx）
     implementation(libs.androidx.datastore.preferences)
     // 0.3.0 保活二期：WorkManager 周期探测兜底（≥15min 系统下限）
     implementation(libs.androidx.work.runtime.ktx)

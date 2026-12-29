@@ -119,11 +119,32 @@ object SessionListLogic {
     const val TOP_ACTION_BUTTON_WIDTH_DP = 48
 
     /**
-     * 连接状态行只保留“电脑端：连接状态 + 传输标签”，不拼接上次在线。
+     * 连接状态行只保留“连接状态 + 传输标签”，不拼接上次在线，也不加“电脑端：”前缀（与 Harmony 一致）。
      * （会话列表/顶栏不显示上次在线；上次在线只在设置“连接保活”卡片显示。）
      */
-    fun connectionStatusLine(devicePrefix: String, statusText: String, transportSuffix: String): String =
-        devicePrefix + statusText + transportSuffix
+    fun connectionStatusLine(statusText: String, transportSuffix: String): String =
+        statusText + transportSuffix
+
+    /**
+     * P0 断连保留缓存：已配对但未认证时——本地已加载会话缓存非空 → 继续显示缓存列表（顶部状态 + 重新连接）；
+     * 缓存为空（首次/无历史）→ 原全屏离线/连接中 + 重新连接。demo 模式不参与该分支。
+     */
+    fun shouldShowCachedDisconnectedList(paired: Boolean, connection: String, sessionCount: Int, demoMode: Boolean): Boolean =
+        paired && connection != "authenticated" && !demoMode && sessionCount > 0
+
+    fun shouldShowFullScreenDisconnected(paired: Boolean, connection: String, sessionCount: Int, demoMode: Boolean): Boolean =
+        paired && connection != "authenticated" && !demoMode && sessionCount == 0
+
+    /** 断连动作类型：已配对 → reconnect（“重新连接”）；未配对/失效 → pair（“去配对”，不显示“重新配对”）。 */
+    fun disconnectedActionKind(paired: Boolean): String = if (paired) "reconnect" else "pair"
+
+    /** 会话列表 E2E 异常警告判定：仅 connected(authenticated) 但绿色未成立（实证缺失/过期）时警告；连接中/重连中/离线不重复刷警告。 */
+    fun shouldShowE2eWarning(connection: String, status: String): Boolean =
+        connection == "authenticated" && status != "green"
+
+    /** 会话列表状态行：正常态仅状态 + 传输标签；存在异常警告时追加“ · 警告文案”。 */
+    fun statusLineWithE2eWarning(statusLine: String, warning: String): String =
+        if (warning.isEmpty()) statusLine else statusLine + " · " + warning
     /** 搜索框内右侧清除「×」图标触控目标（dp，≥48）。 */
     const val SEARCH_CLEAR_TARGET_DP = 48
     /** 左滑揭示宽度（dp）：三键（删除 60 / 归档 60 / 置顶 78 + 间距 6×2 = 210）。 */
@@ -151,7 +172,7 @@ object SessionListLogic {
     fun sessionListQueryText(raw: String): String = clampSessionQuery(raw.trim())
 
     // ---------------------------------------------------------------------
-    // 0.3.0 r20 / vc5（2026-12-23）：会话标题多关键词 AND 搜索
+    // 0.3.0 r20 / vc5（需求方 2026-12-23）：会话标题多关键词 AND 搜索
     // 范围仅标题；空白（半角/全角空格、制表、换行）分隔多关键词，标题需同时包含全部关键词；
     // 归一与网关同口径：NFKC（全半角归一）+ 小写；不做分词/模糊匹配；单关键词与原有子串行为一致。
     // ---------------------------------------------------------------------
@@ -475,7 +496,7 @@ object SessionListLogic {
 
     /** 连接状态文案（对齐 Harmony SessionListPage.connLabel）。 */
     fun connectionLabel(connection: String): String = when (connection) {
-        "authenticated" -> "已连接（E2E 就绪）"
+        "authenticated" -> "已连接"
         "connecting" -> "正在连接…"
         "open", "handshaking" -> "握手中…"
         "reconnecting" -> "重连中…"

@@ -69,7 +69,7 @@ import {
   APPEARANCE_MODE_DEFAULT,
   normalizeAppearanceMode
 } from '../model/DesignTokens';
-// 0.3.0 四语言全界面（前期裁定）：界面语言设置键（追加式新键；缺省/损坏值回落 system）。
+// 0.3.0 四语言全界面：界面语言设置键（追加式新键；缺省/损坏值回落 system）。
 import {
   UI_LANGUAGE_KEY,
   UI_LANGUAGE_DEFAULT,
@@ -87,6 +87,11 @@ import {
   PORTRAIT_LOCK_DEFAULT,
   normalizePortraitLockEnabled
 } from '../model/OrientationLogic';
+import {
+  PRIVACY_POLICY_KEY,
+  PRIVACY_ACCEPTED_DEFAULT,
+  normalizePrivacyAccepted
+} from '../model/PrivacyConsentLogic';
 import {
   ANON_ID_KEY,
   API_BASE_URL_KEY,
@@ -118,7 +123,7 @@ export interface StoredSettings {
   /** 2026-12-24 语音发送方式：hold（按住说话，默认）/ tap（按一下说话）；缺省/非法回落 hold。 */
   voiceSendMode: string;
   diagnosticLogging: boolean;
-  /** 会话列表显示开关：未归档默认开，已归档默认关（协调方建议值，待最终拍板）。 */
+  /** 会话列表显示开关：未归档默认开，已归档默认关（项目组 建议值，待最终拍板）。 */
   showActiveSessions: boolean;
   showArchivedSessions: boolean;
   /** 0.2.1 会话范围：all（默认）/ phone（仅手机端）/ pc（仅电脑端）。 */
@@ -152,7 +157,7 @@ export interface StoredSettings {
    */
   srflxEnabled: boolean;
   /**
-   * 0.3.0 四语言全界面（前期裁定）新增键：界面语言 system / zh-Hans / zh-TW / en / ko。
+   * 0.3.0 四语言全界面新增键：界面语言 system / zh-Hans / zh-TW / en / ko。
    * 追加式新键（不在冻结清单内）；缺省/损坏值按默认 system，对老数据零影响。
    */
   uiLanguage: string;
@@ -164,6 +169,20 @@ export interface StoredSettings {
   portraitLockEnabled: boolean;
   /** 0.3.3 会话列表 diff 局部刷新回滚开关（Preferences 键 sessionListDiffEnabled；默认 false=旧整表路径）。 */
   sessionListDiffEnabled: boolean;
+  /**
+   * P2 实时会话事件本地开关（Preferences 键 p2SessionEventsEnabled；默认 false，不暴露 UI，仅内部/调试配置）。
+   * 可选字段：既有读取/保存点不强制补写；缺省即 false。
+   */
+  p2SessionEventsEnabled?: boolean;
+}
+
+/** P2 实时会话事件本地开关（默认 false；不在冻结的既有键清单内，追加式新键）。 */
+export const P2_SESSION_EVENTS_KEY: string = 'p2SessionEventsEnabled';
+export const P2_SESSION_EVENTS_DEFAULT: boolean = false;
+
+/** 开关归一：仅显式 true 才开（布尔以外/缺省一律 false）。 */
+export function normalizeP2SessionEventsEnabled(value: boolean): boolean {
+  return value === true;
 }
 
 // ---------------------------------------------------------------------------
@@ -350,6 +369,9 @@ export class KeyStore {
     // 0.3.3 会话列表 diff 回滚开关：缺省/损坏/非 bool 一律回落 false（旧整表刷新路径；仅显式 true 开启）。
     const sessionListDiffEnabled: boolean =
       normalizeSessionListDiffEnabled(prefs.getSync(SESSION_LIST_DIFF_KEY, SESSION_LIST_DIFF_DEFAULT) as boolean);
+    // P2 实时会话事件本地开关：缺省/损坏/非 bool 一律 false（仅显式 true 开启；不暴露 UI）。
+    const p2SessionEventsEnabled: boolean =
+      normalizeP2SessionEventsEnabled(prefs.getSync(P2_SESSION_EVENTS_KEY, P2_SESSION_EVENTS_DEFAULT) as boolean);
     // 2026-12-24 语音发送方式：缺省/空/非法值一律回落 hold。
     const voiceSendMode: string =
       normalizeVoiceSendMode(prefs.getSync('voiceSendMode', VOICE_MODE_HOLD) as string);
@@ -375,8 +397,21 @@ export class KeyStore {
       usageStatsEnabled: usageStatsEnabled,
       apiBaseUrl: apiBaseUrl,
       portraitLockEnabled: portraitLockEnabled,
-      sessionListDiffEnabled: sessionListDiffEnabled
+      sessionListDiffEnabled: sessionListDiffEnabled,
+      p2SessionEventsEnabled: p2SessionEventsEnabled
     };
+  }
+
+  /** 0.4.0 首启隐私政策同意标记（Preferences 键 privacyPolicyAccepted；默认未同意）。 */
+  static async loadPrivacyAccepted(context: common.Context): Promise<boolean> {
+    const prefs: preferences.Preferences = await preferences.getPreferences(context, PREFS_NAME);
+    return normalizePrivacyAccepted(prefs.getSync(PRIVACY_POLICY_KEY, PRIVACY_ACCEPTED_DEFAULT) as boolean);
+  }
+
+  static async savePrivacyAccepted(context: common.Context, accepted: boolean): Promise<void> {
+    const prefs: preferences.Preferences = await preferences.getPreferences(context, PREFS_NAME);
+    prefs.putSync(PRIVACY_POLICY_KEY, normalizePrivacyAccepted(accepted));
+    await prefs.flush();
   }
 
   static async saveSettings(context: common.Context, settings: StoredSettings): Promise<void> {
@@ -413,6 +448,7 @@ export class KeyStore {
     prefs.putSync(PORTRAIT_LOCK_KEY, normalizePortraitLockEnabled(settings.portraitLockEnabled));
     // 0.3.3：会话列表 diff 回滚开关（默认 false；仅显式 true 开启）。
     prefs.putSync(SESSION_LIST_DIFF_KEY, normalizeSessionListDiffEnabled(settings.sessionListDiffEnabled));
+    prefs.putSync(P2_SESSION_EVENTS_KEY, normalizeP2SessionEventsEnabled(settings.p2SessionEventsEnabled === true));
     await prefs.flush();
   }
 
@@ -574,6 +610,30 @@ export class KeyStore {
     const prefs: preferences.Preferences = await preferences.getPreferences(context, PREFS_NAME);
     prefs.putSync('hiddenSessions', raw);
     await prefs.flush();
+  }
+
+  // -------------------------------------------------------------------------
+  // 0.3.2 P0：新建会话未提交输入本地草稿（独立键 newSessionDraftV1；不含任何既有 sessionId 绑定；
+  // 按 scope=deviceId 隔离；clearSync 清除本地数据时一并清除；空串=清空该键）。
+  // -------------------------------------------------------------------------
+  static async loadNewSessionDraft(context: common.Context): Promise<string> {
+    try {
+      const prefs: preferences.Preferences = await preferences.getPreferences(context, PREFS_NAME);
+      const raw: string = prefs.getSync('newSessionDraftV1', '') as string;
+      return typeof raw === 'string' ? raw : '';
+    } catch (e) {
+      return '';
+    }
+  }
+
+  static async saveNewSessionDraft(context: common.Context, raw: string): Promise<void> {
+    try {
+      const prefs: preferences.Preferences = await preferences.getPreferences(context, PREFS_NAME);
+      prefs.putSync('newSessionDraftV1', typeof raw === 'string' ? raw : '');
+      await prefs.flush();
+    } catch (e) {
+      // 持久化失败不阻塞编辑；内存草稿仍保留
+    }
   }
 
   // -------------------------------------------------------------------------

@@ -14,6 +14,9 @@ import com.dshmobile.app.model.ImageRefsLogic
 import com.dshmobile.app.model.KeepaliveLogic
 import com.dshmobile.app.model.MessageLogic
 import com.dshmobile.app.model.MessageState
+import com.dshmobile.app.model.NewSessionDraftLogic
+import com.dshmobile.app.model.SessionListDiffLogic
+import com.dshmobile.app.model.SessionListPageResult
 import com.dshmobile.app.model.PairingScreenModel
 import com.dshmobile.app.model.PairingSubmit
 import com.dshmobile.app.model.PickedImage
@@ -25,8 +28,6 @@ import com.dshmobile.app.model.ReconnectLogic
 import com.dshmobile.app.model.SessionDraft
 import com.dshmobile.app.model.SessionGroup
 import com.dshmobile.app.model.SessionGroupOptions
-import com.dshmobile.app.model.SessionListDiffLogic
-import com.dshmobile.app.model.SessionListPageResult
 import com.dshmobile.app.model.SessionListLogic
 import com.dshmobile.app.model.SessionListPartition
 import com.dshmobile.app.model.SessionOrderLogic
@@ -56,6 +57,8 @@ import com.dshmobile.core.pairing.PairingScanLogic
 import com.dshmobile.core.relay.LanTransportLogic
 import com.dshmobile.core.settings.HiddenSessionMeta
 import com.dshmobile.core.settings.HiddenSessions
+import com.dshmobile.core.sessionstream.StreamSessionEvent
+import com.dshmobile.core.sessionstream.StreamSessionSummary
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -131,6 +134,11 @@ data class AppUiState(
     val unreadCounts: Map<String, Int> = emptyMap(),
     // 会话详情
     val currentSessionId: String = "",
+    /** P0 懒创建：本地草稿详情态（currentSessionId 为空；未调用 session.create、不产生服务端会话/列表空行）。 */
+    val draftSession: Boolean = false,
+    /** P0 新会话草稿（独立键 new_session_draft_v1，按设备/账号 scope 隔离）；pendingSessionId 仅创建成功未确认发送时本地保留。 */
+    val newSessionDraft: String = "",
+    val newSessionDraftPendingId: String = "",
     val currentSessionArchived: Boolean = false,
     val messages: List<ChatMessage> = emptyList(),
     val historyLoading: Boolean = false,
@@ -215,6 +223,8 @@ class AppController(
      * 生产路径不改变行为；异常/不一致时 AppController 自动回退旧整表合并。
      */
     private val sessionDiffApply: (List<SessionView>, List<SessionView>, Boolean) -> SessionListPageResult = SessionListDiffLogic::applyPage,
+    /** Optional injected P2 coordinator (tests); production creates one only when the local switch is on. */
+    private val p2Events: P2EventsCoordinator? = null,
 ) {
     val pairingScreen: PairingScreenModel = PairingScreenModel(clipboard, relayUrlPolicy)
 
@@ -268,7 +278,7 @@ class AppController(
      * 当前会话详情的历史是否已成功加载（值为成功加载的会话 id；空 = 未成功/加载中/失败）。
      * 仅在 openSession/refreshLatestMessages 成功返回后写入（newSession 空历史亦视为已加载），
      * openSession 开始/失败、清数据/解除配对/换钥时清空。
-     * 仅用于记录/诊断，**不得作为已读即时推进的阻塞门**（2026-12-25：进入详情即按已知 cursor 清未读）。
+     * 仅用于记录/诊断，**不得作为已读即时推进的阻塞门**（需求方 2026-12-25：进入详情即按已知 cursor 清未读）。
      */
     @Volatile
     private var historyLoadedSessionId: String = ""
@@ -280,6 +290,11 @@ class AppController(
     private var itemSyncSeen: List<SessionSeen> = emptyList()
     private val itemSyncPending = ArrayDeque<String>()
     private var itemSyncInFlight: Boolean = false
+
+    // P2 会话事件流（本地开关默认关；关闭时不创建协调器、不注册计时器、不改变任何既有路径）
+    private val p2Lock = Any()
+    @Volatile private var p2Coordinator: P2EventsCoordinator? = null
+    @Volatile private var p2Enabled: Boolean = false
 
     // 设备通道连接控制（防重入/代次/配对阶段暂停/配对后首连恢复窗口）
     private val connectLock = Any()
@@ -311,6 +326,9 @@ class AppController(
             // LAN 直连开关（默认开；未配对不激活）；清除本地数据后键移除 → 快照回落默认开。
             device.setLanDirectEnabled(LanTransportLogic.normalizeLanDirectEnabled(s.lanDirectEnabled))
             device.setSrflxEnabled(LanTransportLogic.normalizeSrflxEnabled(s.srflxEnabled))
+            // P2 会话事件流开关（默认关；仅影响之后新建的连接，当前连接保持既有通道）。
+            p2Enabled = s.p2SessionEventsEnabled
+            device.setP2SessionEventsEnabled(p2Enabled)
             val hidden = settings.loadHidden()
             val order = runCatching { settings.loadSessionOrder() }.getOrElse { SessionOrderState() }
             val pinSync = runCatching { settings.loadPinSyncMeta() }.getOrElse { PinSyncMeta() }
@@ -332,7 +350,10 @@ class AppController(
             }
             // 未配对/无有效记录不发起设备通道连接；已有记录的启动连接由 connectDevice 统一做
             // 防重入与配对页暂停守卫。
-            if (record != null) connectDevice()
+            if (record != null) {
+                if (p2Enabled) ensureP2Coordinator(record.deviceId)
+                connectDevice()
+            }
         } catch (e: Exception) {
             val msg = if (e is SecretVaultException) SecretVaultMessages.userMessage(e.reason) else "本机安全存储不可用，请重新配对"
             _state.update { it.copy(ready = true, paired = false, errorText = msg) }
@@ -369,6 +390,7 @@ class AppController(
 
     /** 配对开始前暂停设备通道；不发起任何新连接。 */
     private fun pauseDeviceForPairing() {
+        resetP2ForNewPairing()
         cancelConnectTask()
         synchronized(connectLock) {
             ++connectGen
@@ -399,6 +421,10 @@ class AppController(
                 override fun onError(code: String, message: String) = handleDeviceError(gen, code, message)
                 override fun onTransport(state: String, established: Boolean) = handleDeviceTransport(gen, state, established)
                 override fun onDiag(event: String, result: String, bytes: Int) = handleDeviceDiag(gen, event, result, bytes)
+                override fun onSessionInner(inner: JsonObject) {
+                    if (gen != connectGen) return
+                    p2Coordinator?.onInner(inner)
+                }
             })
         } catch (e: Exception) {
             if (gen == connectGen) handleDeviceConnection(gen, "error", "connect failed")
@@ -417,6 +443,13 @@ class AppController(
             "offline" -> "offline"
             "error" -> "error"
             else -> "disconnected"
+        }
+        // P2 协调器连接生命周期：新连接重置能力为 Unknown；断开保留游标并标记 recovering。
+        p2Coordinator?.let { c ->
+            if (mapped == "authenticated") c.onAuthenticated()
+            else if (mapped == "open" || mapped == "offline" || mapped == "disconnected" || mapped == "error" || mapped == "reconnecting") {
+                c.onDisconnected(mapped)
+            }
         }
         if (deviceAuthRecovery) {
             when {
@@ -566,6 +599,7 @@ class AppController(
 
     /** 解绑/轮换/清数据：作废所有在途连接、定时器与恢复窗口。 */
     private fun resetConnectControl() {
+        resetP2ForNewPairing()
         cancelConnectTask()
         synchronized(connectLock) {
             ++connectGen
@@ -685,6 +719,13 @@ class AppController(
         scope.launch { settings.setPortraitLockEnabled(normalized) }
     }
 
+    /** 0.4.0 首启隐私政策同意标记（同意后立即更新 UI 并持久化；再次启动不再弹窗）。 */
+    fun setPrivacyPolicyAccepted(value: Boolean) {
+        val normalized = com.dshmobile.app.model.PrivacyConsentLogic.normalizeAccepted(value)
+        _state.update { it.copy(settings = it.settings.copy(privacyPolicyAccepted = normalized)) }
+        scope.launch { settings.setPrivacyPolicyAccepted(normalized) }
+    }
+
     /**
      * 0.3.3 会话列表 diff 局部刷新回滚开关（默认 false = 原整表刷新路径；仅本机非敏感偏好，
      * 不改 gateway/协议；开启后 refreshSessions 走 SessionListDiffLogic.applyPage，关闭即回退）。
@@ -692,6 +733,19 @@ class AppController(
     fun setSessionListDiffEnabled(value: Boolean) {
         _state.update { it.copy(settings = it.settings.copy(sessionListDiffEnabled = value)) }
         scope.launch { settings.setSessionListDiffEnabled(value) }
+    }
+
+    /**
+     * P2 会话事件流本地开关（默认关；不暴露 UI 入口，仅内部/调试配置）。
+     * 关闭：尽力发送一次 unsubscribe 并丢弃协调器；当前连接继续承载旧 RPC，下一次连接回到旧通道。
+     * 打开：仅对之后新建的 reconnect 连接启用；能力仍按连接重新判定（Unknown → fail-closed 轮询）。
+     */
+    fun setP2SessionEventsEnabled(value: Boolean) {
+        _state.update { it.copy(settings = it.settings.copy(p2SessionEventsEnabled = value)) }
+        p2Enabled = value
+        device.setP2SessionEventsEnabled(value)
+        scope.launch { settings.setP2SessionEventsEnabled(value) }
+        if (value) ensureP2Coordinator(_state.value.deviceId) else disposeP2(sendUnsubscribe = true)
     }
 
     /** 匿名使用统计（opt-in 默认关）：立即写 UI 状态并持久化；开启时同时落去抖基线（now + 当前版本）。 */
@@ -800,10 +854,13 @@ class AppController(
         cancelPairingHandle()
         try { secure.eraseAll() } catch (_: Exception) {}
         settings.clearLocalData()
-        // M-03：两开关随清除本地数据复位默认开，并立即同步到运行态（DeviceClient/manager），
+        // 两开关随清除本地数据复位默认开，并立即同步到运行态（DeviceClient/manager），
         // 否则同一进程内下次配对付旧字段仍为 false，UI 显示开但直连不启用。
         device.setLanDirectEnabled(true)
         device.setSrflxEnabled(true)
+        // P2 会话事件流开关随清除本地数据复位默认关
+        p2Enabled = false
+        device.setP2SessionEventsEnabled(false)
         // 清除本地数据：诊断开关回落默认关，同时清空诊断环与私有文件。
         diagSink.setEnabled(false)
         diagSink.clear()
@@ -820,7 +877,7 @@ class AppController(
         listSeq++
         synchronized(pinProbeLock) { pinProbeQueuedGen = -1 }
         resetItemSync()
-        _state.update { it.copy(paired = false, connection = "disconnected", lanTransport = LanTransportLogic.STATE_RELAY, lanDirectEstablished = false, currentSessionId = "", currentSessionArchived = false, messages = emptyList(), historyLoading = false, historyHasMore = false, historyBeforeSeq = -1L, imageData = emptyMap(), sessions = emptyList(), nextCursor = "", sessionsError = "", sessionQuery = "", expandedGroups = emptyList(), sessionOrder = SessionOrderState(), sessionDiffFallbacks = 0, sessionDiffFallbackReason = "", pinSyncMeta = PinSyncMeta(), pinLocalOnlyHint = "", sessionsLegacy = false, sessionsArchiveSupportedKnown = false, sessionsArchiveSupported = true, hiddenSessions = emptyList(), settings = AppSettings(), deviceId = "", hostFingerprint = "", relayUrl = "", errorText = "", pairing = PairingUiState(), unreadableIds = emptyList(), unreadCounts = emptyMap()) }
+        _state.update { it.copy(paired = false, connection = "disconnected", lanTransport = LanTransportLogic.STATE_RELAY, lanDirectEstablished = false, currentSessionId = "", currentSessionArchived = false, messages = emptyList(), historyLoading = false, historyHasMore = false, historyBeforeSeq = -1L, imageData = emptyMap(), sessions = emptyList(), nextCursor = "", sessionsError = "", sessionQuery = "", expandedGroups = emptyList(), sessionOrder = SessionOrderState(), sessionDiffFallbacks = 0, sessionDiffFallbackReason = "", draftSession = false, newSessionDraft = "", newSessionDraftPendingId = "", pinSyncMeta = PinSyncMeta(), pinLocalOnlyHint = "", sessionsLegacy = false, sessionsArchiveSupportedKnown = false, sessionsArchiveSupported = true, hiddenSessions = emptyList(), settings = AppSettings(), deviceId = "", hostFingerprint = "", relayUrl = "", errorText = "", pairing = PairingUiState(), unreadableIds = emptyList(), unreadCounts = emptyMap()) }
     }
 
     // ------------------------------------------------------------------ pairing
@@ -1090,6 +1147,8 @@ class AppController(
                 }
                 pairingInFlight = false
                 pairingActive = false
+                p2Enabled = _state.value.settings.p2SessionEventsEnabled
+                rearmP2(record.deviceId)
                 _state.update {
                     it.copy(
                         paired = true, deviceId = record.deviceId, hostFingerprint = record.hostFingerprint, relayUrl = record.relayUrl,
@@ -1147,7 +1206,7 @@ class AppController(
     }
 
     /**
-     * vc6（2026-12-23）：搜索框回车/输入法搜索键提交 —— 跳过 250ms 防抖，立即应用 query 并重查
+     * vc6（需求方 2026-12-23）：搜索框回车/输入法搜索键提交 —— 跳过 250ms 防抖，立即应用 query 并重查
      * （等价立即刷新，不等 10s 自动刷新）。作废在途 session.list（即使 sessionsLoading 也立即按新 query 重查），
      * 复用 refreshSessions 的过滤/分页/旧网关/错误兜底；归一/截断与多关键词 AND 语义与防抖路径同口径。
      * query 未变化也立即重查（等价手动点刷新）。
@@ -1561,12 +1620,20 @@ class AppController(
         _state.update { it.copy(sessionsLoading = true, sessionsError = "") }
         var legacyMode = st0.sessionsLegacy
         var probeAfterSuccess = false
+        var useEventCursor = p2Coordinator?.wantsEventCursor() == true
         try {
             while (true) {
                 try {
-                    val raw = if (legacyMode) device.listSessions(cursor, null, null, null)
-                    else device.listSessions(cursor, mode, query.takeIf { it.isNotEmpty() }, scope)
-                    val parsed = GatewayResults.parseSessionList(raw.awaitFuture())
+                    val p2 = p2Coordinator
+                    val raw = if (legacyMode) {
+                        device.listSessions(cursor, null, null, null)
+                    } else if (useEventCursor) {
+                        device.listSessionsWithEventCursor(cursor, mode, query.takeIf { it.isNotEmpty() }, scope)
+                    } else {
+                        device.listSessions(cursor, mode, query.takeIf { it.isNotEmpty() }, scope)
+                    }
+                    val rawObj = raw.awaitFuture()
+                    val parsed = GatewayResults.parseSessionList(rawObj)
                     if (seq != listSeq) return
                     var incoming = parsed.items
                     if (legacyMode) incoming = SessionListLogic.legacyFallbackSessions(incoming, mode, query)
@@ -1588,6 +1655,10 @@ class AppController(
                             sessionsArchiveSupported = if (legacyMode) false else (parsed.archiveSupported == true),
                             errorText = "",
                         )
+                    }
+                    // P2 快照挂点：仅本次请求带 eventCursor opt-in 且响应带能力字段时生效；随后按能力订阅。
+                    if (useEventCursor && p2 != null) {
+                        p2.onSessionListResponse(rawObj, parsed.items.map { it.toP2Summary() }, usedEventCursor = true)
                     }
                     // 0.2.4 同步（Harmony 0.2.5 applyitems-fix）：list 成功后按 updatedAt 差量挑选需重拉消息条目的会话
                     queueItemSyncForChangedSessions(merged)
@@ -1615,6 +1686,12 @@ class AppController(
                 } catch (e: Exception) {
                     if (seq != listSeq) return
                     val code = ErrorCodes.of(e)
+                    // 旧主机不识 eventCursor：仅本地开关 on + 能力 Unknown 时每连接最多一次探测，
+                    // 缓存 Unsupported 至重连，并立即按原参数（不带 eventCursor）重试，轮询不受影响。
+                    if (useEventCursor && p2Coordinator?.onSessionListError(code) == true) {
+                        useEventCursor = false
+                        continue
+                    }
                     if (SessionListLogic.shouldFallbackToLegacySessionList(code, !legacyMode, legacyMode)) {
                         legacyMode = true
                         _state.update { it.copy(sessionsLegacy = true, sessionsArchiveSupportedKnown = true, sessionsArchiveSupported = false) }
@@ -1672,7 +1749,8 @@ class AppController(
 
     /** 新建会话（手机端组）：session.create → 设置当前会话并返回 sessionId（失败返回空串）。 */
     suspend fun newSession(): String {
-        if (!device.isReady()) {
+        // P0 断连缓存：未认证禁止新建（不调用 session.create）；仅已认证且设备就绪可建
+        if (!device.isReady() || _state.value.connection != "authenticated") {
             _state.update { it.copy(sessionsError = SessionTexts.SESSION_LIST_NOT_CONNECTED) }
             return ""
         }
@@ -1680,13 +1758,133 @@ class AppController(
             val res = GatewayResults.parseCreate(device.createSession(newRequestId()).awaitFuture())
             historyRequestSeq++
             _state.update {
-                it.copy(currentSessionId = res.sessionId, currentSessionArchived = false, messages = emptyList(), historyLoading = false, historyHasMore = false, historyBeforeSeq = -1L, errorText = "", imageData = emptyMap())
+                it.copy(currentSessionId = res.sessionId, draftSession = false, currentSessionArchived = false, messages = emptyList(), historyLoading = false, historyHasMore = false, historyBeforeSeq = -1L, errorText = "", imageData = emptyMap())
             }
             historyLoadedSessionId = res.sessionId
             res.sessionId
         } catch (e: Exception) {
             _state.update { it.copy(sessionsError = userMessage(ErrorCodes.of(e), "新建失败")) }
             ""
+        }
+    }
+
+    // ------------------------------------------------------------------ P0 懒创建（本地草稿详情）
+
+    private val draftCreateLock = Any()
+    @Volatile
+    private var draftCreateInFlight: Boolean = false
+
+    /**
+     * P0：点“新建会话”只进入本地草稿详情——不调用 session.create/任何网关、不产生服务端会话/列表空行。
+     * 未输入直接返回由 [discardDraftSession] 丢弃草稿。
+     */
+    private fun newDraftScope(): String =
+        NewSessionDraftLogic.normalizeScope(_state.value.deviceId, _state.value.hostFingerprint)
+
+    /** P0：进入本地草稿详情并载入未提交的新会话草稿（独立 key；scope 不匹配 → 空草稿，不跨账号串内容）。 */
+    suspend fun openDraftSession() {
+        val scope = newDraftScope()
+        val raw = runCatching { settings.loadNewSessionDraftRaw() }.getOrElse { "" }
+        val rec = NewSessionDraftLogic.parse(raw, scope)
+        historyRequestSeq++
+        historyLoadedSessionId = ""
+        _state.update {
+            it.copy(
+                currentSessionId = rec.pendingSessionId, draftSession = true,
+                newSessionDraft = rec.text, newSessionDraftPendingId = rec.pendingSessionId,
+                currentSessionArchived = false,
+                messages = emptyList(), historyLoading = false, historyHasMore = false, historyBeforeSeq = -1L,
+                errorText = "", imageData = emptyMap(),
+            )
+        }
+    }
+
+    /** 放弃本地草稿详情（返回列表）：不调用网关/不产生会话/列表无空行；未提交输入已由 saveNewSessionDraft 持久化，重开恢复。 */
+    fun discardDraftSession() {
+        if (!_state.value.draftSession) return
+        historyRequestSeq++
+        historyLoadedSessionId = ""
+        _state.update {
+            it.copy(
+                currentSessionId = "", draftSession = false, newSessionDraft = "", newSessionDraftPendingId = "",
+                messages = emptyList(), historyLoading = false,
+                historyHasMore = false, historyBeforeSeq = -1L, errorText = "", imageData = emptyMap(),
+            )
+        }
+    }
+
+    /** P0：保存新会话草稿（独立 key；空/仅空白且无 pendingSessionId → 清除，不留空草稿）。 */
+    suspend fun saveNewSessionDraft(text: String) {
+        val clamped = NewSessionDraftLogic.clamp(text)
+        val pending = _state.value.newSessionDraftPendingId
+        if (clamped.isBlank() && pending.isBlank()) {
+            _state.update { it.copy(newSessionDraft = "") }
+            runCatching { settings.saveNewSessionDraftRaw("") }
+            return
+        }
+        val raw = NewSessionDraftLogic.encode(newDraftScope(), clamped, pending)
+        _state.update { it.copy(newSessionDraft = clamped) }
+        runCatching { settings.saveNewSessionDraftRaw(raw) }
+    }
+
+    /** 发送 accepted 后清空新会话草稿（文本或 pendingSessionId 命中本会话；不影响其它已有会话草稿）。 */
+    private suspend fun clearNewSessionDraftIfMatches(sessionId: String, text: String) {
+        val st = _state.value
+        if (st.newSessionDraft.isEmpty() && st.newSessionDraftPendingId.isEmpty()) return
+        val matchPending = st.newSessionDraftPendingId.isNotEmpty() && st.newSessionDraftPendingId == sessionId
+        val matchText = st.newSessionDraft.isNotEmpty() && st.newSessionDraft == text
+        if (!matchPending && !matchText) return
+        _state.update { it.copy(newSessionDraft = "", newSessionDraftPendingId = "") }
+        runCatching { settings.saveNewSessionDraftRaw("") }
+    }
+
+    /**
+     * P0：草稿首次提交发送时才调用 session.create（恰好一次）；in-flight 双击/重试直接返回空串（不重复创建）。
+     * 创建失败返回空串：保持草稿态、不产生本地消息/幽灵会话，可再次发送重试；创建成功绑定 currentSessionId 并退出草稿态。
+     */
+    private suspend fun createDraftSessionOnce(): String {
+        synchronized(draftCreateLock) {
+            val cur = _state.value
+            if (!cur.draftSession || cur.currentSessionId.isNotEmpty()) return cur.currentSessionId
+            if (draftCreateInFlight) return ""
+            draftCreateInFlight = true
+        }
+        try {
+            // P0 断连缓存：未认证不调用 session.create（保持草稿与输入，可重试）
+            if (!device.isReady() || _state.value.connection != "authenticated") {
+                _state.update { it.copy(errorText = "电脑端未连接，稍后可重试") }
+                return ""
+            }
+            val res = GatewayResults.parseCreate(device.createSession(newRequestId()).awaitFuture())
+            val sid = res.sessionId
+            if (sid.isEmpty()) {
+                _state.update { it.copy(errorText = "新建失败") }
+                return ""
+            }
+            historyRequestSeq++
+            historyLoadedSessionId = sid
+            _state.update {
+                if (it.draftSession && it.currentSessionId.isEmpty()) {
+                    it.copy(
+                        currentSessionId = sid, draftSession = false, newSessionDraftPendingId = sid,
+                        currentSessionArchived = false,
+                        messages = emptyList(), historyLoading = false, historyHasMore = false, historyBeforeSeq = -1L,
+                        errorText = "", imageData = emptyMap(),
+                    )
+                } else it
+            }
+            // 若创建在途期间用户已返回/丢弃草稿，则不绑定、不发送
+            if (_state.value.currentSessionId != sid) return ""
+            // 创建成功但发送尚未确认：pendingSessionId 仅保存在新会话草稿局部（重开/重试不再重复 create）
+            val stNow = _state.value
+            val draftRaw = NewSessionDraftLogic.encode(newDraftScope(), stNow.newSessionDraft, sid)
+            if (draftRaw.isNotEmpty()) runCatching { settings.saveNewSessionDraftRaw(draftRaw) }
+            return sid
+        } catch (e: Exception) {
+            _state.update { it.copy(errorText = userMessage(ErrorCodes.of(e), "新建失败")) }
+            return ""
+        } finally {
+            synchronized(draftCreateLock) { draftCreateInFlight = false }
         }
     }
 
@@ -1795,7 +1993,7 @@ class AppController(
         if (!sameSession) attachmentFailed.clear()
         _state.update {
             it.copy(
-                currentSessionId = sessionId, currentSessionArchived = SessionListLogic.findSessionArchived(st.sessions, sessionId),
+                currentSessionId = sessionId, draftSession = false, currentSessionArchived = SessionListLogic.findSessionArchived(st.sessions, sessionId),
                 historyLoading = true, historyHasMore = false, historyBeforeSeq = -1L,
                 messages = if (sameSession) it.messages else emptyList(),
                 errorText = "", imageData = if (sameSession) it.imageData else emptyMap(),
@@ -1952,13 +2150,21 @@ class AppController(
     /** 发送文字（可带图片）：session.prompt → 等待 accepted → await → 状态机驱动；非空文字由语音自动发送复用。 */
     suspend fun sendText(text: String, images: List<PickedImage> = emptyList()) {
         val st = _state.value
-        val sid = st.currentSessionId
-        if (sid.isEmpty()) return
+        val isDraft = st.draftSession && st.currentSessionId.isEmpty()
+        var sid = st.currentSessionId
+        if (!isDraft && sid.isEmpty()) return
+        // P0 断连缓存：草稿输入在未认证被拒前也先落入新会话草稿（不丢输入；不调用网关）
+        if (isDraft && text.isNotBlank()) {
+            _state.update { it.copy(newSessionDraft = text) }
+            runCatching {
+                settings.saveNewSessionDraftRaw(NewSessionDraftLogic.encode(newDraftScope(), text, _state.value.newSessionDraftPendingId))
+            }
+        }
         if (st.currentSessionArchived) {
             _state.update { it.copy(errorText = SessionTexts.ARCHIVED_SESSION_READONLY_TEXT) }
             return
         }
-        if (!device.isReady()) {
+        if (!device.isReady() || _state.value.connection != "authenticated") {
             _state.update { it.copy(errorText = "电脑端未连接，稍后可按同一请求重试") }
             return
         }
@@ -1981,8 +2187,19 @@ class AppController(
         val content = buildContent(text, images)
         val requestId = newRequestId()
         val refs = images.map { ChatImageRef(attachmentRef = "", mediaType = it.mediaType, width = it.width, height = it.height, size = it.byteLength, data = it.base64) }
+        // P0 懒创建：草稿首次发送才创建（恰好一次）；创建失败不添加本地消息/不产生幽灵会话，可重试；
+        // 输入文本先落入新会话草稿（失败/重启不丢输入），发送 accepted 后清空。
+        if (isDraft) {
+            _state.update { it.copy(newSessionDraft = text) }
+            runCatching {
+                settings.saveNewSessionDraftRaw(NewSessionDraftLogic.encode(newDraftScope(), text, _state.value.newSessionDraftPendingId))
+            }
+            val created = createDraftSessionOnce()
+            if (created.isEmpty()) return
+            sid = created
+        }
         val local = MessageLogic.newLocalMessage(text, requestId, now(), refs)
-        _state.update { it.copy(messages = it.messages + local, errorText = "") }
+        _state.update { if (it.currentSessionId == sid) it.copy(messages = it.messages + local, errorText = "") else it }
         sendContent(sid, local.localId, requestId, content)
     }
 
@@ -1993,7 +2210,7 @@ class AppController(
         val msg = st.messages.firstOrNull { it.localId == localId } ?: return
         if (sid.isEmpty() || st.currentSessionArchived) return
         if (!MessageLogic.canRetryState(msg.state)) return
-        if (!device.isReady()) {
+        if (!device.isReady() || _state.value.connection != "authenticated") {
             _state.update { it.copy(errorText = "电脑端未连接，稍后可按同一请求重试") }
             return
         }
@@ -2034,6 +2251,8 @@ class AppController(
         }
         // 发送 accepted：仅当草稿仍等于刚发送文本时清除（compare-and-clear）；失败/超时/未 accepted 保留草稿
         clearDraftIfMatches(sessionId, _state.value.messages.firstOrNull { it.localId == localId }?.text ?: "")
+        // P0 新会话草稿：发送 accepted 成功后清空（失败保持可重试，不丢输入）
+        clearNewSessionDraftIfMatches(sessionId, _state.value.messages.firstOrNull { it.localId == localId }?.text ?: "")
         updateLocalMessage(sessionId, localId, MessageState.SUBMITTED)
         awaitReply(sessionId, localId, _state.value.messages.firstOrNull { it.localId == localId }?.text ?: "")
     }
@@ -2214,7 +2433,7 @@ class AppController(
         baselineSeq: Long,
     ) {
         val latestSeq = cursorFor(sessionId)
-        // 2026-12-25 统一口径：详情可见 + 当前会话 + 已知最新 seq>0 即推进已读；
+        // 需求方2026-12-25 统一口径：详情可见 + 当前会话 + 已知最新 seq>0 即推进已读；
         // 不再等待/historyLoaded 作为阻塞门（history 慢/失败/未回时也要及时清已知未读）；
         // 列表页 detailVisibleSessionId 为空，绝不推进；旧会话回写由 currentSessionId/调用方守卫排除。
         val viewed = sessionId.isNotEmpty() &&
@@ -2282,7 +2501,7 @@ class AppController(
 
     /**
      * SessionDetailScreen 可见登记：登记当前正在查看的会话详情。
-     * 2026-12-25：进入详情即用已知 cursorFor(sessionId) 及时推进已读（不等 history 完成；
+     * 需求方2026-12-25：进入详情即用已知 cursorFor(sessionId) 及时推进已读（不等 history 完成；
      * history 慢/失败/未回均清已知 cursor）；仅要求当前会话==sessionId 且 cursor>0。
      * markSessionRead 内部同步调用 updateUnreadState()，列表红点立即刷新。
      */
@@ -2350,6 +2569,127 @@ class AppController(
             itemSyncPending.clear()
             itemSyncInFlight = false
         }
+    }
+
+    // ------------------------------------------------------------------ P2 会话事件流（默认关）
+
+    private fun ensureP2Coordinator(deviceId: String) {
+        if (deviceId.isEmpty()) return
+        synchronized(p2Lock) {
+            if (p2Coordinator != null) {
+                p2Coordinator?.setEnabled(true)
+                return
+            }
+            val c = p2Events ?: P2EventsCoordinator(
+                deviceId = deviceId,
+                transport = { device.sessionEventsTransport() },
+                timer = connectTimer,
+                now = now,
+            )
+            c.callbacks = object : P2EventsCoordinator.Callbacks {
+                override fun onSnapshotRequired() {
+                    scope.launch { refreshSessions(true) }
+                }
+
+                override fun onSessionEventsApplied(events: List<StreamSessionEvent>) {
+                    applyP2SessionEvents(events)
+                }
+            }
+            c.setEnabled(true)
+            p2Coordinator = c
+        }
+    }
+
+    private fun disposeP2(sendUnsubscribe: Boolean) {
+        val c = synchronized(p2Lock) { p2Coordinator.also { p2Coordinator = null } } ?: return
+        try { c.dispose(sendUnsubscribe) } catch (_: Exception) {}
+    }
+
+    private fun resetP2ForNewPairing() {
+        disposeP2(sendUnsubscribe = false)
+    }
+
+    private fun rearmP2(deviceId: String) {
+        disposeP2(sendUnsubscribe = false)
+        if (p2Enabled) ensureP2Coordinator(deviceId)
+    }
+
+    private fun SessionView.toP2Summary(): StreamSessionSummary = StreamSessionSummary(
+        sessionId = sessionId,
+        updatedAt = updatedAt,
+        title = title.takeIf { it.isNotEmpty() },
+        running = running,
+        agentAvailable = agentAvailable,
+        archived = archived,
+        workspaceId = workspaceId,
+        workspaceTitle = workspaceTitle,
+        workspacePath = workspacePath,
+    )
+
+    private fun p2SessionMatchesCurrentFilters(s: SessionView, st: AppUiState): Boolean {
+        if (st.archiveMode == "none" || st.sessionsLegacy) return false
+        if (st.archiveMode == "active" && s.archived) return false
+        if (st.archiveMode == "archived" && !s.archived) return false
+        if (st.sessionQuery.isNotEmpty() && !SessionListLogic.sessionTitleMatchesQuery(s.title, st.sessionQuery)) return false
+        if (s.sessionId in st.unreadableIds) return false
+        return SessionListLogic.filterSessionsByScope(listOf(s), st.scope).isNotEmpty()
+    }
+
+    /** 仅把状态机实际应用过的事件并入当前列表；本地置顶/未读/草稿等元数据不受影响。 */
+    private fun applyP2SessionEvents(events: List<StreamSessionEvent>) {
+        if (events.isEmpty()) return
+        val st = _state.value
+        if (st.archiveMode == "none" || st.sessionsLegacy) return
+        var list = st.sessions
+        var changed = false
+        for (e in events) {
+            if (e.type == "session.delete") {
+                val next = list.filterNot { it.sessionId == e.sessionId }
+                if (next.size != list.size) {
+                    list = next
+                    changed = true
+                }
+                continue
+            }
+            if (e.type != "session.upsert") continue
+            val row = e.session ?: continue
+            val title = row.title?.takeIf { it.isNotEmpty() }
+                ?: if (row.sessionId.length > 8) row.sessionId.substring(0, 8) else row.sessionId
+            val view = SessionView(
+                sessionId = row.sessionId,
+                title = title,
+                updatedAt = row.updatedAt,
+                running = row.running ?: false,
+                agentAvailable = row.agentAvailable ?: true,
+                archived = row.archived ?: false,
+                workspaceId = row.workspaceId,
+                workspaceTitle = row.workspaceTitle,
+                workspacePath = row.workspacePath,
+            )
+            val idx = list.indexOfFirst { it.sessionId == view.sessionId }
+            if (!p2SessionMatchesCurrentFilters(view, st)) {
+                if (idx >= 0) {
+                    list = list.filterNot { it.sessionId == view.sessionId }
+                    changed = true
+                }
+                continue
+            }
+            if (idx >= 0) {
+                if (list[idx] != view) {
+                    list = list.toMutableList().also { it[idx] = view }
+                    changed = true
+                }
+            } else {
+                list = list + view
+                changed = true
+            }
+        }
+        if (!changed) return
+        val merged = list
+        _state.update { it.copy(sessions = merged) }
+        queueItemSyncForChangedSessions(merged)
+        updateUnreadState()
+        flushItemSyncQueue()
     }
 
     // ------------------------------------------------------------------ helpers

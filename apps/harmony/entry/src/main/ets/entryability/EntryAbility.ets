@@ -12,7 +12,7 @@ import { applyPortraitLockToWindow } from '../services/PortraitOrientation';
 import { PORTRAIT_LOCK_DEFAULT } from '../model/OrientationLogic';
 
 const DOMAIN: number = 0x0000;
-const TAG: string = 'DshMobile';
+const TAG: string = 'EntryAbility';
 
 export default class EntryAbility extends UIAbility {
   /** r11：主窗口引用（onConfigurationUpdate 无 windowStage 参数，用于同步窗口背景色）。 */

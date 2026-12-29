@@ -54,6 +54,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import com.dshmobile.app.model.E2eStatusCopy
 import com.dshmobile.app.model.SessionDiffCopy
 import com.dshmobile.app.model.SessionListLogic
 import com.dshmobile.app.model.UiTexts
@@ -79,6 +80,8 @@ fun SettingsScreen(vm: AppViewModel, onBack: () -> Unit, onOpenFeedback: () -> U
     val diffCopy = remember { SessionDiffCopy.forLocale(Locale.getDefault().toLanguageTag()) }
     // M1 新增文案四语言最小层（与 Harmony UiTexts 逐字一致；按系统 locale 解析）
     val transportCopy = remember { TransportCopy.forLocale(Locale.getDefault().toLanguageTag()) }
+    // P0 端到端加密就绪状态四语言最小层（保活卡显示“端到端加密已就绪/未就绪”；绿色=已连接）
+    val e2eCopy = remember { E2eStatusCopy.forLocale(Locale.getDefault().toLanguageTag()) }
     var localMessage by remember { mutableStateOf("") }
     var dialog by remember { mutableStateOf(SettingsDialog.NONE) }
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
@@ -292,7 +295,7 @@ fun SettingsScreen(vm: AppViewModel, onBack: () -> Unit, onOpenFeedback: () -> U
                     SelectedPill(UiTexts.KEEPALIVE_LABEL_WEEKS, km == KeepaliveLogic.MODE_WEEKS, { pick(KeepaliveLogic.MODE_WEEKS) }, modifier = Modifier.weight(1f), compact = true)
                     SelectedPill(UiTexts.KEEPALIVE_LABEL_ALWAYS, km == KeepaliveLogic.MODE_ALWAYS, { pick(KeepaliveLogic.MODE_ALWAYS) }, modifier = Modifier.weight(1f), compact = true)
                 }
-                // 2026-12-25：按 Harmony “连接保活”卡片结构与文案对齐——档位按钮之后、
+                // 需求方2026-12-25：按 Harmony “连接保活”卡片结构与文案对齐——档位按钮之后、
                 // 说明/服务状态之前放状态行：圆点状态色 + 连接状态文案 + 上次在线（同 Text 空格拼接）+ 传输标签（单独一行）。
                 // 仅本卡片显示（会话列表/顶栏不显示上次在线）；状态与时间共用 keepaliveNowMs 快照；窄屏允许换行、不截断。
                 val keepaliveNowMs = System.currentTimeMillis()
@@ -303,16 +306,20 @@ fun SettingsScreen(vm: AppViewModel, onBack: () -> Unit, onOpenFeedback: () -> U
                     "red" -> Color(0xFFDC2626)
                     else -> Color(0xFF9CA3AF)
                 }
-                val keepaliveStatusText = when (keepaliveStatus) {
-                    "green" -> UiTexts.KEEPALIVE_STATUS_GREEN
-                    "red" -> UiTexts.KEEPALIVE_STATUS_RED
-                    "yellow" -> when (state.connection) {
+                val keepaliveStatusText = when {
+                    // authenticated = 已连接（绿色=已连接且加密已就绪；黄色=已连接但加密实证缺失/过期）
+                    state.connection == "authenticated" -> e2eCopy.connGreen
+                    keepaliveStatus == "red" -> UiTexts.KEEPALIVE_STATUS_RED
+                    keepaliveStatus == "yellow" -> when (state.connection) {
                         "reconnecting" -> UiTexts.KEEPALIVE_STATUS_RECONNECTING
                         "open" -> UiTexts.KEEPALIVE_STATUS_HANDSHAKING
                         else -> UiTexts.KEEPALIVE_STATUS_CONNECTING
                     }
                     else -> UiTexts.KEEPALIVE_STATUS_DISCONNECTED
                 }
+                // P0：端到端加密就绪状态（按现有 connectionStatus 判定，不新造状态）：绿色=已就绪；其余/异常=未就绪
+                val keepaliveE2eReady = keepaliveStatus == "green"
+                val keepaliveE2eText = if (keepaliveE2eReady) e2eCopy.e2eReady else e2eCopy.e2eNotReady
                 // 有配对且 lastEvidenceAtMs>0 才显示上次在线（始终 HH:MM，包括 <60s；不按 connection 隐藏）；传输标签按实际枚举/文案。
                 // 与 Harmony 结构对齐：圆点（状态色）+ 状态文案 + 上次在线同一行文本流（可换行，不截断）；传输标签单独一行。
                 val keepaliveLastOnline = KeepaliveLogic.lastOnlineText(state.paired, state.lastEvidenceAtMs, keepaliveNowMs)
@@ -345,6 +352,14 @@ fun SettingsScreen(vm: AppViewModel, onBack: () -> Unit, onOpenFeedback: () -> U
                             modifier = Modifier.fillMaxWidth(),
                         )
                     }
+                    // P0：端到端加密就绪状态独立一行（绿色=已就绪；非绿色/异常=未就绪）
+                    Text(
+                        text = keepaliveE2eText,
+                        fontSize = 13.sp,
+                        color = if (keepaliveE2eReady) UiColors.SUCCESS else UiColors.WARN,
+                        softWrap = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                 }
                 HintText(UiTexts.KEEPALIVE_ALWAYS_NOTE, UiColors.TEXT_TERTIARY, 11)
                 val serviceEnabled = state.paired && KeepaliveLogic.foregroundServiceEnabled(km, state.settings.keepaliveServiceConsent)

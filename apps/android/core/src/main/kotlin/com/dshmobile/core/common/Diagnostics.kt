@@ -11,7 +11,7 @@ package com.dshmobile.core.common
  *  - 事件名另受 [ALLOWED_EVENTS] 白名单限制：sink 侧未知事件直接丢弃（不落盘/不进环）。
  *
  * 与 Harmony 的附加（Android 侧更严）：
- *  - `DeviceClient` 的 前期裁定 重放诊断以 `sent=N skipped=M` 给出 → [normalizeDiagResult] 归一为 `sent_N_skipped_M`；
+ *  - `DeviceClient` 的 重放诊断以 `sent=N skipped=M` 给出 → [normalizeDiagResult] 归一为 `sent_N_skipped_M`；
  *  - RTT 分桶 `<50ms` / `>500ms` → `lt50ms` / `gt500ms`（结果词只收小写安全字符，不含 `<`/`>`）；
  *  - sink 结果词不允许 `.`/`:`/大写混合串（IPv4/IPv6、URL、base64url 设备标识、relay token 等误传一律 `invalid`）；
  *  - `safeDiagToken` 仍与 Harmony 同语义（字符集含大写与 `.:`），仅用于通用词校验；诊断行实际走 [normalizeDiagResult]。
@@ -36,7 +36,7 @@ object Diagnostics {
      */
     private val SAFE_RESULT_REGEX = Regex("^(?:[a-z0-9_-]{1,$SAFE_TOKEN_MAX}|lanCertFp_[a-z0-9_]{1,24})$")
 
-    /** 前期裁定 重放结果 `sent=<n> skipped=<m>`（仅计数）。 */
+    /** 重放结果 `sent=<n> skipped=<m>`（仅计数）。 */
     private val REPLAY_RESULT_REGEX = Regex("^sent=(\\d{1,6}) skipped=(\\d{1,6})$")
 
     /**
@@ -83,7 +83,7 @@ object Diagnostics {
 
     /**
      * 结果词归一（sink 落盘/入环口径）：
-     *  - `sent=N skipped=M`（前期裁定 重放计数）→ `sent_N_skipped_M`；
+     *  - `sent=N skipped=M`（重放计数）→ `sent_N_skipped_M`；
      *  - RTT 分桶 `<50ms` / `>500ms` → 安全 token `lt50ms` / `gt500ms`（`50-150ms`/`150-500ms` 原样）；
      *  - 其余必须匹配 [SAFE_RESULT_REGEX]（小写安全词或既有 `lanCertFp_*` 结果码），否则 `invalid`。
      */

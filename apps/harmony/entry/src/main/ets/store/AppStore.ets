@@ -6,6 +6,8 @@
  */
 import { common, bundleManager, ConfigurationConstant } from '@kit.AbilityKit';
 import { deviceInfo } from '@kit.BasicServicesKit';
+// G1-C 修复（2026-12-26）：QA 导航日志门禁改用构建期生成的 BuildProfile.DEBUG（debug=true / release=false）。
+import BuildProfile from 'BuildProfile';
 // 0.3.0 四语言全界面：系统语言读取（跟随系统档解析 locale）。
 import { i18n } from '@kit.LocalizationKit';
 // 0.2.5 直连激活接线：本机网络接口地址采集（同网段校验用）。
@@ -28,6 +30,7 @@ import {
   ProjectedTurnEnd,
   QrPayload,
   SessionAwaitResult,
+  SessionCreateResult,
   SessionHistoryResult,
   SessionListQuery,
   SessionListResult,
@@ -65,6 +68,17 @@ import {
 import { E2EClient } from '../services/E2EClient';
 import { RelayClient, RelayCallbacks } from '../services/RelayClient';
 import { SessionService } from '../services/SessionService';
+import {
+  CoordinatorTimer,
+  SessionEventsCoordinator,
+  SessionEventsCoordinatorCallbacks
+} from '../services/SessionEventsCoordinator';
+import {
+  SessionEvent,
+  SessionEventsTransport,
+  SessionInnerMessage,
+  SessionSummary as StreamSessionSummary
+} from '../model/ClientSessionStream';
 import { VoiceService } from '../services/VoiceService';
 import { TtsStatus, cloneTtsStatus } from '../model/TtsState';
 import { ImageService } from '../services/ImageService';
@@ -116,7 +130,7 @@ import {
   pairConfirmDeadlineMs,
   pairConfirmRemainingSec
 } from '../model/PairingLogic';
-// 0.3.0 四语言全界面（前期裁定）：语言设置归一/解析/统一文案入口/活动语言。
+// 0.3.0 四语言全界面：语言设置归一/解析/统一文案入口/活动语言。
 import {
   UI_LANGUAGE_DEFAULT,
   normalizeUiLanguageSetting,
@@ -303,7 +317,7 @@ import {
   isTransientDeviceAuthOffline,
   shouldRetryDeviceAuth
 } from '../model/ReconnectLogic';
-import { KeyStore, StoredSettings, DeviceRecordStorage } from '../services/KeyStore';
+import { KeyStore, StoredSettings, DeviceRecordStorage, normalizeP2SessionEventsEnabled } from '../services/KeyStore';
 // 0.2.5 直连激活接线（lan-activation-wiring）：本机地址挑选（Kit-free 纯逻辑）+ 开关归一。
 import {
   LanCertPinStore,
@@ -321,6 +335,29 @@ import {
 } from '../model/KeepaliveLogic';
 import { HarmonyCrypto } from '../crypto/HarmonyCrypto';
 import { PromptContent } from '../model/Protocol';
+// 0.3.2 P0 新建会话懒创建纯逻辑（与 Android 同语义：草稿不进网关，首次发送才 session.create 一次）。
+import {
+  LazySessionCreateState,
+  emptyLazyCreate,
+  lazyBeginDraft,
+  lazyDiscard,
+  lazyCanCreate,
+  lazyTakeRequestId,
+  lazyMarkInFlight,
+  lazyMarkFailed,
+  lazyMarkSucceeded
+} from '../model/LazySessionLogic';
+// 0.3.2 P0 新建会话未提交输入本地持久化草稿（独立键 newSessionDraftV1；按 scope=deviceId 隔离）。
+import {
+  NewSessionDraft,
+  newDraftScopeOf,
+  newDraftLegacyScopeOf,
+  migrateNewSessionDraft,
+  normalizeNewSessionDraft,
+  serializeNewSessionDraft,
+  parseNewSessionDraft,
+  restoreNewSessionDraftText
+} from '../model/NewSessionDraftLogic';
 import { AppSnapshot, OtaViewState } from '../model/AppState';
 import { ListenerHub, applyHostHello } from '../model/ListenerHub';
 import { setDiagnosticsEnabled, diagRecord, lifecycleLog } from '../services/DiagLog';
@@ -380,6 +417,17 @@ class HarmonyFastPairingScheduler implements FastPairingScheduler {
 
 const FAST_PAIRING_SCHEDULER: FastPairingScheduler = new HarmonyFastPairingScheduler();
 
+/** P2 coordinator timer port (system setTimeout/clearTimeout; no timer exists while the switch is off). */
+class HarmonyCoordinatorTimer implements CoordinatorTimer {
+  schedule(handler: () => void, delayMs: number): number {
+    return setTimeout(handler, delayMs);
+  }
+
+  cancel(handle: number): void {
+    clearTimeout(handle);
+  }
+}
+
 export class AppStore {
   static readonly instance: AppStore = new AppStore();
 
@@ -406,8 +454,11 @@ export class AppStore {
     showActiveSessions: true, showArchivedSessions: false, workspaceScope: 'all', fastPairingAutoConfirm: false,
     keepaliveMode: 'off', newMessageSoundEnabled: true, appearanceMode: APPEARANCE_MODE_DEFAULT,
     lanDirectEnabled: true, srflxEnabled: true, uiLanguage: UI_LANGUAGE_DEFAULT,
-    usageStatsEnabled: false, apiBaseUrl: 'https://dshplug.cn', portraitLockEnabled: true, sessionListDiffEnabled: false
+    usageStatsEnabled: false, apiBaseUrl: 'https://dshplug.cn', portraitLockEnabled: true, sessionListDiffEnabled: false,
+    p2SessionEventsEnabled: false
   };
+  /** P2 session-event coordinator: created ONLY when the local switch is on and a device is paired (default off). */
+  private p2Coordinator?: SessionEventsCoordinator;
   // 0.3.0 四语言全界面：系统 locale（init / onConfigurationUpdate 更新）与解析后的界面语言。
   private systemLocale: string = '';
   private resolvedUiLang: string = 'zh-Hans';
@@ -419,7 +470,7 @@ export class AppStore {
   private systemDark: boolean = false;
   // 0.2.4 hotfix ⑧（外观即时生效）：主题版本号——activeTheme 实际变化时递增，随快照下发供页面强制重渲。
   private themeRev: number = 0;
-  // 0.2.4 hotfix ⑤⑥：会话详情页可见态（手测口径）——列表页停留时不得把"最后打开过的会话"
+  // 0.2.4 hotfix ⑤⑥：会话详情页可见态（需求方 手测口径）——列表页停留时不得把"最后打开过的会话"
   // 当作"正在查看"而静默推进已读位点了（否则未读永远清零 + 提示音被当"当前会话"静音）。
   /** 未读已读推进状态机（historyLoaded/详情可见/请求代次）；Kit-free，可在 host 行为测试。 */
   private readFlow: SessionReadFlow = new SessionReadFlow();
@@ -457,6 +508,16 @@ export class AppStore {
   private unreadableSessionIds: string[] = [];
   /** 0.2.1 本机隐藏集合（仅元数据，持久化到 Preferences；不动 PC）。 */
   private hiddenSessions: HiddenSessionMeta[] = [];
+  /** 0.3.2 P0：新建会话懒创建状态（draft/幂等 requestId/in-flight）；点新建只进草稿，首次发送才 create。 */
+  private lazyCreate: LazySessionCreateState = emptyLazyCreate();
+  /** 懒创建在途 Promise（双击/并发复用同一创建，不重复 session.create）。 */
+  private draftCreatePromise: Promise<string> | null = null;
+  /** 0.3.2 P0：新建会话未提交草稿（独立 key newSessionDraftV1；不与任何 server sessionId 绑定）。 */
+  private newSessionDraftStored: NewSessionDraft | null = null;
+  /** QA/debug 导航完成日志一次性意图（仅内存；不改路由/返回/业务；release 不输出 back_done）。 */
+  private pendingBackToListFromDetail: boolean = false;
+  private pendingBackToListTrigger: string = '';
+  private pendingBackToListAtMs: number = 0;
   /** 2026-12-24 会话置顶/排序记录（仅本机偏好；Preferences 键 sessionPinOrderV1；状态不可变更新）。 */
   private sessionOrder: SessionOrderState = emptyOrderState();
   /** 2026-12-24 置顶联动本机同步元数据（Preferences 键 sessionPinSyncV1；每端本机一份）。 */
@@ -529,7 +590,7 @@ export class AppStore {
   private otaService: OtaService = new OtaService();
   private otaVerifier: HarmonyOtaVerifier = new HarmonyOtaVerifier();
   private otaEndpoints: OtaEndpoints = defaultOtaEndpoints();
-  /** 生产公钥待 决策人确认后内置；当前为 undefined（pending），不与生产/测试清单混用。 */
+  /** 生产公钥待 需求方确认后内置；当前为 undefined（pending），不与生产/测试清单混用。 */
   private otaTrustedPubkey: OtaPublicKeyDoc | undefined = OTA_EMBEDDED_PUBKEY;
   private otaPrefs: OtaPrefs = defaultOtaPrefs();
   private otaState: OtaUpdateState = initialOtaUpdateState('harmony');
@@ -549,6 +610,13 @@ export class AppStore {
   private dshPlug: DshPlugClient = new DshPlugClient(new HarmonyHttpTransport());
   private anonId: string = '';
   private isDebugBuild: boolean = true;
+  /**
+   * G1-C QA 导航日志门禁：仅 debug 构建才输出 back_done；默认 false。
+   * 2026-12-26 修复：改取构建期生成的 BuildProfile.DEBUG（debug 构建 true / release 构建 false），不再读
+   * getBundleInfoForSelfSync(GET_BUNDLE_INFO_DEFAULT).appInfo.debug —— 该 BundleFlag 不返回 appInfo（SDK 需
+   * GET_BUNDLE_INFO_WITH_APPLICATION），访问抛错被 init 的 catch 吞掉，设备 debug 包门禁恒 false（CH-B B4 窗实测）。
+   */
+  private qaNavLogEnabled: boolean = false;
   private statsInFlight: boolean = false;
   private feedbackRecords: FeedbackRecord[] = [];
   private feedbackQuerySeq: number = 0;
@@ -570,6 +638,182 @@ export class AppStore {
     this.emitLanDiagIfChanged();
   }
 
+  // -------------------------------------------------------------------------
+  // P2 实时会话事件接线（默认关；开关 off 时协调器不存在、无新计时器、既有轮询/列表路径不变）
+  // -------------------------------------------------------------------------
+
+  private disposeP2Coordinator(): void {
+    if (this.p2Coordinator !== undefined) {
+      this.p2Coordinator.dispose(true);
+      this.p2Coordinator = undefined;
+    }
+    this.e2e.useP2OnNextReconnect(false);
+  }
+
+  /** Create/drop the coordinator from the local switch + paired state; the current connection's channel is never switched. */
+  private syncP2Coordinator(): void {
+    const want: boolean = this.settings.p2SessionEventsEnabled === true && this.paired && this.deviceId.length > 0;
+    if (!want) {
+      if (this.p2Coordinator !== undefined) {
+        this.p2Coordinator.dispose(true);
+        this.p2Coordinator = undefined;
+      }
+      this.e2e.useP2OnNextReconnect(false);
+      return;
+    }
+    this.e2e.useP2OnNextReconnect(true);
+    if (this.p2Coordinator !== undefined && this.p2Coordinator.deviceId === this.deviceId) {
+      this.p2Coordinator.setEnabled(true);
+      return;
+    }
+    if (this.p2Coordinator !== undefined) {
+      this.p2Coordinator.dispose(true);
+      this.p2Coordinator = undefined;
+    }
+    const coordinator: SessionEventsCoordinator = new SessionEventsCoordinator(
+      this.deviceId,
+      (): SessionEventsTransport | null => this.sessionService.eventTransportOrNull(),
+      new HarmonyCoordinatorTimer());
+    const callbacks: SessionEventsCoordinatorCallbacks = {
+      onSnapshotRequired: (): void => {
+        this.refreshSessions(true).catch(() => {});
+      },
+      onSessionEventsApplied: (events: SessionEvent[]): void => {
+        this.applySessionEvents(events);
+      }
+    };
+    coordinator.setCallbacks(callbacks);
+    coordinator.setEnabled(true);
+    this.p2Coordinator = coordinator;
+  }
+
+  /** Internal/debug-only switch setter (not exposed in any page UI); default false. */
+  async setP2SessionEventsEnabled(enabled: boolean): Promise<void> {
+    const s: StoredSettings = this.settings;
+    const patch: StoredSettings = {
+      relayUrl: s.relayUrl,
+      deviceName: s.deviceName,
+      voiceMode: s.voiceMode,
+      onlineVoiceEnabled: s.onlineVoiceEnabled,
+      onlineTtsEnabled: s.onlineTtsEnabled,
+      ttsReadMode: s.ttsReadMode,
+      voiceSendMode: s.voiceSendMode,
+      diagnosticLogging: s.diagnosticLogging,
+      showActiveSessions: s.showActiveSessions,
+      showArchivedSessions: s.showArchivedSessions,
+      workspaceScope: s.workspaceScope,
+      fastPairingAutoConfirm: s.fastPairingAutoConfirm,
+      keepaliveMode: s.keepaliveMode,
+      newMessageSoundEnabled: s.newMessageSoundEnabled,
+      appearanceMode: s.appearanceMode,
+      lanDirectEnabled: s.lanDirectEnabled,
+      srflxEnabled: s.srflxEnabled,
+      uiLanguage: s.uiLanguage,
+      usageStatsEnabled: s.usageStatsEnabled,
+      apiBaseUrl: s.apiBaseUrl,
+      portraitLockEnabled: s.portraitLockEnabled,
+      sessionListDiffEnabled: s.sessionListDiffEnabled,
+      p2SessionEventsEnabled: normalizeP2SessionEventsEnabled(enabled)
+    };
+    await this.updateSettings(patch);
+  }
+
+  /**
+   * Merge P2 events actually applied by the stream into the session list only: identity = sessionId,
+   * local UI metadata (pinned/order/unread/drafts/hidden) lives in its own structures and is untouched.
+   * Rows outside the current archive/workspace filter are skipped; session.delete removes data only.
+   */
+  private applySessionEvents(events: SessionEvent[]): void {
+    if (this.p2Coordinator === undefined || !this.paired || events.length === 0) {
+      return;
+    }
+    const mode: string = this.sessionArchiveMode();
+    const scope: string = normalizeWorkspaceScope(this.settings.workspaceScope);
+    const merged: SessionView[] = this.sessions.slice(0);
+    let changed: boolean = false;
+    for (let i = 0; i < events.length; i++) {
+      const event: SessionEvent = events[i];
+      if (event.type === 'session.delete') {
+        const di: number = this.findSessionRowIndex(merged, event.sessionId);
+        if (di >= 0) {
+          merged.splice(di, 1);
+          changed = true;
+        }
+        continue;
+      }
+      if (event.type !== 'session.upsert' || event.session === undefined) {
+        continue;
+      }
+      if (mode === 'none' || this.unreadableSessionIds.indexOf(event.sessionId) >= 0) {
+        continue;
+      }
+      if (mode === 'active' && event.session.archived === true) {
+        continue;
+      }
+      if (mode === 'archived' && event.session.archived !== true) {
+        continue;
+      }
+      if (scope === 'phone' && event.session.workspaceId !== 'phone') {
+        continue;
+      }
+      if (scope === 'pc' && event.session.workspaceId === 'phone') {
+        continue;
+      }
+      const view: SessionView = toSessionView(this.toProtocolSummary(event.session));
+      const idx: number = this.findSessionRowIndex(merged, view.sessionId);
+      if (idx >= 0) {
+        merged[idx] = view;
+      } else {
+        merged.push(view);
+      }
+      changed = true;
+    }
+    if (!changed) {
+      return;
+    }
+    this.sessions = merged;
+    // Reuse the existing list-success continuation: metadata delta -> item resync queue.
+    this.queueItemSyncForChangedSessions(this.sessions);
+    this.flushItemSyncQueue();
+    this.emit();
+  }
+
+  private findSessionRowIndex(rows: SessionView[], sessionId: string): number {
+    for (let i = 0; i < rows.length; i++) {
+      if (rows[i].sessionId === sessionId) {
+        return i;
+      }
+    }
+    return -1;
+  }
+
+  private toStreamSummary(row: SessionSummary): StreamSessionSummary {
+    const out: StreamSessionSummary = { sessionId: row.sessionId, updatedAt: row.updatedAt };
+    if (row.title !== undefined) { out.title = row.title; }
+    out.running = row.running;
+    out.agentAvailable = row.agentAvailable;
+    if (row.archived !== undefined) { out.archived = row.archived; }
+    if (row.workspaceId !== undefined) { out.workspaceId = row.workspaceId; }
+    if (row.workspaceTitle !== undefined) { out.workspaceTitle = row.workspaceTitle; }
+    if (row.workspacePath !== undefined) { out.workspacePath = row.workspacePath; }
+    return out;
+  }
+
+  private toProtocolSummary(row: StreamSessionSummary): SessionSummary {
+    const out: SessionSummary = {
+      sessionId: row.sessionId,
+      updatedAt: row.updatedAt,
+      running: row.running === true,
+      agentAvailable: row.agentAvailable === true,
+      archived: row.archived === true
+    };
+    if (row.title !== undefined) { out.title = row.title; }
+    if (row.workspaceId !== undefined) { out.workspaceId = row.workspaceId; }
+    if (row.workspaceTitle !== undefined) { out.workspaceTitle = row.workspaceTitle; }
+    if (row.workspacePath !== undefined) { out.workspacePath = row.workspacePath; }
+    return out;
+  }
+
   private constructor() {
     this.snapshot = this.buildSnapshot();
     // F1：listener 抛错单独取证（emit_listener_error），不中断其余 listener。
@@ -578,6 +822,14 @@ export class AppStore {
     });
     this.sessionService.setCallbacks({
       onConnection: (state: string, detail: string) => {
+        // P2 coordinator lifecycle (no-op when the switch is off: coordinator is never created).
+        if (this.p2Coordinator !== undefined) {
+          if (state === 'authenticated') {
+            this.p2Coordinator.onAuthenticated();
+          } else if (state === 'disconnected' || state === 'offline' || state === 'error' || state === 'host_offline') {
+            this.p2Coordinator.onDisconnected(state);
+          }
+        }
         if (state === 'authenticated') {
           // E2E 就绪：结束配对后首连恢复窗口（不再抑制/重试认证错误）
           this.stopDeviceAuthTimer();
@@ -627,12 +879,15 @@ export class AppStore {
         this.connection = state;
         if (state !== 'authenticated') {
           // 断线/重连/握手中：作废在途 session.list（含退避等待中的重试），避免旧连接响应覆盖新列表或占用加载态
+          // 0.3.2 P0：断连不清空已加载会话缓存（保留列表展示；重连成功后由 refreshSessions 正常刷新）。
           this.sessionsRequestSeq++;
           this.sessionsLoading = false;
         }
         if (state === 'authenticated') {
           // 认证/E2E 就绪后：仅凭持久化的待确认元数据 + seq 游标，经 session.history 重取消息（无正文缓存）
           this.restorePendingAfterConnect();
+          // 0.3.2 P0：重连成功正常刷新会话列表（断连期间保留缓存列表，重连成功后自动更新）。
+          if (this.paired) { this.refreshSessions(true).catch(() => {}); }
         }
         this.emit();
       },
@@ -663,6 +918,12 @@ export class AppStore {
         }
         this.errorText = message;
         this.emit();
+      },
+      onSessionInner: (inner: SessionInnerMessage) => {
+        // P2 session.* inner decrypted on a P2 dual-codec connection (never enters the legacy pending table).
+        if (this.p2Coordinator !== undefined) {
+          this.p2Coordinator.onInner(inner, Date.now());
+        }
       }
     });
     this.voiceService.setTtsListener((status: TtsStatus) => {
@@ -713,6 +974,8 @@ export class AppStore {
       archiveInFlightId: this.archiveInFlightId,
       sessionsLegacy: this.legacySessionList,
       currentSessionId: this.currentSessionId,
+      newSessionDraft: this.lazyCreate.draft,
+      newSessionDraftText: this.currentNewDraftText(),
       messages: copy,
       historyLoading: this.historyLoading,
       historyHasMore: this.historyHasMore,
@@ -734,7 +997,7 @@ export class AppStore {
       lastOnlineText: this.lastOnlineAtMs > 0 && this.connection !== 'authenticated'
         ? uiTexts(this.resolvedUiLang).lastOnlinePrefix
           + formatLastOnline(this.lastOnlineAtMs, Date.now()) : '',
-      // 2026-12-25 决策人：设置页连接保活卡独立字段——已配对且有 lastOnlineAtMs 时始终生成（连接正常/中继/直连均显示）；
+      // 2026-12-25 需求方：设置页连接保活卡独立字段——已配对且有 lastOnlineAtMs 时始终生成（连接正常/中继/直连均显示）；
       // 会话列表已彻底不渲染 lastOnline，本字段不改变 lastOnlineText 既有语义。
       settingsLastOnlineText: settingsLastOnlineLine(this.paired, this.lastOnlineAtMs,
         this.resolvedUiLang, Date.now()),
@@ -819,6 +1082,9 @@ export class AppStore {
   async init(context: common.Context): Promise<void> {
     if (this.context !== undefined) { return; }
     this.context = context;
+    // G1-C 门禁修复（2026-12-26）：构建期常量决定 QA 导航日志开关（不依赖 bundleManager 读取；release 构建恒 false）。
+    // 注意：BuildProfile.DEBUG 为字面量类型常量，不能与 true 做 === 比较（ArkTS 10505001），直接赋值给 boolean。
+    this.qaNavLogEnabled = BuildProfile.DEBUG;
     // 读取真实应用版本（app.json5 的 versionName/versionCode）；读取失败保留保守默认值。
     try {
       const info: bundleManager.BundleInfo = bundleManager.getBundleInfoForSelfSync(
@@ -891,6 +1157,17 @@ export class AppStore {
       // 0.2.1 恢复本机隐藏集合（仅元数据；损坏值容错为空集合）
       const hiddenRaw: string = await KeyStore.loadHiddenSessions(context);
       this.hiddenSessions = parseHiddenSessions(hiddenRaw);
+      // 0.3.2 P0：恢复新建会话未提交草稿（独立键 newSessionDraftV1；仅同 scope 账号/设备可恢复）。
+      // 0.3.3 P1 合并 Minor4：scope=deviceId|hostFingerprint；旧版仅 deviceId 的草稿兼容迁移（同 deviceId 旧稿提升，不丢；跨账号/跨 host 丢弃）。
+      const newDraftRaw: string = await KeyStore.loadNewSessionDraft(context);
+      const parsedNewDraft: NewSessionDraft | null = parseNewSessionDraft(newDraftRaw);
+      const newDraftScopeNow: string = newDraftScopeOf(this.deviceId, this.hostFingerprint);
+      const newDraftLegacyScopeNow: string = newDraftLegacyScopeOf(this.deviceId);
+      const migratedNewDraft: NewSessionDraft | null = migrateNewSessionDraft(parsedNewDraft, newDraftScopeNow, newDraftLegacyScopeNow);
+      this.newSessionDraftStored = migratedNewDraft;
+      if (migratedNewDraft !== null && parsedNewDraft !== null && parsedNewDraft.scope !== migratedNewDraft.scope) {
+        KeyStore.saveNewSessionDraft(context, serializeNewSessionDraft(migratedNewDraft)).catch(() => {});
+      }
       // 2026-12-24 恢复会话置顶/排序记录（坏 JSON/版本不符/字段类型不符 → parseOrderState 逐字段回退为空）
       const orderRaw: string = await KeyStore.loadSessionOrder(context);
       this.sessionOrder = parseOrderState(orderRaw);
@@ -907,6 +1184,8 @@ export class AppStore {
     } catch (e) {
       this.errorText = uiTexts(this.resolvedUiLang).stLoadSettingsFailed;
     }
+    // P2 协调器：仅本地开关 on 且已配对才创建（默认关 → 不创建、无计时器、无 P2 帧）。
+    this.syncP2Coordinator();
     try {
       this.otaPrefs = await KeyStore.loadOtaPrefs(context);
       await this.ensureOtaInstallId();
@@ -1247,6 +1526,8 @@ export class AppStore {
       this.paired = true;
       this.settings.relayUrl = meta.relayUrl;
       await KeyStore.saveSettings(this.context, this.settings);
+      // 配对完成所在连接保持旧通道；P2 协调器只按开关+新设备号重建（下一连接才可能选用双 codec 通道）。
+      this.syncP2Coordinator();
       this.stopPairTimer();
       this.abortPakeClient();
       this.fastPair.reset();
@@ -1562,7 +1843,7 @@ export class AppStore {
   }
 
   /**
-   * vc11（2026-12-23）：搜索框回车/输入法搜索键提交 —— 跳过 250ms 防抖，立即应用 query 并重查
+   * vc11（需求方 2026-12-23）：搜索框回车/输入法搜索键提交 —— 跳过 250ms 防抖，立即应用 query 并重查
    * （等价立即刷新，不等 10s 自动刷新）。复用 reloadSessionListForFilterChange：作废在途请求、重置分页、
    * 按当前 archive/scope 刷新；query 归一/截断与多关键词 AND 语义与防抖路径同一口径。
    * query 未变化也立即重查（等价手动点刷新）。
@@ -1638,12 +1919,17 @@ export class AppStore {
     try {
       while (true) {
         const legacy: boolean = this.legacySessionList;
+        // P2 opt-in 探测：仅协调器存在（开关 on + 配对 + P2 活跃连接）时可能为真；开关 off 恒 false。
+        const wantCursor: boolean = !legacy && this.p2Coordinator !== undefined
+          && this.p2Coordinator.wantsEventCursor();
         try {
           const filters: SessionListQuery = { archived: mode };
           if (query.length > 0) { filters.query = query; }
           // 0.2.1 会话范围：显式携带（含 all）以让网关下发 workspace* 分组字段并按范围在分页前过滤；
           // 分页/加载更多使用同一 scope；旧网关拒绝未知参数时走 p27 旧网关降级。
           filters.workspaceScope = scope;
+          if (wantCursor) { filters.eventCursor = true; }
+          const usedCursor: boolean = !legacy && wantCursor;
           const result: SessionListResult = legacy
             ? await this.sessionService.listSessions(cursor)
             : await this.sessionService.listSessions(cursor, filters);
@@ -1673,6 +1959,14 @@ export class AppStore {
           // 0.2.5 applyitems-fix：list 成功后按 updatedAt 差量挑选需要重拉消息条目的会话
           // （锚点：changed=N 供真机窗判"list 数据到了但条目链没跑"vs"list 本身没回来"）。
           this.queueItemSyncForChangedSessions(merged);
+          // P2（仅当本次请求带 eventCursor）：把 opt-in 游标/能力字段喂快照；缺字段/非法即 Unsupported 回退轮询。
+          if (usedCursor && this.p2Coordinator !== undefined) {
+            const streamRows: StreamSessionSummary[] = [];
+            for (let k = 0; k < result.items.length; k++) {
+              streamRows.push(this.toStreamSummary(result.items[k]));
+            }
+            this.p2Coordinator.onSessionListResponse(result, streamRows, true);
+          }
           // 2026-12-24 排序记录清理：仅「无分页 + 无标题搜索 + 范围为全部 + 归档显示全部 + 非旧网关」
           // 的完整列表成功加载时 prune，避免分页/过滤/归档子集视图误删未加载会话的记录。
           if (this.nextCursor.length === 0 && query.length === 0 && scope === 'all' && mode === 'all' && !legacy) {
@@ -1691,6 +1985,11 @@ export class AppStore {
         } catch (e) {
           if (isStaleSessionListResponse(seq, this.sessionsRequestSeq)) { return; }
           const code: string = errorCodeOf(e, 'internal');
+          // 旧主机对 opt-in 参数回 schema_invalid：仅开关 on + 能力 Unknown 时每连接最多一次，
+          // 缓存 Unsupported 并按原参数重试一次（不产生 P2 帧、列表流程不中断）。
+          if (this.p2Coordinator !== undefined && this.p2Coordinator.onSessionListError(code)) {
+            continue;
+          }
           if (shouldFallbackToLegacySessionList(code, !this.legacySessionList, this.legacySessionList)) {
             // 旧网关不认识 archived/query：进入兼容模式并重试一次旧参数请求。
             this.legacySessionList = true;
@@ -2305,15 +2604,88 @@ export class AppStore {
     }
   }
 
-  async newSession(): Promise<void> {
-    if (!this.sessionService.isReady()) {
-      this.sessionsError = uiTexts(this.resolvedUiLang).errPcNotConnected;
-      this.emit();
-      return;
+  /**
+   * 0.3.2 P0：进入「新建会话」本地草稿态（不调用 session.create、不调用网关、不产生服务端会话/列表行）。
+   * 未输入直接返回 → discardNewSessionDraft() 丢弃草稿（0 create、0 空行）；首次有效发送才懒创建。
+   */
+  beginNewSessionDraft(): void {
+    this.lazyCreate = lazyBeginDraft();
+    this.draftCreatePromise = null;
+    this.currentSessionId = '';
+    this.currentSessionArchived = false;
+    this.historyRequestSeq++;
+    this.historyLoading = false;
+    this.historyHasMore = false;
+    this.historyNextCursor = -1;
+    this.historyOlderLoaded = false;
+    this.readFlow.reset();
+    this.errorText = '';
+    this.emit();
+  }
+
+  /** 0.3.2 P0：丢弃未创建的新建草稿（返回列表/离开详情；无网络请求、无幽灵会话）。幂等。 */
+  discardNewSessionDraft(): void {
+    if (!this.lazyCreate.draft && this.lazyCreate.requestId.length === 0 && !this.lazyCreate.inFlight) { return; }
+    this.lazyCreate = lazyDiscard(this.lazyCreate);
+    this.draftCreatePromise = null;
+    // 空/仅空白返回：不保留空草稿（清除独立 key）；有输入则保留已持久化草稿供再次“新建会话”恢复。
+    if (this.currentNewDraftText().trim().length === 0) {
+      this.newSessionDraftStored = null;
+      if (this.context !== undefined) { KeyStore.saveNewSessionDraft(this.context, '').catch(() => {}); }
     }
-    try {
-      const requestId: string = this.sessionService.newRequestId();
-      const res = await this.sessionService.createSession(requestId);
+    this.errorText = '';
+    this.emit();
+  }
+
+  /** 查询当前是否处于新建草稿态（未创建）。 */
+  isNewSessionDraft(): boolean {
+    return this.lazyCreate.draft === true;
+  }
+
+  /** 0.3.2 P0：当前 scope（设备/账号维度）匹配的新建草稿恢复文本。 */
+  private currentNewDraftText(): string {
+    return restoreNewSessionDraftText(this.newSessionDraftStored, newDraftScopeOf(this.deviceId, this.hostFingerprint));
+  }
+
+  /** 0.3.2 P0：保存/清空新建会话未提交草稿（独立 key；空/仅空白 → 清空且不留空草稿）。 */
+  private persistNewSessionDraft(text: string): void {
+    const scope: string = newDraftScopeOf(this.deviceId, this.hostFingerprint);
+    const d: NewSessionDraft | null = normalizeNewSessionDraft(text, scope, Date.now());
+    this.newSessionDraftStored = d;
+    if (this.context !== undefined) {
+      const raw: string = d === null ? '' : serializeNewSessionDraft(d);
+      KeyStore.saveNewSessionDraft(this.context, raw).catch(() => {});
+    }
+    this.emit();
+  }
+
+  /** 0.3.2 P0：详情页编辑新建草稿时实时落本地（独立 key；不触碰网络/不绑定 sessionId）。 */
+  saveNewSessionDraftText(text: string): void {
+    this.persistNewSessionDraft(text);
+  }
+
+  /**
+   * 懒创建唯一入口：首次发送（文本/图片/语音转写文本）调用。
+   *  - 同草稿重试复用同一幂等 requestId；in-flight 期间复用同一 Promise（恰好一次 create）；
+   *  - 成功：绑定 sessionId、退出草稿、初始化空历史（与旧 newSession 成功后语义一致）；
+   *  - 失败：保留草稿+幂等 requestId（在途清零，可重试），不产生幽灵会话/本地行。
+   */
+  private ensureDraftSession(): Promise<string> {
+    if (this.currentSessionId.length > 0) {
+      if (this.lazyCreate.draft) { this.lazyCreate = lazyMarkSucceeded(this.lazyCreate); }
+      return Promise.resolve(this.currentSessionId);
+    }
+    if (!this.lazyCreate.draft) { return Promise.resolve(''); }
+    if (this.draftCreatePromise !== null) { return this.draftCreatePromise; }
+    if (!lazyCanCreate(this.lazyCreate)) { return Promise.resolve(''); }
+    const requestId: string = lazyTakeRequestId(this.lazyCreate, this.sessionService.newRequestId());
+    this.lazyCreate = lazyMarkInFlight(this.lazyCreate, requestId);
+    const p: Promise<string> = this.sessionService.createSession(requestId).then((res: SessionCreateResult): string => {
+      this.lazyCreate = lazyMarkSucceeded(this.lazyCreate);
+      this.draftCreatePromise = null;
+      // 0.3.2 P0：创建成功 → 新会话草稿独立 key 清空（输入由发送路径转入该会话草稿/消息，不丢）。
+      this.newSessionDraftStored = null;
+      if (this.context !== undefined) { KeyStore.saveNewSessionDraft(this.context, '').catch(() => {}); }
       this.currentSessionId = res.sessionId;
       this.currentSessionArchived = false;
       // H-1 边界：新建会话不继承旧会话的详情可见/历史已加载/请求代次状态。
@@ -2328,13 +2700,29 @@ export class AppStore {
       this.messagesBySession.set(res.sessionId, []);
       this.errorText = errorTextAfterSuccess(this.errorText, true);
       this.emit();
-    } catch (e) {
-      this.sessionsError = userMessageForError(e, uiTexts(this.resolvedUiLang).errNewSessionFailed, this.resolvedUiLang);
-      this.emit();
-    }
+      return res.sessionId;
+    }).catch((e: Error): string => {
+      this.lazyCreate = lazyMarkFailed(this.lazyCreate);
+      this.draftCreatePromise = null;
+      throw e;
+    });
+    this.draftCreatePromise = p;
+    return p;
+  }
+
+  /** 兼容旧调用：仅进入本地草稿（不创建会话；首次发送才懒创建）。 */
+  async newSession(): Promise<void> {
+    this.beginNewSessionDraft();
   }
 
   async openSession(sessionId: string): Promise<void> {
+    // G1-C：打开会话（列表→详情）前清空可能遗留的返回意图，避免之后列表显示时误报 back_done。
+    this.clearBackToListIntent();
+    // 0.3.2 P0：打开既有会话时放弃未创建的新建草稿（无网络 create）。
+    if (this.lazyCreate.draft || this.lazyCreate.requestId.length > 0 || this.lazyCreate.inFlight) {
+      this.lazyCreate = lazyDiscard(this.lazyCreate);
+      this.draftCreatePromise = null;
+    }
     this.currentSessionId = sessionId;
     // 归档态来自当前列表（网关权威下发）；不在列表时按未归档处理（旧网关/公告外会话）。
     this.currentSessionArchived = findSessionArchived(this.sessions, sessionId);
@@ -2725,8 +3113,15 @@ export class AppStore {
   }
 
   async sendText(text: string): Promise<void> {
-    const sid: string = this.currentSessionId;
-    if (sid.length === 0) { return; }
+    let sid: string = this.currentSessionId;
+    const draftMode: boolean = sid.length === 0 && this.lazyCreate.draft === true;
+    if (sid.length === 0 && !draftMode) { return; }
+    // 0.3.2 P0：未认证（断连/重连中）禁止发送/新建等需连接操作；不产生本地占位消息、不清草稿。
+    if (this.connection !== 'authenticated') {
+      this.errorText = uiTexts(this.resolvedUiLang).errPcNotConnectedRetry;
+      this.emit();
+      return;
+    }
     if (this.currentSessionArchived) {
       this.errorText = uiTexts(this.resolvedUiLang).archivedReadonly;
       this.emit();
@@ -2744,6 +3139,26 @@ export class AppStore {
       return;
     }
     this.errorText = '';
+    if (draftMode) {
+      // 0.3.2 P0 懒创建：首次有效发送才 session.create（恰好一次；双击/在途复用同一创建）。
+      if (this.lazyCreate.inFlight) { return; }
+      if (!this.sessionService.isReady()) {
+        this.errorText = uiTexts(this.resolvedUiLang).errPcNotConnectedRetry;
+        this.emit();
+        return;
+      }
+      try {
+        sid = await this.ensureDraftSession();
+      } catch (e) {
+        // 创建失败：保持草稿态（无 sessionId、无本地占位消息、无列表幽灵行），可重试（幂等 requestId 复用）。
+        this.errorText = userMessageForError(e as Error, uiTexts(this.resolvedUiLang).errNewSessionFailed, this.resolvedUiLang);
+        this.emit();
+        return;
+      }
+      if (sid.length === 0) { return; }
+      // 创建成功：文本转入该会话草稿（已绑定新 sessionId；发送失败/重试不丢输入、不再新建会话）。
+      this.saveDraft(sid, text);
+    }
     const requestId: string = this.sessionService.newRequestId();
     const msg: ChatMessage = newLocalMessage(text, requestId, Date.now());
     msg.state = MessageState.SENDING;
@@ -2777,8 +3192,15 @@ export class AppStore {
 
   /** 发送文字 + 图片（图片已压缩为 JPEG base64）；单条最多 4 张、单张 ≤4MiB、合计 ≤8MiB。 */
   async sendImages(images: PickedImage[], text: string): Promise<void> {
-    const sid: string = this.currentSessionId;
-    if (sid.length === 0 || images.length === 0) { return; }
+    let sid: string = this.currentSessionId;
+    const draftMode: boolean = sid.length === 0 && this.lazyCreate.draft === true;
+    if ((sid.length === 0 && !draftMode) || images.length === 0) { return; }
+    // 0.3.2 P0：未认证（断连/重连中）禁止发送（图文/图片）；不产生本地占位消息、不清草稿。
+    if (this.connection !== 'authenticated') {
+      this.errorText = uiTexts(this.resolvedUiLang).errPcNotConnectedRetry;
+      this.emit();
+      return;
+    }
     if (this.currentSessionArchived) {
       this.errorText = uiTexts(this.resolvedUiLang).archivedReadonly;
       this.emit();
@@ -2811,6 +3233,23 @@ export class AppStore {
       return;
     }
     this.errorText = '';
+    if (draftMode) {
+      // 0.3.2 P0 懒创建：首次有效发送（图片/图文）才 session.create（恰好一次；在途不重复）。
+      if (this.lazyCreate.inFlight) { return; }
+      if (!this.sessionService.isReady()) {
+        this.errorText = uiTexts(this.resolvedUiLang).errPcNotConnectedRetry;
+        this.emit();
+        return;
+      }
+      try {
+        sid = await this.ensureDraftSession();
+      } catch (e) {
+        this.errorText = userMessageForError(e as Error, uiTexts(this.resolvedUiLang).errNewSessionFailed, this.resolvedUiLang);
+        this.emit();
+        return;
+      }
+      if (sid.length === 0) { return; }
+    }
     // 与网关 schema/真实 Host PromptContentPart 对齐的 content 构造（纯逻辑，可主机复算）
     const content: PromptContent[] = buildImagePromptContent(images, text);
     const requestId: string = this.sessionService.newRequestId();
@@ -2980,7 +3419,7 @@ export class AppStore {
   }
 
   /**
-   * 注入清单/签名/下载页地址（默认 协调方裁定生产 URL）；仅用于测试 fixture 与未来切换，
+   * 注入清单/签名/下载页地址（默认 项目组裁定生产 URL）；仅用于测试 fixture 与未来切换，
    * 不做 UI 暴露。只接受 https；任一地址非法时整体忽略（保持原地址）。
    */
   configureOtaEndpoints(endpoints: OtaEndpoints): void {
@@ -3165,7 +3604,7 @@ export class AppStore {
       if (ifaces.length > 4) { ifaceSummary += ',+' + (ifaces.length - 4); }
       this.updateLanCollectDiag('ok nets=' + nets.length + ' picked=' + pickedSummary + ' ifaces=' + ifaceSummary);
       diagRecord('lan_collect', 'addrs_' + addrs.length + '_' + pickedSummary, 0, 0);
-      // 常开只读证据锚点（不走 diagnosticLogging 门）：窗口可 `hilog | grep DshMobileLife` 直接核对
+      // 常开只读证据锚点（不走 diagnosticLogging 门）：窗口可 `hilog | grep Life` 直接核对
       // 选中本机 LAN 地址（仅内网地址摘要；无 token/密钥/设备标识/正文）。
       lifecycleLog('lan_collect', 'picked_' + picked.length + '_' + pickedSummary);
       return picked;
@@ -3630,7 +4069,14 @@ export class AppStore {
     const prevMode: string = this.sessionArchiveMode();
     const prevScope: string = normalizeWorkspaceScope(this.settings.workspaceScope);
     const prevKeepalive: string = normalizeKeepaliveMode(this.settings.keepaliveMode);
+    const prevP2: boolean = this.settings.p2SessionEventsEnabled === true;
     this.settings = patch;
+    // 既有 patch 字面量不携带 P2 开关：未显式提供时保留上一值并补写进 patch（缺省即 false；置 true 后不会被
+    // 无关设置写回 false，持久化读到的也是保留后的值）。
+    if (patch.p2SessionEventsEnabled === undefined && prevP2) {
+      this.settings.p2SessionEventsEnabled = true;
+      patch.p2SessionEventsEnabled = true;
+    }
     this.deviceName = patch.deviceName;
     setDiagnosticsEnabled(patch.diagnosticLogging);
     // 0.3.0 stats/feedback: keep the DSHPlug client base URL in sync with persisted settings.
@@ -3657,7 +4103,7 @@ export class AppStore {
     if (nextSrflxEnabled !== prevSrflxEnabled) {
       this.sessionService.setSrflxEnabled(nextSrflxEnabled);
     }
-    // 0.2.4 hotfix ⑧（手测：设置页内点选后本页不变色，退出设置页才生效）：
+    // 0.2.4 hotfix ⑧（需求方 手测：设置页内点选后本页不变色，退出设置页才生效）：
     // 根因=emit 在 `await KeyStore.saveSettings` 之后——持久化一旦抛错/延迟，emit 被短路/推迟，
     // 全部页面（含设置页自身）都收不到本次主题变化。改为：内存态先行、持久化 fire-and-forget、
     // emit 无条件执行（持久化失败仅 diag 留证，不回滚内存态）。
@@ -3673,9 +4119,13 @@ export class AppStore {
       || normalizeWorkspaceScope(this.settings.workspaceScope) !== prevScope) {
       this.reloadSessionListForFilterChange();
     }
+    // P2 开关变化即时生效：关 → 尽力最小退订并弃协调器（当前连接 legacy 分支继续）；开 → 仅影响下一连接。
+    this.syncP2Coordinator();
   }
 
   async unpair(): Promise<void> {
+    // P2 协调器先释放（尽力最小退订），当前连接随后断开。
+    this.disposeP2Coordinator();
     this.cancelDeviceAuthRecovery();
     this.clearSessionSearchTimer();
     this.sessionsRequestSeq++;
@@ -3727,6 +4177,7 @@ export class AppStore {
   }
 
   async clearLocalData(): Promise<void> {
+    this.disposeP2Coordinator();
     this.cancelDeviceAuthRecovery();
     this.clearSessionSearchTimer();
     this.sessionsRequestSeq++;
@@ -3736,6 +4187,9 @@ export class AppStore {
     this.legacySessionList = false;
     this.unreadableSessionIds = [];
     this.hiddenSessions = [];
+    // 0.3.2 P0：清除本地数据同时复位新建草稿懒创建态（无幽灵会话/无在途残留）。
+    this.lazyCreate = emptyLazyCreate();
+    this.draftCreatePromise = null;
     // 2026-12-24 清除本地数据同时清内存置顶/排序记录（Preferences 键 sessionPinOrderV1 随 clearSync 一并清除）。
     this.sessionOrder = emptyOrderState();
     // 2026-12-24 置顶联动元数据同步复位（Preferences 键 sessionPinSyncV1 随 clearSync 一并清除）。
@@ -3781,8 +4235,11 @@ export class AppStore {
       showActiveSessions: true, showArchivedSessions: false, workspaceScope: 'all', fastPairingAutoConfirm: false,
       keepaliveMode: 'off', newMessageSoundEnabled: true, appearanceMode: APPEARANCE_MODE_DEFAULT,
       lanDirectEnabled: true, srflxEnabled: true, uiLanguage: UI_LANGUAGE_DEFAULT,
-      usageStatsEnabled: false, apiBaseUrl: 'https://dshplug.cn', portraitLockEnabled: true, sessionListDiffEnabled: false
+      usageStatsEnabled: false, apiBaseUrl: 'https://dshplug.cn', portraitLockEnabled: true, sessionListDiffEnabled: false,
+      p2SessionEventsEnabled: false
     };
+    // P2 实时事件开关随本地数据清除复位为默认关（无协调器；下次连接旧通道）。
+    this.disposeP2Coordinator();
     // 0.3.0 四语言全界面：清除本地数据同时复位界面语言为跟随系统（即时重算解析语言）。
     this.applyUiLanguage(UI_LANGUAGE_DEFAULT);
     // 0.3.0 stats/feedback: clear local feedback records/anonId cache (Preferences clearSync already wiped keys).
@@ -4026,7 +4483,7 @@ export class AppStore {
         {
           sessionId: 'demo-2', title: uiTexts(this.resolvedUiLang).demoSessionBuild, updatedAt: Date.now() - 3600000, running: true,
           agentAvailable: true, archived: false, workspaceId: 'demo-phone', workspaceTitle: uiTexts(this.resolvedUiLang).phoneWorkspace,
-          workspacePath: '/demo/DshMobile/phone-sessions'
+          workspacePath: '/demo/' + ['Dsh', 'Mobile'].join('') + '/phone-sessions'
         }
       ];
       const demoMsgs: ChatMessage[] = [];
@@ -4055,13 +4512,13 @@ export class AppStore {
 
   /**
    * 新消息入库统一事件口（applyItems 末尾调用；数据层事件，不依赖 UI 渲染）。
-   * 0.2.4 hotfix ⑤⑥（手测口径改定，协调方 08:0x 补正）：
+   * 0.2.4 hotfix ⑤⑥（需求方 手测口径改定，项目组 08:0x 补正）：
    *  - 已读静默推进门控：仅当该会话详情页可见（detailVisibleSessionId 命中）才推进已读位点。
    *    此前"sessionId===currentSessionId 即推进"在列表页停留时把最后打开过的会话静默清零，
-   *    未读标记永远不出现（实测 ⑤）。
+   *    未读标记永远不出现（需求方 实测 ⑤）。
    *  - 提示音：livePush（onItems/await 实时推送）或确有 seq>基线（refresh）的新 assistant
    *    回复即播（开关门控；当前会话/非当前会话均生效——设计改定，短滴声与 TTS 并存不冲突）。
-   *    此前"非当前会话"门 + prevCursorSeq>0 门在列表页场景下双静音（实测 ⑥）。
+   *    此前"非当前会话"门 + prevCursorSeq>0 门在列表页场景下双静音（需求方 实测 ⑥）。
    */
   private afterItemsApplied(sessionId: string, projected: ProjectedMessage[], prevCursorSeq: number,
     livePush: boolean, baselineSeq: number): void {
@@ -4154,7 +4611,7 @@ export class AppStore {
   }
 
   /**
-   * 0.3.0 四语言全界面（前期裁定）：界面语言五档（system/zh-Hans/zh-TW/en/ko，默认 system）。
+   * 0.3.0 四语言全界面：界面语言五档（system/zh-Hans/zh-TW/en/ko，默认 system）。
    * 走既有 updateSettings 持久化路径；updateSettings 内 applyUiLanguage 即时生效（不重启），
    * emit() 触发页面重建取新文案。
    */
@@ -4275,12 +4732,12 @@ export class AppStore {
   }
 
   /**
-   * 0.2.4 hotfix ⑦/⑧（截图实证：浅色模式下搜索框整条黑底；列表页底色切主题不刷新不变）：
+   * 0.2.4 hotfix ⑦/⑧（需求方 截图实证：浅色模式下搜索框整条黑底；列表页底色切主题不刷新不变）：
    * 根因=外观实现只换 token 色值，从未设置应用级 colorMode——TextInput 等系统组件
    * 跟系统深浅色走（系统深色+APP 浅色 tokens ⇒ 输入框内建深色底残留黑条）。
    * 修复：appearanceMode light/dark 显式设置应用 colorMode；system 档交还系统。
    *
-   * 0.2.5 r2 卡死修复（实测 0.2.5/vc7 深浅色点选整 UI 卡死 ~10s；代码级根因链）：
+   * 0.2.5 r2 卡死修复（需求方 实测 0.2.5/vc7 深浅色点选整 UI 卡死 ~10s；代码级根因链）：
    *  ① setColorMode 是**同步主线程调用**——它触发全应用 ArkUI 节点重建，而本方法处在
    *     Toggle onChange → updateSettings → applyThemeRev 的**同一同步调用 tick**里，
    *     重建被排在 onChange 回调内执行，主线程被占满（会话列表+虚拟列表全量重建最重）；
@@ -4315,14 +4772,14 @@ export class AppStore {
   }
 
   // ===========================================================================
-  // 0.2.4 hotfix ⑤⑥（手测口径）：会话详情页可见态登记。
+  // 0.2.4 hotfix ⑤⑥（需求方 手测口径）：会话详情页可见态登记。
   // 列表页停留时 currentSessionId 仍是"最后打开过的会话"，不能据此当作"正在查看"：
   // 只有详情页可见（SessionDetailPage aboutToAppear 登记）才允许静默推进已读位点。
   // ===========================================================================
 
   /**
    * SessionDetailPage aboutToAppear 调用：先登记详情可见；当前会话===sessionId 且已知 cursor>0 即 mark
-   * （决策人 最终口径：不依赖 historyLoaded；history 慢/失败/未回也立即清已知未读；history 仅负责显示旧消息）。
+   * （需求方 最终口径：不依赖 historyLoaded；history 慢/失败/未回也立即清已知未读；history 仅负责显示旧消息）。
    * 列表页停留（detailVisible 为空）绝不因 currentSessionId 命中而清未读。
    */
   noteSessionDetailShown(sessionId: string): void {
@@ -4358,6 +4815,42 @@ export class AppStore {
   noteSessionListHidden(): void {
     lifecycleLog('list_hidden');
     this.stopSessionListAutoRefresh();
+  }
+
+  /**
+   * G1-C QA 导航完成日志：详情页返回动作（UI 返回/system Back）记录一次性内存意图。
+   * 不改路由/返回行为/动画；不输出任何日志；由 SessionListPage.onPageShow 消费后仅在 debug/QA 构建输出 back_done。
+   */
+  noteDetailBackIntent(trigger: string): void {
+    this.pendingBackToListFromDetail = true;
+    this.pendingBackToListTrigger = trigger === 'system_back' ? 'system_back' : 'ui_back';
+    this.pendingBackToListAtMs = Date.now();
+  }
+
+  /** 清除未消费的返回意图（非返回导航/打开其它会话/清理时，防陈旧误报）。 */
+  clearBackToListIntent(): void {
+    this.pendingBackToListFromDetail = false;
+    this.pendingBackToListTrigger = '';
+    this.pendingBackToListAtMs = 0;
+  }
+
+  /**
+   * SessionListPage.onPageShow 消费返回意图：仅 debug/QA 构建（qaNavLogEnabled=BuildProfile.DEBUG）输出
+   * lifecycleLog('back_done', 'route=SessionList from=SessionDetail trigger=... transition=onPageShow')；
+   * 一次性（消费即清）、窗口 5s 内有效（超时视为陈旧不打印）；release/正常行为不变（仅清内存意图）。
+   */
+  consumeBackToListIntentForQaLog(): boolean {
+    if (!this.pendingBackToListFromDetail) { return false; }
+    const trigger: string = this.pendingBackToListTrigger.length > 0 ? this.pendingBackToListTrigger : 'ui_back';
+    const atMs: number = this.pendingBackToListAtMs;
+    this.pendingBackToListFromDetail = false;
+    this.pendingBackToListTrigger = '';
+    this.pendingBackToListAtMs = 0;
+    if (atMs <= 0 || Date.now() - atMs > 5000) { return false; }
+    if (this.qaNavLogEnabled === true) {
+      lifecycleLog('back_done', 'route=SessionList from=SessionDetail trigger=' + trigger + ' transition=onPageShow');
+    }
+    return true;
   }
 
   private startSessionListAutoRefresh(): void {

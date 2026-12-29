@@ -311,7 +311,7 @@ fun SessionDetailScreen(vm: AppViewModel, sessionId: String, onBack: () -> Unit,
 
     fun onVoiceDown() {
         val st = controller.state.value
-        val usable = sessionId.isNotEmpty() && !st.currentSessionArchived
+        val usable = (sessionId.isNotEmpty() || st.currentSessionId.isNotEmpty() || st.draftSession) && !st.currentSessionArchived
         val gate = VoiceSend.voicePressGate(usable, st.currentSessionArchived, machine.current())
         if (gate != "start") {
             val blocked = VoiceSend.voicePressBlockedMessage(gate)
@@ -431,11 +431,28 @@ fun SessionDetailScreen(vm: AppViewModel, sessionId: String, onBack: () -> Unit,
     LaunchedEffect(sessionId) {
         initialBottomGate.enter(sessionId)
         initialScrollDone = false
-        val draft = controller.draftFor(sessionId)
+        val draft: String
+        if (sessionId.isEmpty()) {
+            // P0 懒创建：本地草稿详情（不调用 session.create/openSession/history；首次发送时才创建）；
+            // 再次点击“新建会话”自动载入未提交的新会话草稿（独立 key；无草稿空白）
+            if (!controller.state.value.draftSession || controller.state.value.currentSessionId.isNotEmpty()) controller.openDraftSession()
+            draft = controller.state.value.newSessionDraft
+        } else {
+            draft = controller.draftFor(sessionId)
+            if (controller.state.value.currentSessionId != sessionId) controller.openSession(sessionId)
+        }
         inputText = TextFieldValue(draft, selection = TextRange(draft.length))
         clearedBySend = false
         draftSessionId = sessionId
-        if (controller.state.value.currentSessionId != sessionId) controller.openSession(sessionId)
+    }
+
+    // P0 新会话草稿发送成功（accepted 后 controller 清空 newSessionDraft）→ 清 UI 输入；失败时草稿保留不为空，输入不清
+    LaunchedEffect(sessionId, state.newSessionDraft, state.currentSessionId) {
+        if (sessionId.isEmpty() && state.currentSessionId.isNotEmpty() &&
+            state.newSessionDraft.isEmpty() && inputText.text.isNotBlank()) {
+            inputText = TextFieldValue("")
+            clearedBySend = true
+        }
     }
 
     // 草稿自动保存：输入变化 350ms 去抖后写入控制器/DataStore；
@@ -443,6 +460,14 @@ fun SessionDetailScreen(vm: AppViewModel, sessionId: String, onBack: () -> Unit,
     LaunchedEffect(sessionId, draftSessionId, inputText.text) {
         if (draftSessionId != sessionId) return@LaunchedEffect
         val text = inputText.text
+        if (sessionId.isEmpty()) {
+            // P0 新会话草稿：独立 key 持久化（不与已有 server sessionId 绑定）；空/仅空白不留草稿
+            if (text.isEmpty() && clearedBySend) return@LaunchedEffect
+            if (text == controller.state.value.newSessionDraft) return@LaunchedEffect
+            delay(350L)
+            controller.saveNewSessionDraft(text)
+            return@LaunchedEffect
+        }
         if (text.isEmpty() && clearedBySend) return@LaunchedEffect
         if (text == controller.draftFor(sessionId)) return@LaunchedEffect
         delay(350L)
@@ -455,7 +480,12 @@ fun SessionDetailScreen(vm: AppViewModel, sessionId: String, onBack: () -> Unit,
         onDispose {
             val sid = sessionId
             val text = inputText.text
-            if (sid.isNotEmpty() && draftSessionId == sid) {
+            if (sid.isEmpty()) {
+                // P0 新会话草稿：未提交输入返回时 flush 到独立 key（空/仅空白不留草稿）
+                if (!(text.isEmpty() && clearedBySend)) {
+                    vm.launch { controller.saveNewSessionDraft(text) }
+                }
+            } else if (draftSessionId == sid) {
                 if (!(text.isEmpty() && clearedBySend)) {
                     vm.launch { controller.saveDraft(sid, text) }
                 }
@@ -698,7 +728,8 @@ fun SessionDetailScreen(vm: AppViewModel, sessionId: String, onBack: () -> Unit,
     }
 
     val archived = state.currentSessionArchived
-    val usable = sessionId.isNotEmpty() && !archived
+    // P0 懒创建：草稿详情（未创建/已懒创建绑定 currentSessionId）均允许发送
+    val usable = (sessionId.isNotEmpty() || state.currentSessionId.isNotEmpty() || state.draftSession) && !archived
 
     /**
      * 引用某条消息到输入框：追加到既有草稿后（保留原草稿原样），光标置末尾并请求焦点；
@@ -1109,9 +1140,12 @@ fun SessionDetailScreen(vm: AppViewModel, sessionId: String, onBack: () -> Unit,
             PillButton(text = UiTexts.BUTTON_SEND, onClick = {
                 val t = inputText.text
                 if (usable && t.trim().isNotEmpty() && ComposerLogic.canSendText(t)) {
-                    // 清空 UI 输入；草稿保留到控制器收到 accepted 后 compare-and-clear（失败/超时保留）
-                    clearedBySend = true
-                    inputText = TextFieldValue("")
+                    // 已有会话：清空 UI 输入，草稿保留到 accepted 后 compare-and-clear（失败/超时保留）；
+                    // P0 新会话（sessionId=""）：输入保留到发送成功（accepted 清空草稿后由效果清空 UI），失败不丢输入可重试
+                    if (sessionId.isNotEmpty()) {
+                        clearedBySend = true
+                        inputText = TextFieldValue("")
+                    }
                     if (pendingImages.isNotEmpty()) sendWithImages(t) else sendPlainText(t)
                 }
             }, enabled = usable && inputText.text.trim().isNotEmpty() && !composerTooLong)

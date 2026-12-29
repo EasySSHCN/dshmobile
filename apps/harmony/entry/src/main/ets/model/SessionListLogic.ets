@@ -16,7 +16,7 @@ import { SessionOrderState, effectiveGroupIds } from './SessionOrderLogic';
 import { displayWorkspaceName } from './WorkspaceNames';
 // 0.3.0 四语言全界面：统一文案入口（函数末可选 lang 参数，缺省 zh-Hans 保持既有调用/单测行为）。
 import { activeUiTexts, uiFormat, uiTexts } from './UiTexts';
-import { connStatusText } from './KeepaliveLogic';
+import { connStatusText, sessionListE2eWarningText } from './KeepaliveLogic';
 // r6 顶部下拉更新：phase 常量与详情页底部上拉刷新同源（MessageListLogic），同族口径零复制。
 import { PULL_IDLE, PULL_PULLING, PULL_READY, PULL_REFRESHING, PULL_FAILED } from './MessageListLogic';
 
@@ -32,12 +32,15 @@ export function isSessionListRateLimited(code: string): boolean {
 }
 
 /**
- * 2026-12-25 UI 调整：会话列表状态行只保留连接状态/传输标签，绝不拼接“上次在线”。
+ * 2026-12-25 需求方UI：会话列表状态行只保留连接状态/传输标签，绝不拼接“上次在线”。
  * 调用 connStatusText 时 lastOnlineAtMs 固定为 0，保证基文案不含上次在线；
  * 会话列表/顶栏完全不展示 lastOnline（设置页保活卡自行展示）。
  */
 export function sessionListConnLineText(connStatus: string, connection: string, lang: string): string {
-  return connStatusText(connStatus, connection, 0, 0, lang);
+  const base: string = connStatusText(connStatus, connection, 0, 0, lang);
+  // 0.3.3 P0：E2E 就绪从列表正常态移除；仅 authenticated 但绿色未成立时追加明确警告（连接中/重连中不重复）。
+  const warn: string = sessionListE2eWarningText(connStatus, connection, lang);
+  return warn.length > 0 ? base + ' · ' + warn : base;
 }
 
 /** retriesDone = 已经做过的重试次数；最多重试 SESSION_LIST_MAX_RETRIES 次（总尝试 1+3 次）。 */
@@ -134,7 +137,7 @@ export function sessionsAfterListFailure(existing: SessionView[]): SessionView[]
 /** 搜索输入防抖（毫秒）。输入停顿后只发一次 session.list。 */
 export const SESSION_SEARCH_DEBOUNCE_MS: number = 250;
 /**
- * 顶行「设置」「刷新」动作按钮统一宽度（vp，0.3.0 vc11 2026-12-23）：
+ * 顶行「设置」「刷新」动作按钮统一宽度（vp，0.3.0 vc11 需求方2026-12-23）：
  * 以现有「设置」按钮宽度规格（13fp 单行 + 紧凑 padding）为准；刷新同宽，释放宽度归搜索框（layoutWeight）。
  */
 export const SESSION_TOP_ACTION_WIDTH_VP: number = 64;
@@ -165,7 +168,7 @@ export function shouldRequestSessionList(mode: string): boolean {
 // 0.2.4 hotfix r3（P0 会话运行态同步断链）：会话列表自动刷新（拉取式状态同步补齐）
 // 根因：手机端 running/updatedAt 唯一数据源是 session.list（纯拉取），而拉取触发只有
 // 连接 ready 边沿 + 手动刷新按钮 —— 列表页存活期间零轮询 ⇒ PC 已运行/已空闲，
-// 手机端状态与“最后活动”时间戳全部停在打开那一刻（双端截图 21 分钟不更新实证）。
+// 手机端状态与“最后活动”时间戳全部停在打开那一刻（需求方 双端截图 21 分钟不更新实证）。
 // 修复口径（与“状态到了 UI 不更新”家族一致）：数据层定时拉取 + 存活页 emit 实时重渲；
 // 页面不可见即停（不空转、不耗电）。
 // ---------------------------------------------------------------------------
@@ -182,7 +185,7 @@ export function shouldAutoRefreshSessionListTick(alive: boolean, ready: boolean,
 }
 
 // ---------------------------------------------------------------------------
-// 顶部下拉更新手势（协调方 2026-12-22 补充派单，产品需求，r6 批次；lan-guard-fix 实现）：
+// 顶部下拉更新手势（项目组 2026-12-22 补充派单，需求方需求，r6 批次；lan-guard-fix 实现）：
 // 与详情页底部上拉刷新（MessageListLogic.BottomPullRefreshMachine，需求④）同族口径，
 // 方向相反（列表页顶部向下拉）；阈值/上限与详情页常量同值（56/96 vp）。
 // 冲突排除：armed 必须列表处于顶部（scroller offsetY<=0）——非顶部时手势纯为普通
@@ -386,7 +389,7 @@ export function sessionListQueryText(raw: string): string {
 }
 
 // ---------------------------------------------------------------------------
-// 0.3.0 vc11（2026-12-23 18:16）：会话列表搜索「回车提交」
+// 0.3.0 vc11（需求方 2026-12-23 18:16）：会话列表搜索「回车提交」
 // 输入法键盘回车/搜索键 → onSubmit → 立即应用 query 并重查（跳过 250ms 防抖，不等 10s 自动刷新）。
 // 归一/截断/多关键词 AND 语义与防抖路径同一口径（仍走 sessionListQueryText）。
 // ---------------------------------------------------------------------------
@@ -405,7 +408,7 @@ export function resolveSessionSearchSubmit(currentQuery: string, raw: string): S
 }
 
 // ---------------------------------------------------------------------------
-// 0.3.0 r20 / vc10（2026-12-23）：会话标题多关键词 AND 搜索
+// 0.3.0 r20 / vc10（需求方 2026-12-23）：会话标题多关键词 AND 搜索
 // 范围仅标题；空白（半角/全角空格、制表、换行）分隔多关键词，标题需同时包含全部关键词；
 // 归一与网关同口径：NFKC（全半角归一）+ 小写；不做分词/模糊匹配；单关键词与原有子串行为一致。
 // ---------------------------------------------------------------------------
@@ -664,7 +667,7 @@ export function normalizeWorkspacePath(path: string): string {
   return path.trim().replace(/\\/g, '/').toLowerCase();
 }
 
-/** 手机端 workspace 判定：标题“手机端”或路径以 DshMobile/phone-sessions 结尾（兼容 / 与 \\）。 */
+/** 手机端 workspace 判定：标题“手机端”或路径以 phone-sessions 结尾（兼容 / 与 \\）。 */
 export function isPhoneWorkspace(title: string, path: string): boolean {
   if (title.trim() === PHONE_WORKSPACE_TITLE) { return true; }
   const norm: string = normalizeWorkspacePath(path);
@@ -792,7 +795,7 @@ export function buildSessionGroups(sessions: SessionView[], options: SessionGrou
   return groups;
 }
 
-// --- F-01：ForEach 内容键（ArkUI 对相同 key 复用旧子组件、不重跑 item builder） ------
+// --- ForEach 内容键（ArkUI 对相同 key 复用旧子组件、不重跑 item builder） ------
 
 /**
  * 单条会话卡片的内容键：覆盖卡片/已归档角标/左滑归档按钮所依赖的全部字段
@@ -805,7 +808,7 @@ export function sessionContentKey(s: SessionView, unreadSignature?: string, unre
   parts.push(s.workspaceId !== undefined ? s.workspaceId : '');
   parts.push(s.workspaceTitle !== undefined ? s.workspaceTitle : '');
   parts.push(s.workspacePath !== undefined ? s.workspacePath : '');
-  // 2026-12-25 决策人：单卡 key 也纳入未读签名 + 列表视图 epoch（返回详情时强制重算红点/加粗，
+  // 2026-12-25 需求方：单卡 key 也纳入未读签名 + 列表视图 epoch（返回详情时强制重算红点/加粗，
   // 不依赖下一次 session.list）；旧调用不传时保持原 key 形状。
   if (unreadSignature !== undefined || unreadEpoch !== undefined) {
     parts.push('u=' + (unreadSignature !== undefined ? unreadSignature : ''));
@@ -828,12 +831,12 @@ export interface SessionGroupRenderKeyOptions {
    * 可选字段（旧调用方不传时键不变）；未读变化时组键变化 → 子卡片重建、徽章立即刷新。
    */
   unreadSignature?: string;
-  /** 2026-12-25 决策人：列表视图未读刷新 epoch（onPageShow/bridge 递增），确保返回立即重建卡片。 */
+  /** 2026-12-25 需求方：列表视图未读刷新 epoch（onPageShow/bridge 递增），确保返回立即重建卡片。 */
   unreadEpoch?: number;
 }
 
 /**
- * F-01：外层分组 ForEach 的内容键。除组头字段（title/isPhone/totalCount/foldable/expanded）外，
+ * 外层分组 ForEach 的内容键。除组头字段（title/isPhone/totalCount/foldable/expanded）外，
  * 还必须纳入组内每条会话的内容键（含折叠时不可见的项）以及 query/隐藏集合/归档显示模式/归档在途态；
  * 这样同一分组条数不变时，归档/取消归档、标题/时间/运行态变化或开关切换也会换 key 并重建子组件。
  * 数据内容相同则键稳定（多次构建结果一致），避免无意义抖动。
@@ -855,7 +858,7 @@ export function sessionGroupRenderKey(g: SessionGroup, options: SessionGroupRend
   parts.push('v=' + JSON.stringify(visible));
   // 0.2.4 unread-badge-impl：未读版本号进组键（旧调用方不传=空串，键保持稳定）。
   parts.push('u=' + (options.unreadSignature !== undefined ? options.unreadSignature : ''));
-  // 2026-12-25 决策人：列表返回即时刷新 epoch（旧调用方不传时不改变既有键）。
+  // 2026-12-25 需求方：列表返回即时刷新 epoch（旧调用方不传时不改变既有键）。
   if (options.unreadEpoch !== undefined) { parts.push('e=' + String(options.unreadEpoch)); }
   return JSON.stringify(parts);
 }

@@ -7,7 +7,7 @@
  * - 息屏/后台行为如实标注：不申请长时任务（背景音频类长时任务），APP 在后台/息屏时
  *   系统可能不发声 —— 本类不做任何伪装，能播就播、不能播静默失败（diagRecord 留证）。
  *
- * 2026-12-23 sound-fix（实测“有 sound_trigger 日志但从来没听到”根因修复）：
+ * 2026-12-23 sound-fix（需求方 实测“有 sound_trigger 日志但从来没听到”根因修复）：
  *   AVPlayer 状态机要求 fdSrc 只能在 idle 态设置（SDK 注释原文），设置后才会进入 initialized。
  *   旧实现在 stateChange('initialized') 回调里才赋 fdSrc —— 该事件永远不会发生，播放器
  *   死锁在 idle；且 `playing` 标志首调后永远为 true，后续调用全部短路。

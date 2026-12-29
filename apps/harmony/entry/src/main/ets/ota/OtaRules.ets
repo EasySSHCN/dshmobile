@@ -1,6 +1,6 @@
 /**
  * OtaRules：OTA 客户端规则（更新判定/灰度/自动检查/HTTP 错误/包校验/安装策略）纯逻辑。
- * 与 DshMobile/ota/lib/client-rules.mjs 对齐；主机测试读取 vectors/update-check.json、rollout.json、
+ * 与 ota/lib/client-rules.mjs 对齐；主机测试读取 vectors/update-check.json、rollout.json、
  * auto-check.json、verify-errors.json 等。网络/验签由外部注入（OtaChecker/OtaService）。
  */
 import { formatOtaCopy, otaCopyText } from './OtaCopy';
@@ -11,7 +11,7 @@ import { utf8Decode } from '../model/Protocol';
 
 export const OTA_MANIFEST_URL: string = 'https://gz.trae.show/dsh-mobile/ota/mobile/manifest.json';
 export const OTA_MANIFEST_SIG_URL: string = 'https://gz.trae.show/dsh-mobile/ota/mobile/manifest.json.sig';
-/** 2026-12-23 裁定：官网下载页迁至 dshplug.cn（中转/OTA/relay/STUN 仍留 gz.trae.show）；2026-12-23 追加：下载目录按项目分 → /download/DshMobile/。 */
+/** 需求方2026-12-23 裁定：官网下载页迁至 dshplug.cn（中转/OTA/relay/STUN 仍留 gz.trae.show）；2026-12-23 追加：下载目录按项目分 → /download/。 */
 export const OTA_OFFICIAL_DOWNLOAD_PAGE_URL: string = 'https://dshplug.cn/download/DshMobile/';
 export const OTA_DEFAULT_APP_ID: string = 'show.trae.dshmobile';
 export const OTA_MAX_NOTES: number = OTA_MAX_NOTES_LENGTH;

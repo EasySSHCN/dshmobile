@@ -21,7 +21,7 @@ interface LanPinStore {
 /**
  * LAN / 跨网直连管理器（Android M1+M2，2026-12-25）——候选消费 + 单飞探测 + 状态机 + 回退/迟滞 + 终态锁。
  *
- * 对齐方案 B.5/B.6、C.3/C.4 与 协调方 决策 1/2/6/7：
+ * 对齐方案 B.5/B.6、C.3/C.4 与 项目组决策 1/2/6/7：
  *  - 只消费 relay 的 `t:"lan"` lan_offer（不广播、不监听端口、不做 STUN/UDP、不做大流量测速）；
  *  - gen 防旧（gen < maxGen 丢弃；新 gen 清旧队列）；同 gen `gen|type|addr|port` 去重；TTL 过期不探测；
  *  - `lanCertFp` TOFU：首次合法候选持久化；缺失/不匹配/证书变更 fail-closed 丢弃（不静默重学）；
@@ -61,7 +61,7 @@ class LanTransportManager(
         fun onDirectLost() {}
         /** 直连终态：停一切自动重连（与 relay 终态同表）。 */
         fun onDirectTerminal(code: Int, errorCode: String) {}
-        /** 直连通道非终态错误帧（M-02r 选项 B：显式 gateway_restarted/session_absent/rekey_required 转交 DeviceClient）。 */
+        /** 直连通道非终态错误帧（选项 B：显式 gateway_restarted/session_absent/rekey_required 转交 DeviceClient）。 */
         fun onTransportError(code: String, message: String, retryable: Boolean) {}
         fun onDiagnostic(event: String, result: String, bytes: Int) {}
     }
@@ -281,7 +281,7 @@ class LanTransportManager(
                     return
                 }
             }
-            // M-04：用全部本机地址判定同网段（Wi‑Fi + 蜂窝/VPN 并存时不再只看单个 selected()）。
+            // 用全部本机地址判定同网段（Wi‑Fi + 蜂窝/VPN 并存时不再只看单个 selected()）。
             val localAddrs = localAddr.addresses()
             if (!LanTransportLogic.isCandidateEligible(
                     c, localAddrs, true, lanEnabled, srflxEnabled, receivedAt, actualNow,
@@ -315,7 +315,7 @@ class LanTransportManager(
                 diagLocked("lan_reject", "duplicate", 0)
                 return
             }
-            // 证书 pin（协调方 决策 1）：缺失/不匹配/变更 fail-closed，不静默重学。
+            // 证书 pin（项目组决策 1）：缺失/不匹配/变更 fail-closed，不静默重学。
             val store = pinStore
             if (store == null) {
                 diagLocked("lan_reject", "pin_store_unavailable", 0)
@@ -491,7 +491,7 @@ class LanTransportManager(
                     onDirectTerminalInternal(attempt, epoch, 0, code)
                 } else {
                     diag("lan_direct", "error_$code", 0)
-                    // M-02r 选项 B：把直连通道错误码转交 DeviceClient；只有显式 gateway 会话失效码会触发复位/重握手。
+                    // 选项 B：把直连通道错误码转交 DeviceClient；只有显式 gateway 会话失效码会触发复位/重握手。
                     callbacks.onTransportError(code, message, retryable)
                 }
             }

@@ -1,8 +1,8 @@
 /**
- * LanDirectLifecycle（R-01 / R-04）：SessionService 直连生命周期状态与 60s recheck 调度的 Kit-free 组合层。
+ * LanDirectLifecycle：SessionService 直连生命周期状态与 60s recheck 调度的 Kit-free 组合层。
  *
  * 把「直连就绪 / 丢失 / 终态 / 非直连态回落 / 60s 调度启停 / UI 连接回调」从 SessionService 下沉到
- * 可注入、可主机测试的纯逻辑类，避免 SessionService 与 LanTransportManager 组合路径（R-01）只靠源码锚点。
+ * 可注入、可主机测试的纯逻辑类，避免 SessionService 与 LanTransportManager 组合路径只靠源码锚点。
  *
  * 语义：
  *  - onDirectReady：directReady=true、记录句柄、启动 60s recheck、回调 connection authenticated、通知 onReady（重放）；
@@ -20,7 +20,7 @@ export interface LanDirectLifecycleCallbacks {
   onTransportDiag: (state: string, detail: string) => void;
   /** 对外连接状态（AppStore onConnection）。 */
   onConnection: (state: string, detail: string) => void;
-  /** 直连就绪后上层动作（前期裁定 重放未交给传输的密封帧）。 */
+  /** 直连就绪后上层动作（重放未交给传输的密封帧）。 */
   onReady: (transport: LanDirectTransport) => void;
   /** 直连非终态丢失诊断。 */
   onLostDiag: (code: number, lastErrorCode: string) => void;

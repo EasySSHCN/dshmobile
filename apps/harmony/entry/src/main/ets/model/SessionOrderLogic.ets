@@ -2,7 +2,7 @@
  * SessionOrderLogic：会话列表「拖拽排序 + 左滑置顶」纯逻辑模型（无 UI/存储依赖，可 host 单测）。
  *
  * 依据（唯一权威设计）：
- *   DshMobile/docs/会话列表拖拽排序与左滑置顶-需求与设计记录-20261224.md §2.5 / §3
+ *   docs/会话列表拖拽排序与左滑置顶-需求与设计记录-20261224.md §2.5 / §3
  * 持久化格式（Preferences 字符串键 sessionPinOrderV1，v1；与 Android DataStore 键 session_pin_order_v1 同构）：
  *   { "v":1, "pinned":[{sessionId,pinnedAt}], "pinnedOrder":[id...], "normalOrders":{groupKey:[id...]} }
  * 语义要点：

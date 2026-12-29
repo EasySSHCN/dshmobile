@@ -10,7 +10,7 @@ import java.util.Locale
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
- * 系统 TTS 封装（D7：系统 TextToSpeech + 中文音色；无中文音色/初始化失败 → 降级仅显示文字，不内置引擎/不自动下载在线音色）。
+ * 系统 TTS 封装（系统 TextToSpeech + 中文音色；无中文音色/初始化失败 → 降级仅显示文字，不内置引擎/不自动下载在线音色）。
  *
  *  - 回复朗读三档：关 / 手动点读（默认 manual）/ 自动（由 SettingsStore.ttsReadMode 持久化，M2 UI 绑定）；
  *  - init()：绑定引擎（AndroidManifest `<queries>` TTS_SERVICE），设置 zh-CN；探测中文音色（engine.voices 中 language=zh）；

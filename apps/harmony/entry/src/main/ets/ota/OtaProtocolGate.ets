@@ -1,5 +1,5 @@
 /**
- * OtaProtocolGate：PC↔手机版本/协议门（纯逻辑，与 DshMobile/ota/lib/protocol-gate.mjs 对齐）。
+ * OtaProtocolGate：PC↔手机版本/协议门（纯逻辑，与 ota/lib/protocol-gate.mjs 对齐）。
  * 复用现有网关 /health version（0.2.1+）、帧 v、version_unsupported；可选未来字段
  * protocolRange/minAppVersionCode 在存在时参与判定，缺失时使用 APP/清单声明的兼容窗口。
  * 0.2.x 数据/控制帧仅 v1；pair 角色 v2=PAKE、v1=旧扫码。最小门不改 gateway。

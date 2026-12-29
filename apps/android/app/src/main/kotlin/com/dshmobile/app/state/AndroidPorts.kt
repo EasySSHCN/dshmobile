@@ -4,6 +4,7 @@ import com.dshmobile.app.model.PinSyncMeta
 import com.dshmobile.app.model.SessionDraft
 import com.dshmobile.app.model.SessionOrderState
 import com.dshmobile.app.net.DeviceClient
+import com.dshmobile.app.net.SessionEventsTransport
 import com.dshmobile.app.pairing.PairingController
 import com.dshmobile.app.security.SecureStore
 import com.dshmobile.app.settings.HiddenSessionsRepository
@@ -38,6 +39,8 @@ class SettingsStorePort(private val store: SettingsStore, private val hidden: Hi
     override suspend fun setLanDirectEnabled(value: Boolean) { store.setLanDirectEnabled(value) }
     override suspend fun setSrflxEnabled(value: Boolean) { store.setSrflxEnabled(value) }
     override suspend fun setSessionListDiffEnabled(value: Boolean) { store.setSessionListDiffEnabled(value) }
+    override suspend fun setP2SessionEventsEnabled(value: Boolean) { store.setP2SessionEventsEnabled(value) }
+    override suspend fun setPrivacyPolicyAccepted(value: Boolean) { store.setPrivacyPolicyAccepted(value) }
     override suspend fun setKeepaliveMode(value: String) { store.setKeepaliveMode(value) }
     override suspend fun setKeepaliveServiceConsent(value: Boolean) { store.setKeepaliveServiceConsent(value) }
     override suspend fun setKeepaliveFirstDisconnectAt(ms: Long) { store.setKeepaliveFirstDisconnectAt(ms) }
@@ -54,6 +57,8 @@ class SettingsStorePort(private val store: SettingsStore, private val hidden: Hi
     override suspend fun restoreAllHidden(): List<HiddenSessionMeta> = hidden.restoreAll()
     override suspend fun loadSessionOrder(): SessionOrderState = store.loadSessionOrder()
     override suspend fun saveSessionOrder(state: SessionOrderState) { store.saveSessionOrder(state) }
+    override suspend fun loadNewSessionDraftRaw(): String = store.loadNewSessionDraftRaw()
+    override suspend fun saveNewSessionDraftRaw(raw: String) { store.saveNewSessionDraftRaw(raw) }
     override suspend fun loadPinSyncMeta(): PinSyncMeta = store.loadPinSyncMeta()
     override suspend fun savePinSyncMeta(meta: PinSyncMeta) { store.savePinSyncMeta(meta) }
     override suspend fun loadSessionDrafts(): List<SessionDraft> = store.loadSessionDrafts()
@@ -78,9 +83,15 @@ class DeviceClientPort(private val client: DeviceClient) : DevicePort {
             override fun onError(code: String, message: String) = callbacks.onError(code, message)
             override fun onTransport(state: String, established: Boolean) = callbacks.onTransport(state, established)
             override fun onDiag(event: String, result: String, bytes: Int) = callbacks.onDiag(event, result, bytes)
+            override fun onSessionInner(inner: JsonObject) = callbacks.onSessionInner(inner)
         })
     }
     override fun disconnect() = client.disconnect()
+    override fun setP2SessionEventsEnabled(value: Boolean) = client.setP2SessionEventsEnabled(value)
+    override fun sessionEventsTransport(): SessionEventsTransport? =
+        if (client.hasP2Channel()) client else null
+    override fun listSessionsWithEventCursor(cursor: String?, archived: String?, query: String?, workspaceScope: String?): CompletableFuture<JsonObject> =
+        client.listSessions(cursor, archived, query, workspaceScope, eventCursor = true)
     override fun setKeepaliveMode(mode: String) = client.setKeepaliveMode(mode)
     override fun resetKeepaliveWindow() = client.resetKeepaliveWindow()
     override fun setLanDirectEnabled(value: Boolean) = client.setLanDirectEnabled(value)

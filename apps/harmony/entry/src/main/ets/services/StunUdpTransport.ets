@@ -5,9 +5,9 @@
  *  - 一次 Binding Request 字节 → UDP 发往 server(host/port) → 等响应字节（≤timeoutMs）；
  *  - 单次短命 socket（bind 随机端口即收；超时/异常 reject——调用方 probeSrflxCandidate
  *    转 transport_error，静默回退 RELAY，不产生 UI 报错）；
- *  - 不持久监听（打洞映射 keepalive 由 bridge 常驻探测面承担——前期裁定 分工，本文件只做客户端探测）。
+ *  - 不持久监听（打洞映射 keepalive 由 bridge 常驻探测面承担——分工，本文件只做客户端探测）。
  * 真机窗口 NOT_RUN 口径：本文件由 HAP 编译（类型/syscap 检查）覆盖，主机单测注入桩不编译本文件。
- * R9-03 纠偏（2026-12-23 协调方裁定）：手机不做主动 STUN 探测，本文件不被任何产品模块导入
+ * R9-03 纠偏（2026-12-23 项目组裁定）：手机不做主动 STUN 探测，本文件不被任何产品模块导入
  * （保留为独立测试资产，不接入产品调用链）。
  */
 import { socket } from '@kit.NetworkKit';

@@ -1,4 +1,4 @@
-# Third-party notices (Harmony APP, DshMobile)
+# Third-party notices (Harmony APP)
 
 本目录中的 `NobleHashes.ets` 与 `P256.ets` 是下列 MIT 许可开源库的**移植/精简版**
 （非 npm 运行时依赖；不随 APP 安装，只作为源码编入 HAP）：
@@ -15,8 +15,8 @@
   算法步骤与常量逐行对应原库（见各文件头部注释与函数注释中的来源行号/函数名）。
 - P-256 标量乘采用原库同款的完备点公式 + 固定 256 位二进制双倍-累加（每步同时计算倍点与点加并按位
   常量时间选择），不做秘密相关分支；JS JIT/缓存侧信道残余与 Node 端 noble-curves 同级，不宣称硬件级恒定时间。
-- 主机测试 `DshMobile/apps/harmony/test/run-host-tests.mjs` 将本目录 `.ets` 原样复制为 `.ts` 并与
-  `DshMobile/packages/protocol/vectors/v2-pake.json` 的 RFC 9383 / cross 向量逐字节比对；HAP 构建
+- 主机测试 `apps/harmony/test/run-host-tests.mjs` 将本目录 `.ets` 原样复制为 `.ts` 并与
+  `packages/protocol/vectors/v2-pake.json` 的 RFC 9383 / cross 向量逐字节比对；HAP 构建
   （`hvigorw assembleHap`）验证 ArkTS 编译。二者共同证明源码同源。
 
 ## MIT License

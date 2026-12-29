@@ -78,6 +78,8 @@ import {
 
 interface DetailParams {
   sessionId?: string;
+  /** 0.3.2 P0：true=新建会话本地草稿详情（不绑定 sessionId、不调 session.create；首次发送才懒创建）。 */
+  draft?: boolean;
 }
 
 @Entry
@@ -144,6 +146,10 @@ struct SessionDetailPage {
   private draftLoadedSessionId: string = '';
   private bridge: () => void = () => {
     this.snap = AppStore.instance.snapshot;
+    // 0.3.2 P0：懒创建成功（sessionId 由空绑定为实际 id）→ 详情页同步绑定并继续同一发送流程。
+    if (this.sessionId.length === 0 && this.snap.currentSessionId.length > 0) {
+      this.sessionId = this.snap.currentSessionId;
+    }
     // 0.2.4 hotfix ⑧：主题变化即使快照内容相同也强制重渲（themeRev 递增触发 @State 更新）。
     if (AppStore.instance.snapshot.themeRev !== this.themeRevSeen) {
       this.themeRevSeen = AppStore.instance.snapshot.themeRev;
@@ -162,6 +168,10 @@ struct SessionDetailPage {
 
   /** 头部下方一行：当前会话主题（title 为空/加载中/未选会话走四语言兜底）。 */
   private headerTitleText(): string {
+    // 0.3.2 P0：新建会话本地草稿（未创建）头部显示“新建会话”，不假装已有 server session。
+    if (this.sessionId.length === 0 && this.snap.newSessionDraft === true) {
+      return this.tr().listNewSession;
+    }
     return sessionHeaderTitle(this.snap.sessions, this.sessionId,
       this.tr().detailSessionFallback, this.tr().detailNoSession);
   }
@@ -177,15 +187,25 @@ struct SessionDetailPage {
       this.clockTimer = setInterval(() => { this.nowMs = Date.now(); }, 30000);
     }
     const params: DetailParams | undefined = router.getParams() as DetailParams | undefined;
-    if (params !== undefined && params.sessionId !== undefined && params.sessionId.length > 0) {
+    if (params !== undefined && params.draft === true) {
+      // 0.3.2 P0 新建会话本地草稿：不创建会话/不调网关；恢复该 scope 下未提交草稿文本（独立 key）。
+      AppStore.instance.beginNewSessionDraft();
+      this.sessionId = '';
+      this.draftLoadedSessionId = '';
+      this.draftPendingText = AppStore.instance.snapshot.newSessionDraftText;
+      this.draftDirty = false;
+      this.draftInitial = AppStore.instance.snapshot.newSessionDraftText;
+      this.draftSeq = this.draftSeq + 1;
+    } else if (params !== undefined && params.sessionId !== undefined && params.sessionId.length > 0) {
       this.sessionId = params.sessionId;
+      // 2026-12-24 草稿记忆：进入详情页按 sessionId 取该会话草稿作为 Composer 初始文本（不覆盖正在输入：仅在进入/会话切换时加载）。
+      this.loadDraftForSession(this.sessionId);
     } else {
       this.sessionId = AppStore.instance.snapshot.currentSessionId;
+      this.loadDraftForSession(this.sessionId);
     }
-    // 2026-12-24 草稿记忆：进入详情页按 sessionId 取该会话草稿作为 Composer 初始文本（不覆盖正在输入：仅在进入/会话切换时加载）。
-    this.loadDraftForSession(this.sessionId);
     // 0.2.4 hotfix ⑤⑥：登记详情页可见——此后该会话的新回复才算"正在查看"（可静默推进已读）。
-    AppStore.instance.noteSessionDetailShown(this.sessionId);
+    if (this.sessionId.length > 0) { AppStore.instance.noteSessionDetailShown(this.sessionId); }
     this.snap = AppStore.instance.snapshot;
     this.syncMessageList();
     const ctx: common.UIAbilityContext = getContext(this) as common.UIAbilityContext;
@@ -240,6 +260,13 @@ struct SessionDetailPage {
 
   /** Composer 文本变化（含引用追加/草稿重载）：记录待保存文本，去抖 350ms 后写入 AppStore（内存+持久化）。 */
   private onComposerDraftChanged(text: string): void {
+    // 0.3.2 P0：新建会话草稿（未创建、无 sessionId）→ 实时写入独立持久化 key newSessionDraftV1（按设备/账号 scope 隔离）。
+    if (this.sessionId.length === 0 && this.snap.newSessionDraft === true) {
+      this.draftPendingText = text;
+      this.draftDirty = false;
+      AppStore.instance.saveNewSessionDraftText(text);
+      return;
+    }
     this.draftPendingText = text;
     this.draftDirty = true;
     this.scheduleDraftSave();
@@ -281,9 +308,22 @@ struct SessionDetailPage {
     this.stopAutoRefresh();
   }
 
+  /**
+   * G1-C 系统 Back：仅记录一次性 QA 日志意图并返回 false（沿默认路由返回；不改 BackHandler/路由/动画）。
+   * back_done 由 SessionListPage.onPageShow 消费后在 debug/QA 构建输出；release 不输出。
+   */
+  onBackPress(): boolean {
+    AppStore.instance.noteDetailBackIntent('system_back');
+    return false;
+  }
+
   aboutToDisappear(): void {
+    // 0.3.2 P0：未创建的新建草稿离开详情 → 丢弃创建态（有输入则保留独立草稿 key，空/仅空白清空；0 create/0 新会话）。
+    if (this.sessionId.length === 0) {
+      AppStore.instance.discardNewSessionDraft();
+    }
     // 0.2.4 hotfix ⑤⑥：解除详情页可见登记（返回列表页后新回复必须计未读+响提示音）。
-    AppStore.instance.noteSessionDetailHidden(this.sessionId);
+    if (this.sessionId.length > 0) { AppStore.instance.noteSessionDetailHidden(this.sessionId); }
     if (this.clockTimer >= 0) {
       clearInterval(this.clockTimer);
       this.clockTimer = -1;
@@ -614,7 +654,9 @@ struct SessionDetailPage {
   }
 
   private composerUsable(): boolean {
-    return this.sessionId.length > 0 && !this.snap.currentSessionArchived;
+    // 0.3.2 P0：新建草稿态也可输入/发送（首次发送才懒创建）；已有会话沿用原 archived 判定。
+    const draftOk: boolean = this.sessionId.length === 0 && this.snap.newSessionDraft === true;
+    return (this.sessionId.length > 0 || draftOk) && !this.snap.currentSessionArchived;
   }
 
   private bindVoiceRecorder(): void {
@@ -782,7 +824,11 @@ struct SessionDetailPage {
           .fontSize(13)
           .backgroundColor(this.c('chip'))
           .fontColor(this.c('textPrimary'))
-          .onClick(() => { router.back(); })
+          .onClick(() => {
+            // G1-C QA 导航完成日志：仅记录一次性返回意图（不改 router.back()/过渡/业务）。
+            AppStore.instance.noteDetailBackIntent('ui_back');
+            router.back();
+          })
         Column({ space: 2 }) {
           // 2026-12-24：标题 18→16；session ID 移到标题右侧同一行（长 ID 单行省略，不挤压标题）。
           Row({ space: 6 }) {
@@ -907,9 +953,9 @@ struct SessionDetailPage {
             .margin({ bottom: 24 })
         }
 
-        // 0.2.4 hotfix ③ + r2C 合流修正（协调方 2026-12-22 催办核实）：原 ③b 只给
+        // 0.2.4 hotfix ③ + r2C 合流修正（项目组 2026-12-22 催办核实）：原 ③b 只给
         // 内层 Column 加 alignItems(End)，外层 overlay Column（width 100%）保持
-        // Column 默认水平居中 ⇒ 浮钮整组仍渲染在正中间（实测复现）。修正 =
+        // Column 默认水平居中 ⇒ 浮钮整组仍渲染在正中间（需求方 实测复现）。修正 =
         // 外层 Column 显式 alignItems(HorizontalAlign.End)，回到底部浮钮与 ↑/↓
         // 跳转浮钮组统一贴右缘（margin right 12 / 内组 right 6）。
         Column({ space: 8 }) {
@@ -928,7 +974,7 @@ struct SessionDetailPage {
           // 需求⑤：右缘 ↑/↓ 边缘跳转浮钮（默认隐藏；离开顶部/底部阈值才显示对应按钮；
           // 贴右边缘避开滚动条与输入区；跳转用 scrollToIndex 滚动动画锚点定位，禁瞬移长滚动）。
           // 0.2.4 hotfix ③a：箭头字形显式绘制（Text 字形加粗放大，不再依赖 Button 默认 label 的
-          // 占位字形——实测占位无字形）；色值走 tokens。
+          // 占位字形——需求方 实测占位无字形）；色值走 tokens。
           Column({ space: 8 }) {
             if (this.jumpShowUp) {
               Button() {

@@ -16,7 +16,7 @@ import javax.net.ssl.TrustManager
 import javax.net.ssl.X509TrustManager
 
 /**
- * LAN 直连 TLS 证书 pin（Android M1，2026-12-25；协调方 决策 1：P1 `lanCertFp` + 首次 TOFU）。
+ * LAN 直连 TLS 证书 pin（Android M1，2026-12-25；项目组决策 1：P1 `lanCertFp` + 首次 TOFU）。
  *
  * 安全口径（严格不降级）：
  *  - 叶子证书 DER SHA-256 == pin（规范形 64 位小写 hex），**不使用系统 CA 兜底**；

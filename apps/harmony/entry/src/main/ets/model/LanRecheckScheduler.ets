@@ -1,5 +1,5 @@
 /**
- * LanRecheckScheduler：LAN 直连 60s 周期复查调度（M-04；Kit-free，可注入 timer port 供主机测试）。
+ * LanRecheckScheduler：LAN 直连 60s 周期复查调度（；Kit-free，可注入 timer port 供主机测试）。
  *
  * 生命周期（SessionService 接线）：
  *  - onDirectReady → start()（DIRECT-LAN/DIRECT-REMOTE 建立后每 LAN_KEEPALIVE_RECHECK_MS 触发一次）；

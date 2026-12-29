@@ -34,6 +34,7 @@ import {
   KEEPALIVE_MODE_ALWAYS,
   connStatusColor,
   connStatusText,
+  e2eStatusText,
   keepaliveModeLabel
 } from '../model/KeepaliveLogic';
 // 0.2.5 r2D：传输状态标签（DIRECT-LAN 就绪可见"局域网直连"）。
@@ -1069,7 +1070,7 @@ struct SettingsPage {
                 + (this.snap.settingsLastOnlineText.length > 0
                   ? ' ' + this.snap.settingsLastOnlineText : ''))
                 .fontSize(13).fontColor(this.c('textBody'))
-              // 2026-12-25 决策人：与列表页一致；连接可用即显示传输标签（relay 显示中继连接），
+              // 2026-12-25 需求方：与列表页一致；连接可用即显示传输标签（relay 显示中继连接），
               // 仅 green+直连已建立显示局域网/跨网直连；未配对/离线不显示。
               if (shouldShowTransportTag(this.snap.paired, this.snap.connection)) {
                 Text('· ' + transportTagLabel(this.snap.paired, this.snap.connection, this.snap.connStatus,
@@ -1079,6 +1080,12 @@ struct SettingsPage {
             }
             .width('100%')
             .id('settingsKeepaliveStatusRow')
+            // 0.3.3 P0：E2E 就绪状态移到设置保活卡；按既有 connStatus 判定（绿色=已就绪，其余=未就绪）。
+            Text(e2eStatusText(this.snap.connStatus, this.snap.uiLang))
+              .fontSize(12)
+              .fontColor(this.snap.connStatus === 'green' ? this.c('success') : this.c('warning'))
+              .width('100%')
+              .id('settingsKeepaliveE2eStatus')
             if (this.snap.settings.keepaliveMode === KEEPALIVE_MODE_ALWAYS) {
               Text(this.tr().stKeepaliveAlwaysNote)
                 .fontSize(11).fontColor(this.c('warnSoftText')).width('100%')

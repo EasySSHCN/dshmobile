@@ -1,6 +1,6 @@
 /**
  * OtaManifest：dshmobile-ota-v1 清单 schema 严格校验（纯逻辑，不依赖系统 Kit）。
- * 与 DshMobile/ota/lib/manifest.mjs 对齐：未知字段/缺字段/类型/范围/URL/重复/单调性均拒绝；
+ * 与 ota/lib/manifest.mjs 对齐：未知字段/缺字段/类型/范围/URL/重复/单调性均拒绝；
  * variant URL 强制 https://gz.trae.show/dsh-mobile/ota/mobile/files/<platform>/<file>
  * （与 p61 契约一致：旧无 files/ 占位 URL、错误平台目录一律 url_invalid）；
  * 主机测试读取 vectors/manifest-negative.json（43 条负例 + fixtures/manifests/*）。

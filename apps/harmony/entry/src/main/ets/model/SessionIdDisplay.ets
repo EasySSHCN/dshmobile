@@ -1,5 +1,5 @@
 /**
- * SessionIdDisplay：0.2.5/vc7 r5（协调方派单 2026-12-22，**终版口径（死命令，覆盖此前所有版本）**，产品需求）
+ * SessionIdDisplay：0.2.5/vc7 r5（项目组 派单 2026-12-22，**终版口径（死命令，覆盖此前所有版本）**，需求方需求）
  * 会话详情页头部 session ID 显示 = **`session-` + UUID 第一段**：
  * `session-429aa35e-80e4-409f-bd58-9d3b253eaad6` → 显示 **`session-429aa35e`**。
  * 实现：保留 `session-` 前缀，剥前缀后按 '-' 分段取前 SESSION_ID_KEEP_SEGMENTS 段拼回前缀；

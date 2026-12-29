@@ -9,7 +9,12 @@ import com.dshmobile.core.json.JsonNumber
 import com.dshmobile.core.json.JsonObject
 import com.dshmobile.core.json.JsonString
 import com.dshmobile.core.json.JsonValue
+import com.dshmobile.core.json.MiniJson
 import com.dshmobile.core.json.jsonObject
+import com.dshmobile.core.p2channel.BusinessChannel
+import com.dshmobile.core.p2channel.DecodedInner
+import com.dshmobile.core.p2channel.LegacyBusinessChannel
+import com.dshmobile.core.p2channel.P2SessionChannel
 import com.dshmobile.core.pairing.DeviceIdentity
 import com.dshmobile.core.pairing.PairedDeviceRecord
 import com.dshmobile.core.pairing.ReconnectDevice
@@ -58,7 +63,7 @@ class DeviceClient(
     private val now: () -> Long = { System.currentTimeMillis() },
     /** LAN 直连管理器（M1，2026-12-25）；null = relay-only（既有测试零回归）。 */
     private val lan: LanTransportManager? = null,
-) {
+) : SessionEventsTransport {
     interface Callbacks {
         /** state: open / handshaking / authenticated(e2e ready) / reconnecting / disconnected / offline / error */
         fun onConnection(state: String, detail: String) {}
@@ -67,10 +72,13 @@ class DeviceClient(
 
         /** 传输维度（M1）：state = direct-lan / direct-remote / relay；established 仅直连认证完成且通道存活为 true。 */
         fun onTransport(state: String, established: Boolean) {}
+
+        /** Decrypted P2 session-event inner (never enters the legacy pending request table). */
+        fun onSessionInner(inner: JsonObject) {}
     }
 
     /**
-     * M-01 / M-01r：密封帧发送状态（只在 synchronized(Pending) 内迁移）：
+     * 密封帧发送状态（只在 synchronized(Pending) 内迁移）：
      *  - NEW：尚未尝试交给传输（唯一允许发送的状态）；
      *  - FAILED：尝试失败，从未交给传输；请求侧在锁内终态收口（收口前禁止重放再发送，避免已交付却判失败）；
      *  - SENT：已成功交给传输，绝不重发；
@@ -121,14 +129,51 @@ class DeviceClient(
     private var callbacks: Callbacks = object : Callbacks {}
 
     @Volatile
-    private var channel: SessionChannel? = null
+    private var channel: BusinessChannel? = null
+
+    /** Non-null only for a connection created as a P2 dual-codec connection; never shared with another channel. */
+    @Volatile
+    private var p2Channel: P2SessionChannel? = null
+
+    /** Local P2 session-event switch (default off); read only when a new reconnect connection is created. */
+    @Volatile
+    private var p2SessionEventsEnabled: Boolean = false
     private var reconnect: ReconnectDevice? = null
     private var handshakeInFlight: Boolean = false
 
     @Volatile
     private var ready: Boolean = false
 
-    fun isReady(): Boolean = ready
+    override fun isReady(): Boolean = ready
+
+    /** Runtime switch: affects only the next reconnect connection; the current connection stays as created. */
+    fun setP2SessionEventsEnabled(value: Boolean) {
+        p2SessionEventsEnabled = value
+    }
+
+    /** True when the active connection was created as a P2 dual-codec connection. */
+    fun hasP2Channel(): Boolean = p2Channel != null
+
+    override fun sealSessionInner(inner: JsonObject): JsonObject? {
+        val rec = record ?: return null
+        val ch = p2Channel ?: return null
+        if (!ready) return null
+        val sealed = try {
+            ch.encryptP2(inner, "d:" + rec.deviceId)
+        } catch (_: ProtocolException) {
+            null
+        } ?: return null
+        return sealed.envelope.toJsonObject()
+    }
+
+    override fun sendOuterFrame(frame: JsonObject): Boolean {
+        if (!ready) return false
+        return try {
+            sendRawActive(MiniJson.stringify(frame))
+        } catch (_: Exception) {
+            false
+        }
+    }
 
     /** LAN 直连开关（默认开；持久化由 AppController/SettingsStore 负责；这里负责运行态同步）。 */
     fun setLanDirectEnabled(value: Boolean) {
@@ -153,8 +198,24 @@ class DeviceClient(
     /** 前台回到 App：重置保活档位窗口计时。 */
     fun resetKeepaliveWindow() { relay.resetKeepaliveWindow() }
 
-    /** 建立设备 WSS 连接；token 来自 SecureStore（Keystore 解包），本类不落盘、不日志。 */
+    /**
+     * 建立设备 WSS 连接（DevicePort 3 参入口）；token 来自 SecureStore（Keystore 解包），本类不落盘、不日志。
+     * C1-offline 修复（方案一 A）：仅当本端当前为 offline（与 AppController.connection=="offline"
+     * 同源同刻）时视为用户点「重新连接」，向 RelayClient 传 manualReconnect=true 开 20s 手动重连窗口；
+     * 启动首连（disconnected）/重连中（reconnecting）等均不视为手动。DevicePort.connect 签名不在本次
+     * 批准改动面内，故在 DeviceClient 层按 relay 当前状态判定（等价于原方案 AppController 的 fromOffline）。
+     */
     fun connect(record: PairedDeviceRecord, identityProvider: () -> DeviceIdentity, callbacks: Callbacks) {
+        connect(record, identityProvider, callbacks, relay.getState() == "offline")
+    }
+
+    /** 建立设备 WSS 连接；[manualReconnect]=true 时开启手动重连窗口（仅 offline 入口使用）。 */
+    fun connect(
+        record: PairedDeviceRecord,
+        identityProvider: () -> DeviceIdentity,
+        callbacks: Callbacks,
+        manualReconnect: Boolean,
+    ) {
         this.record = record
         this.identityProvider = identityProvider
         this.callbacks = callbacks
@@ -165,6 +226,7 @@ class DeviceClient(
         synchronized(this) {
             handshakeInFlight = false
             channel = null
+            p2Channel = null
             reconnect = null
         }
         lan?.let { manager ->
@@ -186,7 +248,7 @@ class DeviceClient(
                 }
 
                 override fun onTransportError(code: String, message: String, retryable: Boolean) {
-                    // M-02r 选项 B：仅显式 gateway 会话失效码才强制复位/重握手（直连通道同样适用）；
+                    // 选项 B：仅显式 gateway 会话失效码才强制复位/重握手（直连通道同样适用）；
                     // 其它直连错误只记诊断，不改 E2E。
                     if (code == "gateway_restarted" || code == "session_absent" || code == "rekey_required") {
                         handleRelayError(code, message, retryable, 0L)
@@ -216,7 +278,7 @@ class DeviceClient(
                     val relayTerminal = state == "offline" && detail.startsWith("terminal")
                     val relayOfflineIdle = state == "offline" && detail == "offline_idle"
                     if (directActive && !relayTerminal) {
-                        // M-02r 选项 B：直连活跃且 relay 非终态 → 普通 relay 抖动/重连只恢复 keepalive，
+                        // 选项 B：直连活跃且 relay 非终态 → 普通 relay 抖动/重连只恢复 keepalive，
                         // 不 reset E2E、不 reject pending、不标记直连失效；仅显式 gateway 会话失效错误码才复位并重握手。
                         if (state == "disconnected" || state == "offline" || state == "error" || state == "reconnecting") {
                             callbacks.onDiag(
@@ -239,6 +301,7 @@ class DeviceClient(
                         synchronized(this@DeviceClient) {
                             handshakeInFlight = false
                             channel = null
+                            p2Channel = null
                             reconnect = null
                         }
                         if (state == "disconnected" || state == "offline" || state == "error") {
@@ -250,6 +313,7 @@ class DeviceClient(
                         synchronized(this@DeviceClient) {
                             handshakeInFlight = false
                             channel = null
+                            p2Channel = null
                             reconnect = null
                         }
                     }
@@ -273,6 +337,7 @@ class DeviceClient(
                     callbacks.onDiag("relay_$event", result, bytes)
                 }
             },
+            manualReconnect = manualReconnect,
         )
     }
 
@@ -284,6 +349,7 @@ class DeviceClient(
         synchronized(this) {
             handshakeInFlight = false
             channel = null
+            p2Channel = null
             reconnect = null
         }
         relay.close()
@@ -298,7 +364,7 @@ class DeviceClient(
     }
 
     private fun handleRelayError(code: String, message: String, retryable: Boolean, retryAfterMs: Long) {
-        // M-02r 选项 B：仅 bridge 显式 gateway_restarted/session_absent/rekey_required 才强制复位 E2E 并重握手；
+        // 选项 B：仅 bridge 显式 gateway_restarted/session_absent/rekey_required 才强制复位 E2E 并重握手；
         // 普通 relay 抖动/重连不触发（仅按策略恢复 relay keepalive）。
         if (code == "gateway_restarted" || code == "session_absent" || code == "rekey_required") {
             handleSessionInvalidation(code)
@@ -324,13 +390,14 @@ class DeviceClient(
     }
 
     /**
-     * M-02r 选项 B（协调方裁定）：显式 gateway 会话失效码（gateway_restarted/session_absent/rekey_required）
+     * 选项 B（项目组 裁定）：显式 gateway 会话失效码（gateway_restarted/session_absent/rekey_required）
      * 才强制复位 E2E 并重握手（relay 错误帧或直连通道错误帧均可触发）；经当前传输重发 ctrl device_connected。
      */
     private fun handleSessionInvalidation(code: String) {
         synchronized(this) {
             ready = false
             channel = null
+            p2Channel = null
             reconnect = null
             handshakeInFlight = false
         }
@@ -340,8 +407,8 @@ class DeviceClient(
     }
 
     /**
-     * relay 重认证回调（M-02r 选项 B / 方案 B.5）：
-     *  - E2E 已 ready → 跳过（普通 relay 抖动/重连不 reset E2E、不发新 hs；前期裁定）；
+     * relay 重认证回调（选项 B / 方案 B.5）：
+     *  - E2E 已 ready → 跳过（普通 relay 抖动/重连不 reset E2E、不发新 hs；）；
      *  - 首连重握手正在进行（handshakeInFlight）→ 跳过（不因信令抖动重复发 hs；显式 gateway 错误码另行复位）；
      *  - 仅首连（!ready 且无握手在途）→ startHandshake（首连允许；显式复位后 relay 未认证时也在此补发）。
      */
@@ -368,6 +435,7 @@ class DeviceClient(
         handshakeInFlight = true
         ready = false
         channel = null
+        p2Channel = null
         reconnect = null
         try {
             val wire = RelayLogic.buildControlFrame("device_connected", rec.deviceId)
@@ -409,8 +477,14 @@ class DeviceClient(
                 } else if (step == "finish") {
                     val rd = synchronized(this) { reconnect } ?: throw ProtocolException("handshake_state", "no_reconnect")
                     val result = rd.onHostFinish(text)
+                    // One connection = one channel. P2 dual-codec only for this new reconnect key connection;
+                    // the legacy branch of the dual channel stays byte-identical to the old channel.
+                    val active: BusinessChannel =
+                        if (p2SessionEventsEnabled) P2SessionChannel(result.material)
+                        else LegacyBusinessChannel(result.channel)
                     synchronized(this) {
-                        channel = result.channel
+                        channel = active
+                        p2Channel = active as? P2SessionChannel
                         reconnect = null
                         handshakeInFlight = false
                         ready = true
@@ -425,9 +499,15 @@ class DeviceClient(
             if (kind == "e2e") {
                 val rec = record ?: throw ProtocolException("handshake_state", "not_paired")
                 val ch = channel ?: return
-                val inner = ch.decryptWire(text, "d:" + rec.deviceId)
-                if ((inner["kind"] as? JsonString)?.value == "res") {
-                    resolvePending(inner)
+                when (val decoded = ch.decryptWire(text, "d:" + rec.deviceId)) {
+                    is DecodedInner.Legacy -> {
+                        val inner = decoded.inner
+                        if ((inner["kind"] as? JsonString)?.value == "res") {
+                            resolvePending(inner)
+                        }
+                    }
+                    // P2 inner never enters the legacy pending request table.
+                    is DecodedInner.P2 -> callbacks.onSessionInner(decoded.inner)
                 }
                 return
             }
@@ -493,7 +573,7 @@ class DeviceClient(
             put("ts", now())
         }
         val sealed = try {
-            ch.encryptInner(req, "d:" + rec.deviceId)
+            ch.encryptLegacy(req, "d:" + rec.deviceId)
         } catch (e: ProtocolException) {
             return CompletableFuture<JsonObject>().apply { completeExceptionally(e) }
         }
@@ -513,10 +593,10 @@ class DeviceClient(
             }
         }, timeoutMs, TimeUnit.MILLISECONDS)
         pending[id] = call
-        // M-01：初次发送与切换重放共用同一把 Pending 锁与状态机；已发送(含并发重放抢先发送)不重复发送。
+        // 初次发送与切换重放共用同一把 Pending 锁与状态机；已发送(含并发重放抢先发送)不重复发送。
         val outcome = sendPendingOnce(call)
         if (outcome == SendOutcome.FAILED) {
-            // M-01r：失败收口必须在同一 Pending 锁内终态 CAS（FAILED→ABANDONED 并移出）。
+            // 失败收口必须在同一 Pending 锁内终态 CAS（FAILED→ABANDONED 并移出）。
             // 若并发重放已把它置为 SENT，则不失败、保留 pending 等待响应；ABANDONED 后任何迟到重放不得发送。
             if (abandonPendingIfUnsent(call)) {
                 callbacks.onDiag("rpc", "send_failed", 0)
@@ -559,11 +639,11 @@ class DeviceClient(
     }
 
     /**
-     * M-01 / M-01r 策略 A 原子发送：同一 Pending 的“检查状态 + 交给传输 + 回写状态”全程持有 Pending 锁，
+     * 策略 A 原子发送：同一 Pending 的“检查状态 + 交给传输 + 回写状态”全程持有 Pending 锁，
      * 初次 request 与切换重放不会并发双发同一密文/seq，也不会把已失败收口的帧再次交给传输：
      *  - future 已完成（acked）或 SENT → ALREADY_SENT（不发送）；
      *  - 仅 NEW（从未尝试交给传输）→ 本次唯一发送；成功 → SENT（以后绝不重发），失败 → FAILED；
-     *  - FAILED / ABANDONED → 返回 FAILED 且**不发送**：请求侧对 FAILED 在锁内立即失败收口（M-01r），
+     *  - FAILED / ABANDONED → 返回 FAILED 且**不发送**：请求侧对 FAILED 在锁内立即失败收口，
      *    重放不再重试 FAILED（避免“已交付却判失败/丢响应/重试重复”）。
      */
     private fun sendPendingOnce(call: Pending): SendOutcome {
@@ -586,7 +666,7 @@ class DeviceClient(
     }
 
     /**
-     * M-01r：请求侧失败收口（同一 Pending 锁内终态 CAS）。返回 true 表示本次成功把未交付的 pending
+     * 请求侧失败收口（同一 Pending 锁内终态 CAS）。返回 true 表示本次成功把未交付的 pending
      * 置为 ABANDONED、从 map 移除并应完成异常；返回 false 表示已 SENT/已 ack（不得再判失败）。
      * ABANDONED 后任何迟到重放（`sendPendingOnce`）都不会发送，保证请求结果与传输结果一致。
      */
@@ -601,7 +681,7 @@ class DeviceClient(
         }
     }
 
-    /** 直连认证完成（device.welcome）：仅切换传输，不发新 hs（前期裁定）；按策略 A 重放从未交给传输的密封帧。 */
+    /** 直连认证完成（device.welcome）：仅切换传输，不发新 hs；按策略 A 重放从未交给传输的密封帧。 */
     private fun handleDirectReady(state: String) {
         lanDirectEstablished = true
         lanTransport = state
@@ -617,7 +697,7 @@ class DeviceClient(
         callbacks.onTransport(lanTransport, false)
         callbacks.onDiag("lan_transport", "relay", 0)
         if (!relay.isAuthenticated()) {
-            // M-02 第三症状：relay 可能因 keepalive offline_idle 停止重连；直连丢失后必须恢复 relay 路径。
+            // 第三症状：relay 可能因 keepalive offline_idle 停止重连；直连丢失后必须恢复 relay 路径。
             callbacks.onDiag("relay_reconnect", "ensure_after_direct_lost", 0)
             relay.resetKeepaliveWindow()
             relay.ensureConnected()
@@ -632,6 +712,7 @@ class DeviceClient(
         synchronized(this) {
             handshakeInFlight = false
             channel = null
+            p2Channel = null
             reconnect = null
         }
         callbacks.onTransport(lanTransport, false)
@@ -642,7 +723,7 @@ class DeviceClient(
     }
 
     /**
-     * 前期裁定 策略 A（协调方决策 2）+ M-01r：只重放从未成功交给任何传输、且仍为 NEW 的密封帧（按创建序）；
+     * 策略 A（项目组决策 2）+ 只重放从未成功交给任何传输、且仍为 NEW 的密封帧（按创建序）；
      * 已交给传输但未 ack 的帧不自动重放（gateway seq 严格递增/重复会 seq_replayed；记 skipped_inflight）；
      * 已 ack 不重发；FAILED/ABANDONED 不纳入重放（请求侧已/将立即失败收口，禁止再交付）。
      */
@@ -667,7 +748,7 @@ class DeviceClient(
         var sent = 0
         for (planned in plan.ids) {
             val call = pending[planned.id] ?: continue
-            // M-01：与 request() 初次发送互斥（同一 Pending 锁）；只有真正由本次重放成功交给传输才计数。
+            // 与 request() 初次发送互斥（同一 Pending 锁）；只有真正由本次重放成功交给传输才计数。
             when (sendPendingOnce(call)) {
                 SendOutcome.SENT_BY_ME -> sent++
                 SendOutcome.ALREADY_SENT, SendOutcome.FAILED -> { /* 不重复发送；FAILED/ABANDONED 不再交付 */ }
@@ -685,12 +766,15 @@ class DeviceClient(
         query: String? = null,
         workspaceScope: String? = null,
         timeoutMs: Long = 20_000L,
+        /** Optional event-cursor opt-in (additive; never sent when the local P2 switch is off). */
+        eventCursor: Boolean = false,
     ): CompletableFuture<JsonObject> {
         val params = jsonObject {
             if (cursor != null) put("cursor", cursor)
             if (archived != null) put("archived", archived)
             if (!query.isNullOrEmpty()) put("query", query)
             if (workspaceScope != null) put("workspaceScope", workspaceScope)
+            if (eventCursor) put("eventCursor", true)
         }
         return request("session.list", params, timeoutMs)
     }

@@ -1,5 +1,5 @@
 /**
- * 通用错误定义与线缆错误码目录（与 DshMobile/packages/protocol/src/constants.ts 对齐）。
+ * 通用错误定义与线缆错误码目录（与 packages/protocol/src/constants.ts 对齐）。
  * 纯 TS 子集，便于主机侧用同一份源码做纯函数/向量复算。
  */
 import { activeUiTexts, uiFormat, uiTexts, UiTexts } from '../model/UiTexts';

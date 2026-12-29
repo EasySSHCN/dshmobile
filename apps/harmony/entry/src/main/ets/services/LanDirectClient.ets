@@ -1,5 +1,5 @@
 /**
- * LanDirectClient：0.2.5 直连一期手机侧直连传输（前期裁定 WebSocket / 前期裁定 wss 自签 + 证书 pin）。
+ * LanDirectClient：0.2.5 直连一期手机侧直连传输（WebSocket / wss 自签 + 证书 pin）。
  *
  * 安全闭环（2026-12-25 LAN-PIN 修复）：
  *  - 系统 @ohos.net.webSocket 不提供对端证书/自定义 pin 校验入口，无法强制 lanCertFp pin；
@@ -63,7 +63,7 @@ export interface LanDirectCallbacks {
   onAuthenticated?: () => void;
   onClose?: (code: number, reason: string, manual: boolean) => void;
   onDiag?: (event: string, result: string, bytes: number) => void;
-  /** I-01：已认证直连通道收到显式会话失效三码（gateway_restarted/session_absent/rekey_required）。 */
+  /** 已认证直连通道收到显式会话失效三码（gateway_restarted/session_absent/rekey_required）。 */
   onTransportError?: (code: string, message: string, retryable: boolean, retryAfterMs: number) => void;
 }
 
@@ -137,7 +137,7 @@ export class LanDirectClient implements LanDirectTransport {
 
   private openSocket(): Promise<void> {
     return new Promise<void>((resolve: () => void, reject: (e: Error) => void) => {
-      // 前期裁定：只接受 wss://<IP 字面量>（自签证书 + pin 体系），禁 ws:// 明文。
+      // 只接受 wss://<IP 字面量>（自签证书 + pin 体系），禁 ws:// 明文。
       if (!isLanDirectUrl(this.url)) {
         reject(new AppError('invalid_argument', 'lan direct url must be wss://<ip literal>[:port]') as Error);
         return;
@@ -418,13 +418,13 @@ export class LanDirectClient implements LanDirectTransport {
         try {
           const f: RelayErrorFrame = validateRelayErrorFrame(probe as Object);
           this.diag('relay_error', f.code, 0);
-          // 终态错误码在直连通道上同样停止一切重连；M-03：已连接阶段必须以一次性 onClose 通知 manager
+          // 终态错误码在直连通道上同样停止一切重连；已连接阶段必须以一次性 onClose 通知 manager
           // （否则 manager 不知道终态，终态锁/停 relay 重连不生效）。
           if (isTerminalRelayErrorCode(f.code)) {
             this.setState('offline', 'terminal ' + f.code);
             this.notifyTerminalError(f.code);
           } else if (isSessionInvalidationCode(f.code) && this.authenticated === true) {
-            // I-01：三显式码仅对已认证直连连接转交会话重置/重握手（不关连接、不改 pin/同网段/认证；
+            // 三显式码仅对已认证直连连接转交会话重置/重握手（不关连接、不改 pin/同网段/认证；
             // 未认证连接不触发、不泄露状态，仍受既有认证拒绝/1008 约束）。
             this.diag('session_error', f.code, 0);
             if (this.callbacks !== undefined && this.callbacks.onTransportError !== undefined) {
@@ -470,7 +470,7 @@ export class LanDirectClient implements LanDirectTransport {
   /**
    * 协议/升级错误：fail-closed 关闭。
    *  - 连接阶段（未 open）：拒绝 connect promise，不回调 onClose（上层按连接失败/探测失败处理）；
-   *  - 已连接阶段（M-03）：以一次性 onClose(1002) 通知 manager（计失败/回退/终态锁），不再静默失效。
+   *  - 已连接阶段：以一次性 onClose(1002) 通知 manager（计失败/回退/终态锁），不再静默失效。
    */
   private protocolError(reason: string): void {
     if (this.connectSettled) {
@@ -484,7 +484,7 @@ export class LanDirectClient implements LanDirectTransport {
 
   /**
    * 已连接阶段收到终态 error 帧（unauthenticated/forbidden/conflict）：保留 offline 状态，
-   * 一次性通知 manager（code=1008 + errorCode），并关闭 TLS 通道（M-03）。
+   * 一次性通知 manager（code=1008 + errorCode），并关闭 TLS 通道。
    */
   private notifyTerminalError(errorCode: string): void {
     if (this.closedNotified) { return; }

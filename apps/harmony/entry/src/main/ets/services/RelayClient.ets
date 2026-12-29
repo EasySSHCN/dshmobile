@@ -2,7 +2,7 @@
  * RelayClient：只负责 TLS/WSS 传输、首帧认证、心跳与重连退避（方案 §6.2）。
  * 业务加解密全部在 E2EClient/SessionService，本类不解析内层业务明文。
  *
- * 与真实中继对齐（DshMobile/packages/relay/src/relay.ts，2026-12-18 核对）：
+ * 与真实中继对齐（packages/relay/src/relay.ts，2026-12-18 核对）：
  *  - /v1/ws/device 首帧 `{v:1,t:"device.hello",deviceId,token}`；成功回 `device.welcome`，
  *    收到 welcome 才算 authenticated；失败中继发 `t:"error"` 帧后以 1008 关闭。
  *  - /v1/ws/pair 首帧可发 `{v:1,t:"pair.hello",pairingId}`（中继消费、不转交桥接），随后
@@ -85,7 +85,7 @@ export class RelayClient {
   private keepaliveMode: string = KEEPALIVE_MODE_OFF;
   /** 当前这段离线的首次断开时刻（档位上限起算点；新 connect 归零，超档置 offline_idle）。 */
   private firstDisconnectAtMs: number = 0;
-  /** M-06：直连终态锁；true 时 relay 不再排自动重连（显式 connect() 复位）。 */
+  /** 直连终态锁；true 时 relay 不再排自动重连（显式 connect() 复位）。 */
   private terminalLocked: boolean = false;
 
   getState(): string { return this.state; }
@@ -472,7 +472,7 @@ export class RelayClient {
   }
 
   /**
-   * M-06：受控终态入口（直连终态同表：1008/4000/4001/forbidden 等）。
+   * 受控终态入口（直连终态同表：1008/4000/4001/forbidden 等）。
    * 立即取消待触发的自动重连并锁定后续重连；不强制关闭当前 socket（若随后断开，
    * scheduleReconnect 会因 terminalLocked 直接返回）。显式 connect() 才复位。
    */

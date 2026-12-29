@@ -11,7 +11,7 @@ import com.dshmobile.app.state.SoundPort
 /**
  * NotificationSound：新消息提示音（Android 平台实现）。
  *  - 资源：res/raw/new_message.wav（与 Harmony rawfile/new_message.wav 字节一致：双音「叮铃」615ms 44.1kHz/16bit 单声道）；
- *  - 2026-12-23 对齐 Harmony AVPlayer（听感反馈与 Harmony 不一致）：
+ *  - 2026-12-23 对齐 Harmony AVPlayer（需求方 听感反馈「与 Harmony 不一致」）：
  *      Android 原先用 SoundPool（自带 16bit 混音/重采样路径），现改为 MediaPlayer——与 Harmony AVPlayer
  *      一样走系统媒体解码/输出管线（平台高质量重采样），每次播放新建实例、完成后 release，一一对应
  *      Harmony 的 createAVPlayer → prepare → play → release 生命周期；

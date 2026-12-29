@@ -157,7 +157,7 @@ object KeepaliveLogic {
         return withinKeepaliveWindow(m, firstDisconnectAtMs, nowMs)
     }
 
-    /** "上次在线 HH:MM"（本机时区 24h；Harmony 口径：始终 HH:MM，包括 <60s，不使用“刚刚”）。 */
+    /** "上次在线 HH:MM"（本机时区 24h；两端 口径：始终 HH:MM，包括 <60s，不使用“刚刚”）。 */
     @Suppress("UNUSED_PARAMETER")
     fun formatLastOnline(atMs: Long, nowMs: Long): String {
         if (atMs <= 0L) return ""

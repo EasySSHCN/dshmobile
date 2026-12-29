@@ -1,7 +1,7 @@
 /**
  * PakeCrypto：SPAKE2+（RFC 9383，P-256/SHA-256/HKDF-SHA-256/HMAC-SHA-256）客户端密码编排。
  *
- * 逐字节对齐 Node 参考（DshMobile/packages/protocol/src/pairing.ts 与 @cipherman/pake-js@0.1.1）：
+ * 逐字节对齐 Node 参考（packages/protocol/src/pairing.ts 与 @cipherman/pake-js@0.1.1）：
  *  - MHF 输入编码：domain‖u32be(len)‖code‖u32be(len)‖idP‖u32be(len)‖idV（协议应用层编码，不是原语）。
  *  - scrypt N=16384,r=8,p=1,dkLen=80；w0/w1 = 40B 大端 mod n → 32B 大端。
  *  - SPAKE2+ transcript：lv64(context)‖lv64(idProver)‖lv64(idVerifier)‖lv64(M)‖lv64(N)‖lv64(shareP)‖

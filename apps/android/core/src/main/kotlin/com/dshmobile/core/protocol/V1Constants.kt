@@ -1,7 +1,7 @@
 package com.dshmobile.core.protocol
 
 /**
- * 协议 v1 常量（与 DshMobile/packages/protocol/src/constants.ts 逐字对齐）。
+ * 协议 v1 常量（与 packages/protocol/src/constants.ts 逐字对齐）。
  * 只固化 M0 加密/向量所需的子集；方法白名单/错误目录等 M1 再随协议模块补齐。
  */
 object V1 {

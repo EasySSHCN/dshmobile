@@ -12,6 +12,10 @@ import { AppStore } from '../store/AppStore';
 import { AppSnapshot } from '../model/AppState';
 import { SessionView } from '../model/Session';
 import { StatusBanner } from '../components/StatusBanner';
+// 0.4.0 首启隐私政策同意门（覆盖层弹窗；标记存 Preferences）。
+import { PrivacyConsentOverlay } from '../components/PrivacyConsentOverlay';
+import { shouldShowPrivacyDialog } from '../model/PrivacyConsentLogic';
+import { KeyStore } from '../services/KeyStore';
 import { connStatusColor } from '../model/KeepaliveLogic';
 // 0.2.5 r2D：传输状态标签（与 Android 同口径：连接可用时 relay 也显示“中继连接”）。
 import { shouldShowTransportTag, transportTagLabel } from '../model/LanTransportLogic';
@@ -42,7 +46,7 @@ import {
   sessionListPullHintText,
   SESSION_TOP_ACTION_WIDTH_VP,
   SESSION_SEARCH_CLEAR_TARGET_VP,
-  // 2026-12-25 UI 调整：列表状态行只保留连接状态（纯逻辑可 host 行为测试）；列表/顶栏不展示上次在线。
+  // 2026-12-25 需求方UI：列表状态行只保留连接状态（纯逻辑可 host 行为测试）；列表/顶栏不展示上次在线。
   sessionListConnLineText,
   // 2026-12-24 会话拖拽排序 + 左滑置顶：分区/组内排序辅助（复用 buildSessionGroups 过滤/折叠）
   workspaceIdentityFor,
@@ -57,11 +61,15 @@ import {
   SessionListBuildInput
 } from '../model/SessionListLogic';
 import { PULL_REFRESHING } from '../model/MessageListLogic';
+// 0.3.2 P0：断连保留已加载会话缓存（有缓存显示列表+横幅+重新连接；无缓存才全屏连接中/离线）。
+import { shouldShowFullScreenConnection, shouldShowCachedSessionBanner, isConnectingInProgress } from '../model/CachedOfflineLogic';
 import { isPinned, effectivePinnedIds, applyLocalReorder } from '../model/SessionOrderLogic';
 import { PinActionResult } from '../model/PinSyncLogic';
 
 interface DetailRouteParams {
   sessionId: string;
+  /** 0.3.2 P0：true=进入新建会话本地草稿详情（不调用 session.create，首次发送才懒创建）。 */
+  draft?: boolean;
 }
 
 /** 拖拽期间捕获的条目矩形（相对所在 ListItemGroup，单位 vp；同组坐标系内比较）。 */
@@ -113,6 +121,8 @@ struct SessionListPage {
     return TRev(this.themeRevDep, name);
   }
   @State snap: AppSnapshot = AppStore.instance.snapshot;
+  /** 0.4.0 首启隐私政策同意门：Preferences 无同意标记时展示覆盖层弹窗（同意后不再弹）。 */
+  @State showPrivacyDialog: boolean = false;
   /** 0.2.4 hotfix ⑧：主题版本号镜像——emit 到达时强制本页重渲取新 tokens（外观即时生效）。 */
   @State themeRevSeen: number = -1;
   /** 0.3.0 四语言全界面：语言版本号镜像——语言切换 emit 到达时强制本页重渲取新文案（themeRev 同款）。 */
@@ -124,7 +134,7 @@ struct SessionListPage {
   /** 0.2.4 hotfix r3：相对时间基准——每 30s 自跳一次，触发存活页重渲重算“X 分钟前”；
    *  与 AppStore 列表自动拉取（10s session.list）互补，时间戳不再冻结在页面打开时刻。 */
   @State nowMs: number = Date.now();
-  /** 2026-12-25 决策人：列表未读视图 epoch——旧键路径（开关关闭回滚）用；diff 路径不用全局 epoch 进 key。 */
+  /** 2026-12-25 需求方：列表未读视图 epoch——旧键路径（开关关闭回滚）用；diff 路径不用全局 epoch 进 key。 */
   @State unreadViewRev: number = 0;
   private unreadSigSeen: string = '';
   /** 0.3.3 diff 局部刷新：仅作「重算触发器」的 @State 版本号（绝不进入任何 key/组 key）。 */
@@ -145,7 +155,7 @@ struct SessionListPage {
   }
   private clockTimer: number = -1;
   private wasReady: boolean = false;
-  /** r6 顶部下拉更新（协调方 2026-12-22，产品需求）：与详情页底部上拉刷新同族口径（反向）。 */
+  /** r6 顶部下拉更新（项目组 2026-12-22，需求方需求）：与详情页底部上拉刷新同族口径（反向）。 */
   @State pullPhase: string = 'idle';
   @State pullDistance: number = 0;
   /** 2026-12-24 拖拽状态（长按 ≥400ms 进入；松手提交/取消回滚；期间抑制点击/左滑/下拉刷新）。 */
@@ -177,7 +187,7 @@ struct SessionListPage {
     // 0.3.3：拖拽/左滑进行中暂缓应用刷新（避免被拖/左滑行被重建），松手/取消后一次性补应用。
     if (this.dragSessionId.length > 0) { this.pendingStoreRefresh = true; return; }
     this.snap = AppStore.instance.snapshot;
-    // 2026-12-25 决策人：emit（含详情 mark）时同步未读视图 epoch；列表仅展示 store 最新 readCursors，不自行 mark。
+    // 2026-12-25 需求方：emit（含详情 mark）时同步未读视图 epoch；列表仅展示 store 最新 readCursors，不自行 mark。
     this.refreshUnreadViewRev(false);
     // 0.3.3 行级失效触发（diff 路径）：未读签名变化 → flatItems 重算（key 只含本行未读，不整表重建）。
     this.refreshListDataRev(false);
@@ -247,6 +257,15 @@ struct SessionListPage {
   aboutToAppear(): void {
     // 页面重建/返回时还原已应用 query（断线重连同样保持）
     this.searchText = AppStore.instance.snapshot.sessionQuery;
+    // 0.4.0 首启隐私政策同意门：读标记（默认未同意 → 弹；同意过 → 不弹）。
+    try {
+      const privacyCtx: common.UIAbilityContext = getContext(this) as common.UIAbilityContext;
+      KeyStore.loadPrivacyAccepted(privacyCtx).then((accepted: boolean) => {
+        this.showPrivacyDialog = shouldShowPrivacyDialog(accepted);
+      }).catch(() => { this.showPrivacyDialog = true; });
+    } catch (e) {
+      this.showPrivacyDialog = true;
+    }
     AppStore.instance.onChange(this.bridge);
     // 0.2.4 hotfix r3（P0 运行态同步）：登记列表页可见 → AppStore 启动 session.list 定时拉取；
     // 本页时钟定时器负责相对时间“X 分钟前”的重算（拉取成功 emit 亦会重渲，双保险）。
@@ -269,10 +288,15 @@ struct SessionListPage {
   /** 0.2.4 hotfix ⑦：返回本页时重取快照（设置页内切换外观后返回立即呈现新主题，不依赖残留渲染）。 */
   onPageShow(): void {
     this.snap = AppStore.instance.snapshot;
-    // 2026-12-25 决策人：返回列表立即递增未读视图 epoch（不等待 refreshSessions 返回），强制 ForEach 重算红点。
+    // 2026-12-25 需求方：返回列表立即递增未读视图 epoch（不等待 refreshSessions 返回），强制 ForEach 重算红点。
     this.refreshUnreadViewRev(true);
     // 0.3.3 行级失效（911adbf2 U1 同口径）：返回列表无条件触发 flatItems 重算 → 首个 build 即按最新未读换本行 key。
     this.refreshListDataRev(true);
+    // 0.3.2 P0：从新建草稿返回列表时丢弃创建态（有输入保留独立草稿 key；空草稿清空；0 create/0 新行）。
+    AppStore.instance.discardNewSessionDraft();
+    // G1-C：消费详情返回意图——仅 debug/QA 构建输出 back_done（route=SessionList/from=SessionDetail/trigger/transition=onPageShow）；
+    // 一次性、5s 内有效；初次进入/设置返回/前后台恢复无意图不打印；不改路由/返回/渲染行为（在 list_shown 之前记录）。
+    AppStore.instance.consumeBackToListIntentForQaLog();
     if (this.snap.themeRev !== this.themeRevSeen) {
       this.themeRevSeen = this.snap.themeRev;
     }
@@ -665,7 +689,7 @@ struct SessionListPage {
   }
 
   /**
-   * F-01：外层分组 ForEach 的内容键。除组 key/条数/展开态/query/隐藏数外，
+   * 外层分组 ForEach 的内容键。除组 key/条数/展开态/query/隐藏数外，
    * 还包含组内每条会话的内容摘要与归档模式/归档在途态，保证条数不变的刷新也触发重建。
    * 0.2.4 unread-badge-impl：追加未读版本号，打开会话清标记后徽章立即消失。
    */
@@ -956,9 +980,10 @@ struct SessionListPage {
   }
 
   build() {
-    Column() {
-      Row() {
-        Text($r('app.string.app_name'))
+    Stack() {
+      Column() {
+    Row() {
+      Text($r('app.string.app_name'))
           .fontSize(22)
           .fontWeight(FontWeight.Bold)
           .fontColor(this.c('textPrimary'))
@@ -994,7 +1019,7 @@ struct SessionListPage {
           Text('●').fontSize(14).fontColor(connStatusColor(this.snap.connStatus))
           Text(this.connLineText())
             .fontSize(13).fontColor(this.c('textBody'))
-          // 2026-12-25 决策人：已配对且连接可用（open/authenticated/reconnecting）即显示传输标签；
+          // 2026-12-25 需求方：已配对且连接可用（open/authenticated/reconnecting）即显示传输标签；
           // relay 也显示“中继连接”，仅 green+直连已建立显示局域网/跨网直连；未配对/离线不显示。
           if (shouldShowTransportTag(this.snap.paired, this.snap.connection)) {
             Text('· ' + transportTagLabel(this.snap.paired, this.snap.connection, this.snap.connStatus,
@@ -1035,16 +1060,21 @@ struct SessionListPage {
         .layoutWeight(1)
         .justifyContent(FlexAlign.Center)
         .padding(24)
-      } else if (this.snap.paired && this.snap.connection !== 'authenticated' && !this.snap.demoMode) {
+      } else if (shouldShowFullScreenConnection(this.snap.paired, this.snap.connection, this.snap.demoMode,
+        this.snap.sessions.length)) {
         Column({ space: 12 }) {
-          Text(this.snap.connection === 'offline' ? this.tr().listPcOffline : this.tr().listConnectingPc)
+          Text(this.snap.connection === 'offline' || this.snap.connection === 'host_offline'
+            ? this.tr().listPcOffline : this.tr().listConnectingPc)
+            .id('sessionListFullScreenConnText')
             .fontSize(16)
             .fontColor(this.c('textSecondary'))
+            .textAlign(TextAlign.Center)
           Text(this.tr().listRelayNoQueue)
             .fontSize(12)
             .fontColor(this.c('textTertiary'))
             .textAlign(TextAlign.Center)
           Button(this.tr().listReconnect).fontColor(this.c('onPrimary'))
+            .id('fullScreenReconnect')
             .height(38)
             .backgroundColor(this.c('primary'))
             .onClick(() => { AppStore.instance.connectDevice(); })
@@ -1054,10 +1084,34 @@ struct SessionListPage {
         .justifyContent(FlexAlign.Center)
         .padding(24)
       } else {
-        // r19 产品需求：顶部一行 = [缩短的搜索框][刷新][新建会话]（同一行不换行；原独立按钮行取消，整体少一行）。
+        // 0.3.2 P0：已配对但未认证且本地有已加载会话缓存 → 不整页替换，保留缓存列表 + 状态横幅 + 重新连接。
+        if (shouldShowCachedSessionBanner(this.snap.paired, this.snap.connection, this.snap.demoMode,
+          this.snap.sessions.length)) {
+          Column({ space: 6 }) {
+            // 0.3.2 P0：点击重新连接后的连接中/重连态：居中精确文案“正在连接电脑端”（不清空下方缓存列表）。
+            if (isConnectingInProgress(this.snap.connection)) {
+              Text(this.tr().listConnectingPc)
+                .id('sessionListCachedConnectingText')
+                .fontSize(14).fontColor(this.c('textSecondary'))
+                .textAlign(TextAlign.Center).width('100%')
+            }
+            Row({ space: 8 }) {
+              Text(this.tr().listCachedOfflineHint)
+                .fontSize(12).fontColor(this.c('textSecondary')).layoutWeight(1)
+              Button(this.tr().listReconnect)
+                .id('cachedListReconnect')
+                .fontSize(12).height(32).fontColor(this.c('onPrimary')).backgroundColor(this.c('primary'))
+                .onClick(() => { AppStore.instance.connectDevice(); })
+            }.width('100%')
+          }
+          .id('sessionListCachedBanner')
+          .width('100%')
+          .padding({ left: 16, right: 16, top: 4, bottom: 4 })
+        }
+        // r19 需求方需求：顶部一行 = [缩短的搜索框][刷新][新建会话]（同一行不换行；原独立按钮行取消，整体少一行）。
         Row({ space: 6 }) {
           // F：标题搜索框（输入防抖后由 AppStore 传 query 给网关；归一/匹配在网关分页前完成）
-          // vc11（2026-12-23）：回车/输入法搜索键 onSubmit 立即提交（跳过防抖）；清空改为框内右侧 × 图标。
+          // vc11（需求方 2026-12-23）：回车/输入法搜索键 onSubmit 立即提交（跳过防抖）；清空改为框内右侧 × 图标。
           Row({ space: 4 }) {
             Stack({ alignContent: Alignment.End }) {
               Row() {
@@ -1138,12 +1192,11 @@ struct SessionListPage {
           .backgroundColor(this.c('primary'))
           .enabled(this.snap.connection === 'authenticated' && !this.snap.demoMode)
           .onClick(() => {
-            AppStore.instance.newSession().then(() => {
-              if (AppStore.instance.snapshot.currentSessionId.length > 0) {
-                const params: DetailRouteParams = { sessionId: AppStore.instance.snapshot.currentSessionId };
-                router.pushUrl({ url: 'pages/SessionDetailPage', params: params });
-              }
-            });
+            // 0.3.2 P0 懒创建：点「新建会话」只进入本地草稿详情（不调用 session.create/网关/不产生服务端会话/列表空行）。
+            // 未输入直接返回 → 详情页/列表页丢弃草稿；首次有效发送才懒创建（AppStore 内恰好一次 + 幂等守卫）。
+            AppStore.instance.beginNewSessionDraft();
+            const params: DetailRouteParams = { sessionId: '', draft: true };
+            router.pushUrl({ url: 'pages/SessionDetailPage', params: params });
           })
         }
         .id('sessionsTopRow')
@@ -1297,6 +1350,22 @@ struct SessionListPage {
     .width('100%')
     .height('100%')
     .backgroundColor(this.c('bg'))
+      // 0.4.0 首启隐私政策同意门：未同意覆盖层弹窗（摘要+全文链接+同意/不同意退出）；同意写标记不再弹；不同意 terminate。
+      if (this.showPrivacyDialog) {
+        PrivacyConsentOverlay({
+          texts: this.tr(),
+          onAgree: (): void => {
+            this.showPrivacyDialog = false;
+            const ctx: common.UIAbilityContext = getContext(this) as common.UIAbilityContext;
+            KeyStore.savePrivacyAccepted(ctx, true);
+          },
+          onDecline: (): void => {
+            const ctx: common.UIAbilityContext = getContext(this) as common.UIAbilityContext;
+            ctx.terminateSelf();
+          }
+        })
+      }
+    }
   }
 }
 

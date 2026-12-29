@@ -35,6 +35,8 @@ import {
 } from '../model/Protocol';
 import { AppError, errorCodeOf } from '../common/Errors';
 import { Limits } from '../common/Limits';
+import { DecodedInner, P2SessionChannel, createP2DeviceChannel } from '../model/P2SessionChannel';
+import { SessionInnerMessage } from '../model/ClientSessionStream';
 import { diagRecord } from './DiagLog';
 
 export interface E2EState {
@@ -52,14 +54,23 @@ export class E2EClient {
   private record?: PairedDeviceRecord;
   private pairing?: PairingDevice;
   private reconnect?: ReconnectDevice;
+  /** Exactly one of channel / p2Channel is active for a connection (never both, never switched mid-connection). */
   private channel?: SessionChannel;
+  private p2Channel?: P2SessionChannel;
+  /** Policy for the NEXT reconnect connection only (pairing connections always stay legacy). */
+  private p2OnNextReconnect: boolean = false;
   private qr?: QrPayload;
 
   constructor(crypto: CryptoPrimitives) {
     this.crypto = crypto;
   }
 
-  getChannel(): SessionChannel | undefined { return this.channel; }
+  /** Active channel (legacy or P2 dual-codec); callers only test presence, legacy send/open go through seal/open/openRaw. */
+  getChannel(): SessionChannel | P2SessionChannel | undefined {
+    return this.p2Channel !== undefined ? this.p2Channel : this.channel;
+  }
+  getLegacyChannel(): SessionChannel | undefined { return this.channel; }
+  getP2Channel(): P2SessionChannel | undefined { return this.p2Channel; }
   getIdentity(): DeviceIdentity | undefined { return this.identity; }
   getRecord(): PairedDeviceRecord | undefined { return this.record; }
   getQr(): QrPayload | undefined { return this.qr; }
@@ -72,11 +83,21 @@ export class E2EClient {
     this.record = record;
   }
 
-  hasChannel(): boolean { return this.channel !== undefined; }
+  hasChannel(): boolean { return this.channel !== undefined || this.p2Channel !== undefined; }
+  /** Same as hasChannel: true when the active connection holds a legacy or P2 dual-codec channel. */
+  isReady(): boolean { return this.hasChannel(); }
+  /** True only while the active connection is the P2 dual-codec channel (new reconnect key + switch on). */
+  isP2Active(): boolean { return this.p2Channel !== undefined; }
+
+  /** Select the channel kind for the next reconnect handshake; the current connection is never switched. */
+  useP2OnNextReconnect(flag: boolean): void {
+    this.p2OnNextReconnect = flag === true;
+  }
 
   /** 断线/退出时销毁会话密钥（内存引用置空）。 */
   clearChannel(): void {
     this.channel = undefined;
+    this.p2Channel = undefined;
     this.reconnect = undefined;
   }
 
@@ -111,7 +132,7 @@ export class E2EClient {
 
   async onPairHostHello(msg: PairHostHello): Promise<string> {
     if (this.pairing === undefined) { throw new AppError('pairing_state', 'no_pairing'); }
-    // 方案A diag 埋点（TAG=DshMobileDiag）：host_hello 处理链完成/超时，定位挂起点
+    // 方案A diag 埋点（TAG=Diag）：host_hello 处理链完成/超时，定位挂起点
     const startedAt: number = Date.now();
     try {
       const sas: string = await this.pairing.receiveHostHello(msg);
@@ -134,7 +155,9 @@ export class E2EClient {
     if (this.pairing === undefined) { throw new AppError('pairing_state', 'no_pairing'); }
     const result: PairingFinishResult = await this.pairing.receiveFinish(env);
     this.record = result.record;
+    // A pairing connection always stays on the legacy channel; P2 applies from the next reconnect only.
     this.channel = result.channel;
+    this.p2Channel = undefined;
     this.pairing = undefined;
     return result;
   }
@@ -154,7 +177,15 @@ export class E2EClient {
   async onReconnectFinish(finish: HsHostFinish): Promise<ReconnectDeviceResult> {
     if (this.reconnect === undefined) { throw new AppError('handshake_state', 'no_reconnect'); }
     const result: ReconnectDeviceResult = await this.reconnect.onHostFinish(finish);
-    this.channel = result.channel;
+    // One connection = one channel instance. The P2 dual-codec channel (legacy branch byte-equivalent)
+    // is only created for this new reconnect key connection when the switch was on at handshake time.
+    if (this.p2OnNextReconnect) {
+      this.p2Channel = createP2DeviceChannel(this.crypto, result.material);
+      this.channel = undefined;
+    } else {
+      this.channel = result.channel;
+      this.p2Channel = undefined;
+    }
     this.reconnect = undefined;
     return result;
   }
@@ -163,14 +194,40 @@ export class E2EClient {
   // 会话帧
   // -------------------------------------------------------------------------
 
+  /** Legacy RPC seal on the active channel (legacy channel, or the P2 channel's legacy branch). */
   async seal(inner: InnerMessage, to: string): Promise<SealedFrame> {
-    if (this.channel === undefined) { throw new AppError('handshake_state', 'no_channel'); }
-    return this.channel.encryptInner(inner, to);
+    if (this.channel !== undefined) { return this.channel.encryptInner(inner, to); }
+    if (this.p2Channel !== undefined) { return this.p2Channel.encryptLegacy(inner, to); }
+    throw new AppError('handshake_state', 'no_channel');
   }
 
+  /** Legacy RPC open (returns the legacy inner; a P2 inner is rejected on this entry point). */
   async open(env: OuterEnvelope, expectedTo?: string): Promise<InnerMessage> {
-    if (this.channel === undefined) { throw new AppError('handshake_state', 'no_channel'); }
-    return this.channel.decryptEnvelope(env, expectedTo);
+    if (this.channel !== undefined) { return this.channel.decryptEnvelope(env, expectedTo); }
+    if (this.p2Channel !== undefined) {
+      const decoded: DecodedInner = await this.p2Channel.decryptEnvelope(env, expectedTo);
+      if (decoded.family === 'legacy' && decoded.legacy !== undefined) { return decoded.legacy; }
+      throw new AppError('schema_invalid', 'p2_inner');
+    }
+    throw new AppError('handshake_state', 'no_channel');
+  }
+
+  /** Decrypt one envelope and report its inner family (legacy RPC inner vs P2 session.* inner). */
+  async openRaw(env: OuterEnvelope, expectedTo?: string): Promise<DecodedInner> {
+    if (this.channel !== undefined) {
+      const inner: InnerMessage = await this.channel.decryptEnvelope(env, expectedTo);
+      return { family: 'legacy', legacy: inner };
+    }
+    if (this.p2Channel !== undefined) {
+      return this.p2Channel.decryptEnvelope(env, expectedTo);
+    }
+    throw new AppError('handshake_state', 'no_channel');
+  }
+
+  /** P2 session.* seal: only valid on a P2 dual-codec connection (fail-closed otherwise). */
+  async sealP2(inner: SessionInnerMessage, to: string): Promise<SealedFrame> {
+    if (this.p2Channel === undefined) { throw new AppError('handshake_state', 'p2_channel_unavailable'); }
+    return this.p2Channel.encryptP2(inner, to);
   }
 
   /** 校验 QR 的 relay 地址与已配对记录一致（地址变更需重新配对）。 */

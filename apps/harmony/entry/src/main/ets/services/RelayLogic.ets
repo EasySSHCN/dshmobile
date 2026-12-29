@@ -2,9 +2,9 @@
  * RelayLogic：中继传输层的纯逻辑（可主机复算，不依赖 @kit.NetworkKit）。
  *
  * 对齐依据（只读）：
- *  - DshMobile/packages/relay/README.md §2.2/§2.4/§2.5 与 src/relay.ts
- *  - DshMobile/packages/relay/src/types.ts（safeId `/^[A-Za-z0-9_-]{4,128}$/`，safeTokenString `/^[A-Za-z0-9._~-]{1,256}$/`）
- *  - DshMobile/packages/relay/src/crypto.ts（relay token 哈希 = base64url(SHA-256("dsh-mobile/v1|relay-token|" || raw32B))）
+ *  - packages/relay/README.md §2.2/§2.4/§2.5 与 src/relay.ts
+ *  - packages/relay/src/types.ts（safeId `/^[A-Za-z0-9_-]{4,128}$/`，safeTokenString `/^[A-Za-z0-9._~-]{1,256}$/`）
+ *  - packages/relay/src/crypto.ts（relay token 哈希 = base64url(SHA-256("dsh-mobile/v1|relay-token|" || raw32B))）
  *
  * 结论：
  *  - 设备通道首帧 `{v:1,t:"device.hello",deviceId,token}`；成功回 `{v:1,t:"device.welcome",deviceId}`。
@@ -91,7 +91,7 @@ export function isTerminalRelayErrorCode(code: string): boolean {
 }
 
 /**
- * M-06：relay 是否允许排下一次自动重连。
+ * relay 是否允许排下一次自动重连。
  * 直连终态（1008/4000/4001/forbidden 等）通过 RelayClient.enterTerminal 置 terminalLocked 后，
  * 即便 relay 自身随后断开/出错也不得再排重连（终态红线：停止一切自动重连/迁移）。
  * 显式的新 connect() 周期会复位 terminalLocked（用户/上层主动重连）。

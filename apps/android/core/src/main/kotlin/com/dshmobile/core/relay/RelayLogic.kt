@@ -17,10 +17,10 @@ import java.util.concurrent.Executor
  * 中继传输层纯逻辑（移植自 Harmony apps/harmony/entry/src/main/ets/services/RelayLogic.ets）。
  *
  * 对齐依据（只读）：
- *  - DshMobile/packages/relay/README.md §2.2/§2.4/§2.5 与 src/relay.ts
- *  - DshMobile/packages/relay/src/types.ts（safeId `/^[A-Za-z0-9_-]{4,128}$/`，
+ *  - packages/relay/README.md §2.2/§2.4/§2.5 与 src/relay.ts
+ *  - packages/relay/src/types.ts（safeId `/^[A-Za-z0-9_-]{4,128}$/`，
  *    safeTokenString `/^[A-Za-z0-9._~-]{1,256}$/`）
- *  - DshMobile/packages/relay/src/crypto.ts（relay token 哈希 =
+ *  - packages/relay/src/crypto.ts（relay token 哈希 =
  *    base64url(SHA-256("dsh-mobile/v1|relay-token|" || raw32B))）
  *
  * 结论：

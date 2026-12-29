@@ -85,7 +85,7 @@ export function appendDraftImages(existing: PickedImage[], incoming: PickedImage
  * - 非空白文本才加入 text part；
  * - 图片 part 形状固定为 `{ type:'image', mediaType, data, name? }`，data 为裸标准 base64
  *   （不带 data: URL 前缀、含 '=' 填充）；name 为空串时省略（协议要求 name ≥1 字节）。
- * 与 DshMobile/packages/protocol/src/schema.ts 的 validatePromptContent 和网关
+ * 与 packages/protocol/src/schema.ts 的 validatePromptContent 和网关
  * dispatcher.handlePrompt 的白名单（type/mediaType/data/name）保持一致。
  */
 export function buildImagePromptContent(images: PickedImage[], text: string): PromptContent[] {

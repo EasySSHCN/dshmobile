@@ -1,7 +1,7 @@
 /**
- * OtaCopy：DshMobile OTA 中文 UX 文案（与 DshMobile/ota/lib/copy.mjs + vectors/copy.json 的 72 条逐字一致；
+ * OtaCopy：OTA 中文 UX 文案（与 ota/lib/copy.mjs + vectors/copy.json 的 72 条逐字一致；
  * 末尾为 Harmony 阶段A 内部候选/待确认公钥等应用侧补充文案，不改变 72 条基线）。
- * 主机测试 test/host/run-ota-vectors.ts 读取 DshMobile/ota/vectors/copy.json 逐条比对。
+ * 主机测试 test/host/run-ota-vectors.ts 读取 ota/vectors/copy.json 逐条比对。
  */
 import { activeUiLang, normalizeLangForTexts } from '../model/UiTexts';
 

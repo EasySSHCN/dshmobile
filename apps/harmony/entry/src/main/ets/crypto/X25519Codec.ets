@@ -2,12 +2,12 @@
  * X25519 公钥编码转换（纯函数，无平台依赖，可被 host 测试原样复制为 .ts 复算）。
  *
  * 背景（CH-B 2026-12-19 window-01 P-01 真机证据）：
- *  - 线缆协议约定 X25519 公钥为 raw 32 字节的无填充 base64url（见 DshMobile/packages/protocol/README.md §3.5/§3.7）；
+ *  - 线缆协议约定 X25519 公钥为 raw 32 字节的无填充 base64url（见 packages/protocol/README.md §3.5/§3.7）；
  *  - CryptoArchitectureKit 的 AsyKeyGenerator.convertKey(pubKey, priKey) 与 KeyAgreement 在底层按
  *    X.509 SubjectPublicKeyInfo（DER）解析公钥（HCF: ConvertAlg25519PubKey → d2i_PUBKEY），
  *    直接传 raw 32 字节会报 d2i_PUBKEY fail / asn1 too long；
  *  - HUKS 的 X25519/Ed25519 是例外：exportKeyItem 实际返回 raw 32B（Curve25519ToX509PublicKey 直接复制，
- *    见 DshMobile/docs/HUKS-X25519参数集修复-20261219.md），协商 updateSession 的 inData 也必须是 raw 32B
+ *    见 docs/HUKS-X25519参数集修复-20261219.md），协商 updateSession 的 inData 也必须是 raw 32B
  *    （GetHksPubKeyInnerFormat → TranslateToInnerCurve25519Format 对非 32B 返回 -19）；SPKI DER 包装只用于
  *    CryptoArchitectureKit 的 convertKey（软路径），不要传给 HUKS。
  *

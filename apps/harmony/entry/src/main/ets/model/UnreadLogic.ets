@@ -1,6 +1,6 @@
 /**
  * UnreadLogic：0.2.4 需求①「会话列表未读标记」+ 需求②「新消息提示音」的纯逻辑
- * （协调方 2026-12-21 22:56 补充派单，unread-badge-impl；可主机复算，不依赖 ArkUI/Kit）。
+ * （项目组 2026-12-21 22:56 补充派单，unread-badge-impl；可主机复算，不依赖 ArkUI/Kit）。
  *
  * 设计口径（最小侵入，全部为新增键/新增文件，不动既有冻结持久化键）：
  *  - 已读位点：KeyStore Preferences 新键 `readPositions`，存 JSON 数组
@@ -11,7 +11,7 @@
  *    时把已读位点推进到最新 seq —— 覆盖 openSession/await/refresh 三条路径；
  *  - 声音：`newMessageSoundEnabled`（StoredSettings 新键，默认开）；
  *    shouldPlayNewMessageSound(enabled, hasNewAssistant)：
- *    「开关开 + 确有新 assistant 消息」即播（手测 hotfix 设计改定：当前会话也给提示音，
+ *    「开关开 + 确有新 assistant 消息」即播（需求方 手测 hotfix 设计改定：当前会话也给提示音，
  *    短滴声与 TTS 朗读并存不冲突）；判定不读 ttsReadMode（互不影响）。
  */
 
@@ -28,7 +28,7 @@ export const READ_POSITIONS_MAX: number = 500;
 
 /** 需求② 新增持久化键（StoredSettings；不在 0.2.2 冻结清单内，属新增键）。 */
 export const NEW_MESSAGE_SOUND_KEY: string = 'newMessageSoundEnabled';
-/** 默认开启：IM 类产品短提示音默认开是惯例；用户可在设置“语音组”一键关闭（报告已报备 决策人）。 */
+/** 默认开启：IM 类产品短提示音默认开是惯例；用户可在设置“语音组”一键关闭（报告已报备 需求方）。 */
 export const NEW_MESSAGE_SOUND_DEFAULT: boolean = true;
 /** 设置页 toggle 锚点 id（真机 dump 判据）。 */
 export const NEW_MESSAGE_SOUND_TOGGLE_ID: string = 'newMessageSoundToggle';
@@ -56,7 +56,7 @@ export function hasUnread(latestSeq: number, lastReadSeq: number): boolean {
 }
 
 /**
- * 0.2.5 vc7 r4 P0（列表页误朗读，实测 2026-12-22）自动朗读双门控：
+ * 0.2.5 vc7 r4 P0（列表页误朗读，需求方 实测 2026-12-22）自动朗读双门控：
  * 设计口径=自动朗读只在"会话详情页可见 且 该详情页会话就是本批消息所属会话"时触发。
  *  ① 页面门：visibleSessionId 非空 —— SessionDetailPage aboutToAppear 登记、
  *     aboutToDisappear 解除（AppStore.noteSessionDetailShown/Hidden）；列表页/其他页恒为空。
@@ -76,13 +76,13 @@ export function ttsAutoReadAllowed(
   if (typeof visibleSessionId !== 'string' || visibleSessionId.length === 0) { return false; }
   if (typeof currentSessionId !== 'string' || currentSessionId.length === 0) { return false; }
   if (typeof sessionId !== 'string' || sessionId.length === 0) { return false; }
-  // ①会话门（协调方裁决口径）：本批消息所属会话必须是 AppStore 当前会话；
+  // ①会话门（项目组 裁决口径）：本批消息所属会话必须是 AppStore 当前会话；
   // ②页面门：SessionDetailPage 可见且登记的就是本会话（列表页/其他页恒空）。
   return sessionId === currentSessionId && sessionId === visibleSessionId;
 }
 
 /**
- * 播放判定（手测验收 hotfix 2026-12-22 设计改定）：开关 + 确有新 assistant 消息即播；
+ * 播放判定（需求方 手测验收 hotfix 2026-12-22 设计改定）：开关 + 确有新 assistant 消息即播；
  * 当前会话与非当前会话均生效（短滴声与 TTS 长文朗读先后触发不冲突；TTS 判定不读本函数、
  * 本函数不读 ttsReadMode——互不影响可并存）。是否"确有新到达"由 AppStore 事件口径判定
  * （livePush 或 seq>基线），本函数只管开关与有无新回复。
@@ -174,7 +174,7 @@ export function readSeqFor(list: ReadCursor[], sessionId: string): number {
 }
 
 /**
- * SessionReadFlow (2026-12-25 Harmony unread-red-dot race fix; owner final rule):
+ * SessionReadFlow (2026-12-25 Harmony unread-red-dot race fix; 需求方final rule):
  * Kit-free state for detail visibility/current session + historyLoaded record, shared by AppStore.
  * - User already in detail: clear known unread immediately using cursorFor, regardless of whether
  *   history has finished/failed (no historyLoaded gate in noteDetailShown/markReadSeqOnItems);
@@ -218,7 +218,7 @@ export class SessionReadFlow {
   }
 
   /** Registers detail visibility first; returns known mark seq when current+session matches and cursor>0.
-   *  决策人 新口径：不要求 historyLoaded（history 慢/失败/未回时也必须及时清已知未读）。 */
+   *  需求方新口径：不要求 historyLoaded（history 慢/失败/未回时也必须及时清已知未读）。 */
   noteDetailShown(sessionId: string, currentSessionId: string, latestSeq: number): number {
     this.detailVisible = sessionId;
     this.currentSessionIdValue = currentSessionId;
@@ -232,7 +232,7 @@ export class SessionReadFlow {
   }
 
   /** New/replayed items while detail visible + current => mark known seq; else 0.
-   *  决策人 新口径：不要求 historyLoaded（详情可见+当前会话+已知 cursor 即推进）；列表/后台仍不推进。 */
+   *  需求方新口径：不要求 historyLoaded（详情可见+当前会话+已知 cursor 即推进）；列表/后台仍不推进。 */
   markReadSeqOnItems(sessionId: string, latestSeq: number): number {
     if (sessionId.length === 0 || sessionId !== this.detailVisible
       || sessionId !== this.currentSessionIdValue) { return 0; }

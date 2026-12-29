@@ -1,8 +1,8 @@
 package com.dshmobile.app.ota
 
 /**
- * DshMobile OTA M4 常量（与 `DshMobile/ota/lib/constants.mjs`、Harmony `OtaRules.ets` 对齐；
- * URL/版本基线/协议门为 协调方 2026-12-20 裁定）。
+ * OTA M4 常量（与 `ota/lib/constants.mjs`、Harmony `OtaRules.ets` 对齐；
+ * URL/版本基线/协议门为 项目组2026-12-20 裁定）。
  */
 object OtaConstants {
     const val SCHEMA_ID = "dshmobile-ota-v1"
@@ -54,7 +54,7 @@ object OtaConstants {
     const val PUBKEY_STATUS_ACTIVE = "active"
     const val PUBKEY_STATUS_PENDING = "pending-lb-confirmation"
     val PUBKEY_STATUSES = listOf(PUBKEY_STATUS_ACTIVE, PUBKEY_STATUS_PENDING)
-    /** 生产公钥 keyId（仅标识，不含公钥值；公钥值待 决策人确认后由 release 任务注入）。 */
+    /** 生产公钥 keyId（仅标识，不含公钥值；公钥值待 需求方确认后由 release 任务注入）。 */
     const val PRODUCTION_KEY_ID = "dshmobile-ota-ed25519-90a9f0ec18d96bf4"
 
     val AUTO_CHECK_FREQUENCIES = listOf("launch", "daily", "weekly", "off")
@@ -62,15 +62,15 @@ object OtaConstants {
     const val WEEK_MS = 7L * DAY_MS
     const val DEFAULT_STARTUP_CHECK_DELAY_MS = 3000L
     const val DEFAULT_AUTO_CHECK = "daily"
-    /** 0.3.0 OTA 自动安装档位：confirm（默认）/ auto；auto_silent 不实现（前期裁定）。 */
+    /** 0.3.0 OTA 自动安装档位：confirm（默认）/ auto；auto_silent 不实现。 */
     val INSTALL_MODES = listOf("confirm", "auto")
     const val DEFAULT_INSTALL_MODE = "confirm"
     const val DEFAULT_WIFI_ONLY = true
     const val DEFAULT_BETA_CHANNEL = false
 
-    /** 当前 Android 版本基线（与 app/build.gradle.kts 一致：0.3.2 / vc13）。 */
-    const val BASELINE_ANDROID_VERSION = "0.3.2"
-    const val BASELINE_ANDROID_VERSION_CODE = 13L
+    /** 当前 Android 版本基线（与 app/build.gradle.kts 一致：0.4.0 / vc14；仅 P2 集成树）。 */
+    const val BASELINE_ANDROID_VERSION = "0.4.0"
+    const val BASELINE_ANDROID_VERSION_CODE = 14L
     val ANDROID_PROTOCOL_SUPPORT = listOf(1, 2)
 
     /** 防御性上限：清单响应 ≤ 1 MiB，签名响应 ≤ 64B（88 字符）。 */

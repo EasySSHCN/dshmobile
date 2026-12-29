@@ -15,7 +15,7 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
 /**
- * 生产安全存储：Android Keystore AES-256-GCM（D12：优先 StrongBox，不可用回退 TEE/软件；
+ * 生产安全存储：Android Keystore AES-256-GCM（优先 StrongBox，不可用回退 TEE/软件；
  * 不启用生物识别/锁屏绑定 setUserAuthenticationRequired(false)）。
  *
  * 设计：

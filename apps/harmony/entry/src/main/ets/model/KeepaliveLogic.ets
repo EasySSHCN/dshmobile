@@ -4,7 +4,7 @@ import { uiFormat, uiTexts } from './UiTexts';
 /**
  * KeepaliveLogic：需求②「连接保活 / 自动重连」的纯逻辑（可主机复算，不依赖 ArkUI/Kit）。
  *
- * 方案：`docs/方案-保活与设置分类-20261221.md` §2.2~§2.6（协调方已批）。
+ * 方案：`docs/方案-保活与设置分类-20261221.md` §2.2~§2.6（项目组 已批）。
  * 红线（§2.3-3 / §2.6，单测锁定）：
  *  - 终态 1008/4000/4001 与错误码 unauthenticated/forbidden/conflict **永不自动重连**——
  *    保活档位再高也不得把"设备已吊销/被顶替"伪装成网络抖动；
@@ -65,7 +65,7 @@ export function normalizeKeepaliveMode(value: string): string {
   return KEEPALIVE_MODE_OFF;
 }
 
-/** 12h（hours 档自动重连持续上限；r18 决策人：4h→12h，旧 '4h'/'4hours' 持久化别名由 normalize 兼容映射）。 */
+/** 12h（hours 档自动重连持续上限；r18 需求方：4h→12h，旧 '4h'/'4hours' 持久化别名由 normalize 兼容映射）。 */
 export const KEEPALIVE_HOURS_LIMIT_MS: number = 12 * 60 * 60 * 1000;
 /** 24h（days 档）。 */
 export const KEEPALIVE_DAYS_LIMIT_MS: number = 24 * 60 * 60 * 1000;
@@ -233,6 +233,26 @@ export function connStatusText(status: string, connection: string, lastOnlineAtM
   return t.connDisconnected;
 }
 
+/**
+ * 0.3.3 P0：E2E 就绪状态（设置→连接保活卡）。按既有 connStatus 判定（不新造状态）：
+ * 绿色（已连接 + 有未过期 E2E 实证）→「端到端加密已就绪」；其余（非绿/异常/未连接）→「端到端加密未就绪」。
+ */
+export function e2eStatusText(connStatus: string, lang: string = 'zh-Hans'): string {
+  const t = uiTexts(lang);
+  return connStatus === CONN_STATUS_GREEN ? t.connE2eReady : t.connE2eNotReady;
+}
+
+/**
+ * 0.3.3 P0：会话列表 E2E 异常警告（仅 connection=authenticated 但绿色未成立时追加）；
+ * 连接中/握手/重连中（yellow 且非 authenticated）沿用原状态文案不重复警告；正常（绿色）不显示。
+ */
+export function sessionListE2eWarningText(connStatus: string, connection: string, lang: string = 'zh-Hans'): string {
+  if (connection === 'authenticated' && connStatus !== CONN_STATUS_GREEN) {
+    return uiTexts(lang).connE2eNotReady;
+  }
+  return '';
+}
+
 /** "上次在线 HH:MM"（本机时区 24h 制）。 */
 export function formatLastOnline(atMs: number, nowMs: number): string {
   void nowMs;
@@ -244,7 +264,7 @@ export function formatLastOnline(atMs: number, nowMs: number): string {
 }
 
 /**
- * 2026-12-25 决策人：设置页“连接保活”卡专用“上次在线 HH:MM”。
+ * 2026-12-25 需求方：设置页“连接保活”卡专用“上次在线 HH:MM”。
  * 已配对且 lastOnlineAtMs>0 时始终生成（连接正常/中继/直连均显示；不依赖 connection !== 'authenticated'）；
  * 未配对/无实证返回空串（设置页不渲染占位）；与旧 lastOnlineText（离线语义，列表已不使用）隔离。
  */

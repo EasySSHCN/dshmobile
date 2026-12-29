@@ -14,7 +14,7 @@ import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
 /**
- * CameraX Preview + ImageAnalysis（YUV → ZXing QR）控制器（D3：CameraX + ZXing core，无 ML Kit/GMS）。
+ * CameraX Preview + ImageAnalysis（YUV → ZXing QR）控制器（CameraX + ZXing core，无 ML Kit/GMS）。
  * 使用：由 QrScanActivity/M2 扫码页创建，传入 LifecycleOwner 与 PreviewView；
  * start() 后首帧识别为 QR 即回调一次 onResult(rawText) 并停止分析；取消/超时/无相机权限由 Activity 处理。
  * 线程：分析在单线程 executor；结果/错误回主线程。
