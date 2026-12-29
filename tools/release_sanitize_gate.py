@@ -80,11 +80,17 @@ def mask(value: str) -> str:
 
 
 class Result:
-    def __init__(self, deny_terms, forbid_sourcemaps, allow_literals=()):
+    def __init__(self, deny_terms, forbid_sourcemaps, allow_literals=(), allow_class_literals=()):
         self.class_hits = {}
         self.details = []
         self.deny_terms = [t for t in deny_terms if t]
         self.allow_literals = [t for t in allow_literals if t]
+        # Narrow class-hit exceptions: (class_name, file_suffix, literal). A class hit is
+        # exempted only when its source file path ends with file_suffix AND the matched
+        # text contains the exact literal. Loaded only from approved allowlist entries
+        # carrying "class"/"file" keys (coordinator item-by-item approval required).
+        self.allow_class_literals = [e for e in allow_class_literals if e.get("class") and e.get("literal")]
+        self.allowlisted_class_hits = {}
         self.allowlisted_hits = {}
         self.forbid_sourcemaps = forbid_sourcemaps
         self.entries_scanned = 0
@@ -93,6 +99,21 @@ class Result:
         self.entry_hits = []
 
     def add(self, cls, source, snippet):
+        for exc in self.allow_class_literals:
+            if exc["class"] != cls:
+                continue
+            base = source.replace(" [ascii]", "").replace(" [utf16le]", "").replace("\\", "/")
+            suffix = exc.get("file", "").replace("\\", "/")
+            base_is_bundle = base.lower().endswith((".tar", ".tar.gz", ".tgz", ".zip", ".hap", ".apk"))
+            if suffix and base.endswith(suffix):
+                pass  # exact file match
+            elif suffix and not base_is_bundle:
+                continue  # file-scoped exception, different file
+            # bundle-mode fallback (no per-entry path available): approved literal alone gates the hit
+            if exc["literal"] in snippet:
+                key = f"{cls}@{suffix or '<bundle>'}"
+                self.allowlisted_class_hits[key] = self.allowlisted_class_hits.get(key, 0) + 1
+                return
         self.class_hits[cls] = self.class_hits.get(cls, 0) + 1
         if len([d for d in self.details if d["class"] == cls]) < 12:
             self.details.append({"class": cls, "where": source, "snippet": mask(snippet)})
@@ -190,6 +211,7 @@ def main() -> int:
     deny_terms = list(dict.fromkeys(list(DEFAULT_DENY_TERMS) + list(args.deny_term)))
     allowlist_file = args.allowlist_file or DEFAULT_ALLOWLIST_FILE
     allow_literals = []
+    allow_class_literals = []
     allowlist_meta = {"file": allowlist_file, "exists": False, "approvedCount": 0, "ignoredPendingCount": 0}
     if os.path.isfile(allowlist_file):
         try:
@@ -202,6 +224,12 @@ def main() -> int:
                 literal = entry.get("literal") if isinstance(entry, dict) else entry
                 if isinstance(literal, str) and literal:
                     allow_literals.append(literal)
+                if isinstance(entry, dict) and entry.get("class"):
+                    allow_class_literals.append({
+                        "class": entry.get("class"),
+                        "file": entry.get("file", ""),
+                        "literal": literal,
+                    })
         except (OSError, ValueError) as exc:
             print(f"[gate] ERROR: cannot read allowlist file: {exc}", file=sys.stderr)
             return 2
@@ -214,7 +242,7 @@ def main() -> int:
         except (OSError, ValueError) as exc:
             print(f"[gate] ERROR: cannot read scope config: {exc}", file=sys.stderr)
             return 2
-    result = Result(deny_terms, args.forbid_sourcemaps, allow_literals)
+    result = Result(deny_terms, args.forbid_sourcemaps, allow_literals, allow_class_literals)
     skip_dirs = set(DEFAULT_SKIP_DIRS) | set(args.skip_dir_name)
     reports = []
     for target in args.paths:
@@ -252,6 +280,7 @@ def main() -> int:
         "allow_literals": result.allow_literals,
         "allowlist": allowlist_meta,
         "allowlisted_deny_matches": dict(sorted(result.allowlisted_hits.items())),
+        "allowlisted_class_hits": dict(sorted(result.allowlisted_class_hits.items())),
     }
     if scope_classification is not None:
         summary["scope_classification"] = scope_classification

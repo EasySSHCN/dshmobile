@@ -3346,6 +3346,105 @@
       "category": "root .gitignore forbidden-directory documentation line (ignore-config deny list)",
       "id": "EXC-GIT-03",
       "literal": "reqpool"
+    },
+    {
+      "id": "EXC-T1",
+      "literal": "TOKEN = \"relay_token\"",
+      "class": "token_assignment",
+      "file": "apps/android/app/src/main/kotlin/com/dshmobile/app/security/SecureStore.kt",
+      "scope": "cleanroot-archive",
+      "category": "code constant alias (Keystore key alias name, not a credential)",
+      "approval": "APP-APPROVAL-20261229-VC16VC22"
+    },
+    {
+      "id": "EXC-T1b",
+      "literal": "TOKEN = \"dshmobile|relay-token|v1",
+      "class": "token_assignment",
+      "file": "apps/android/app/src/main/kotlin/com/dshmobile/app/security/SecureStore.kt",
+      "scope": "cleanroot-archive",
+      "category": "AAD label string constant, not a credential",
+      "approval": "APP-APPROVAL-20261229-VC16VC22"
+    },
+    {
+      "id": "EXC-T2",
+      "literal": "token\":\"<中继 bridge token",
+      "class": "token_assignment",
+      "file": "packages/bridge/README.md",
+      "scope": "cleanroot-archive",
+      "category": "documentation placeholder",
+      "approval": "APP-APPROVAL-20261229-VC16VC22"
+    },
+    {
+      "id": "EXC-T3",
+      "literal": "Token\": \"REPLACE_WITH_32_BYTE_BASE64URL_BRIDGE_TOKEN",
+      "class": "token_assignment",
+      "file": "packages/bridge/config.example.json",
+      "scope": "cleanroot-archive",
+      "category": "example-config placeholder",
+      "approval": "APP-APPROVAL-20261229-VC16VC22"
+    },
+    {
+      "id": "EXC-T4",
+      "literal": "Token\": \"oKGio6SlpqeoqaqrrK2ur7CxsrO0tba3uLm6u7y9vr8\"",
+      "class": "token_assignment",
+      "file": "packages/protocol/vectors/v1.json",
+      "scope": "cleanroot-archive",
+      "category": "protocol test-vector dummy value",
+      "approval": "APP-APPROVAL-20261229-VC16VC22"
+    },
+    {
+      "id": "EXC-T5a",
+      "literal": "token\": \"DshMobile",
+      "class": "token_assignment",
+      "file": "tools/release_sanitize_allowlist.json",
+      "scope": "cleanroot-archive",
+      "category": "allowlist own approved-literal entries (self-reference)",
+      "approval": "APP-APPROVAL-20261229-VC16VC22"
+    },
+    {
+      "id": "EXC-T5b",
+      "literal": "/srv/x/dshmobile/phone-sessions",
+      "class": "drive_path",
+      "file": "tools/release_sanitize_allowlist.json",
+      "scope": "cleanroot-archive",
+      "category": "allowlist own approved-literal entry (self-reference dummy path)",
+      "approval": "APP-APPROVAL-20261229-VC16VC22"
+    },
+    {
+      "id": "EXC-T6",
+      "literal": "C:\\\\REPLACE\\\\instances\\\\default.json",
+      "class": "drive_path",
+      "file": "packages/bridge/config.example.json",
+      "scope": "cleanroot-archive",
+      "category": "example-config dummy path placeholder",
+      "approval": "APP-APPROVAL-20261229-VC16VC22"
+    },
+    {
+      "id": "EXC-T7",
+      "literal": "hvigorw.bat",
+      "class": "drive_path",
+      "file": "apps/harmony/README.md",
+      "scope": "cleanroot-archive",
+      "category": "public build-doc reference to DevEco default install path (no username/workspace)",
+      "approval": "APP-APPROVAL-20261229-VC16VC22"
+    },
+    {
+      "id": "EXC-T2b",
+      "literal": "token\":\"<ä¸­ç»§ bridge token",
+      "class": "token_assignment",
+      "file": "packages/bridge/README.md",
+      "scope": "cleanroot-archive",
+      "category": "documentation placeholder (latin-1 printable-run form of EXC-T2)",
+      "approval": "APP-APPROVAL-20261229-VC16VC22"
+    },
+    {
+      "id": "EXC-T5c",
+      "literal": "token\": \"Theme.DshMobile",
+      "class": "token_assignment",
+      "file": "tools/release_sanitize_allowlist.json",
+      "scope": "cleanroot-archive",
+      "category": "allowlist own approved-literal entry (self-reference)",
+      "approval": "APP-APPROVAL-20261229-VC16VC22"
     }
   ],
   "rejected": [
