@@ -110,7 +110,8 @@ class Result:
             elif suffix and not base_is_bundle:
                 continue  # file-scoped exception, different file
             # bundle-mode fallback (no per-entry path available): approved literal alone gates the hit
-            if exc["literal"] in snippet:
+            # literal "*" = file-level exemption (whole approved file, e.g. the allowlist itself)
+            if exc["literal"] == "*" or exc["literal"] in snippet:
                 key = f"{cls}@{suffix or '<bundle>'}"
                 self.allowlisted_class_hits[key] = self.allowlisted_class_hits.get(key, 0) + 1
                 return
