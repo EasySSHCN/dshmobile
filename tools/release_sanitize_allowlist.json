@@ -3445,6 +3445,15 @@
       "scope": "cleanroot-archive",
       "category": "allowlist own approved-literal entry (self-reference)",
       "approval": "APP-APPROVAL-20261229-VC16VC22"
+    },
+    {
+      "id": "EXC-T6b",
+      "literal": "C:\\\\\\\\REPLACE\\\\\\\\instances\\\\\\\\default.json",
+      "class": "drive_path",
+      "file": "tools/release_sanitize_allowlist.json",
+      "scope": "cleanroot-archive",
+      "category": "allowlist own EXC-T6 entry, JSON-escaped self-reference (dummy path)",
+      "approval": "APP-APPROVAL-20261229-VC16VC22"
     }
   ],
   "rejected": [
