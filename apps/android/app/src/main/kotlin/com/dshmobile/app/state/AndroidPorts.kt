@@ -180,6 +180,7 @@ class PairingControllerPort(
         code: String,
         identityProvider: () -> DeviceIdentity,
         callbacks: PairingPort.Callbacks,
+        fastPairing: Boolean,
     ): PairingHandle {
         val handle = PendingPairingHandle()
         val task = Runnable {
@@ -210,8 +211,8 @@ class PairingControllerPort(
                     override fun onOrderAgnosticPolicy() = callbacks.onOrderAgnosticPolicy()
                 }
                 when (kind) {
-                    "v2" -> created.startV2(PakeInvite.parse(raw.trim(), policy = relayPolicy), code, identity, cbs)
-                    else -> created.startV1(QrCodec.parseQrJson(raw.trim(), relayPolicy), identity, cbs)
+                    "v2" -> created.startV2(PakeInvite.parse(raw.trim(), policy = relayPolicy), code, identity, cbs, fastPairing)
+                    else -> created.startV1(QrCodec.parseQrJson(raw.trim(), relayPolicy), identity, cbs, fastPairing)
                 }
             } catch (e: Exception) {
                 try { controller?.cancel() } catch (_: Exception) {}

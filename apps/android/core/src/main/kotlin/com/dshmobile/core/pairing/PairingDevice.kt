@@ -123,6 +123,8 @@ class PairingDevice(
     private val ephemeralPrivateKey: ByteArray? = null,
     private val clientNonce: ByteArray? = null,
     private val random: SecureRandom = SecureRandom(),
+    /** 0.4.2：手机权威快速配对标志（FastPairingAutoConfirm 设置开启 → 握手帧携带 fastPairing:true）。 */
+    private val fastPairing: Boolean = false,
 ) {
     private var state: String = "created"
     private var ephemeral: RawKeyPair? = null
@@ -165,6 +167,7 @@ class PairingDevice(
             deviceEphPub = B64Url.encode(eph.publicKey),
             deviceName = identity.name,
             clientNonce = B64Url.encode(nonce),
+            fastPairing = if (fastPairing) true else null,
         )
         deviceHello = msg
         state = "hello_sent"
@@ -245,6 +248,7 @@ class PairingDevice(
             pairingId = qr.pid,
             deviceProof = proof,
             confirmOrder = confirmOrder?.takeIf { it == "any" },
+            fastPairing = if (fastPairing) true else null,
         )
         state = "sas_confirmed"
         lastConfirm = msg

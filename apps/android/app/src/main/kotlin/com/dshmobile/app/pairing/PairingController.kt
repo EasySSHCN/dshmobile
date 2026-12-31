@@ -136,9 +136,12 @@ class PairingController(
     private var confirmResent: Boolean = false
     /** 等待 PC 确认期间的 pair.poll 保活任务（只读，不交付 finish/SAS）。 */
     private var pollTask: ScheduledFuture<*>? = null
+    /** 0.4.2：手机权威快速配对标志（startV1/startV2 传入；synthetic v1 device_hello 同样携带）。 */
+    private var fastPairingEnabled: Boolean = false
 
-    /** 开始配对。v1/v2 二选一；失败（过期/非法）通过 onFailure 回调（不抛出）。 */
-    fun startV1(qr: QrPayload, identity: DeviceIdentity, callbacks: Callbacks) {
+    /** 开始配对。v1/v2 二选一；失败（过期/非法）通过 onFailure 回调（不抛出）。
+     *  0.4.2：fastPairing=true（FastPairingAutoConfirm 设置开启）→ 握手帧携带手机权威标志。 */
+    fun startV1(qr: QrPayload, identity: DeviceIdentity, callbacks: Callbacks, fastPairing: Boolean = false) {
         synchronized(lock) {
             // 已取消/已结束（含异步启动前被 cancel）时不再启动，避免取消后仍联网/发包。
             if (started || finished.get()) return
@@ -146,13 +149,14 @@ class PairingController(
             this.spec = StartSpec(qr.relay, qr.pid, qr.exp, qr, null, null)
             this.identity = identity
             this.callbacks = callbacks
+            this.fastPairingEnabled = fastPairing
         }
         if (qr.exp <= Math.floorDiv(now(), 1000L)) {
             fail("配对已过期，请在电脑端重新生成")
             return
         }
         val device = try {
-            PairingDevice(qr, identity, now = now, ephemeralPrivateKey = v1EphemeralPrivateKey, clientNonce = v1ClientNonce)
+            PairingDevice(qr, identity, now = now, ephemeralPrivateKey = v1EphemeralPrivateKey, clientNonce = v1ClientNonce, fastPairing = fastPairing)
         } catch (e: ProtocolException) {
             fail(UserMessages.userMessageFor(e.code)); return
         }
@@ -165,7 +169,7 @@ class PairingController(
         connect(RelayLogic.pairEndpointFromRelay(qr.relay), qr.pid) { hello.toJsonString() }
     }
 
-    fun startV2(invite: PakeInviteV2, code: String?, identity: DeviceIdentity, callbacks: Callbacks) {
+    fun startV2(invite: PakeInviteV2, code: String?, identity: DeviceIdentity, callbacks: Callbacks, fastPairing: Boolean = false) {
         synchronized(lock) {
             // 已取消/已结束（含异步启动前被 cancel）时不再启动，避免取消后仍联网/发包。
             if (started || finished.get()) return
@@ -173,6 +177,7 @@ class PairingController(
             this.spec = StartSpec(invite.relay, invite.pid, invite.exp, null, invite, code)
             this.identity = identity
             this.callbacks = callbacks
+            this.fastPairingEnabled = fastPairing
         }
         if (invite.exp <= Math.floorDiv(now(), 1000L)) {
             fail("配对邀请已过期，请在电脑端重新生成"); return
@@ -377,6 +382,7 @@ class PairingController(
         val device = PairingDevice(
             synthetic, identity, now = now,
             ephemeralPrivateKey = v1EphemeralPrivateKey, clientNonce = v1ClientNonce,
+            fastPairing = fastPairingEnabled,
         )
         val hello = device.buildDeviceHello()
         synchronized(lock) { v1 = device }

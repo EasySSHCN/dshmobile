@@ -204,6 +204,8 @@ interface PairingPort {
         code: String,
         identityProvider: () -> DeviceIdentity,
         callbacks: Callbacks,
+        /** 0.4.2：手机权威快速配对标志（FastPairingAutoConfirm 设置开启 → 握手帧携带 fastPairing:true）。 */
+        fastPairing: Boolean = false,
     ): PairingHandle
 }
 

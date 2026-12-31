@@ -1179,7 +1179,8 @@ class AppController(
             }
         }
         val handle = try {
-            pairing.start(submit.raw, submit.kind, submit.code, { secure.loadOrCreateDeviceIdentity(deviceName) }, callbacks)
+            pairing.start(submit.raw, submit.kind, submit.code, { secure.loadOrCreateDeviceIdentity(deviceName) }, callbacks,
+                _state.value.settings.fastPairingAutoConfirm)
         } catch (e: Exception) {
             failPairing("配对失败，请重试")
             null

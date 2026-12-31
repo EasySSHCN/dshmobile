@@ -20,11 +20,14 @@ data class PairDeviceHello(
     val deviceEphPub: String,
     val deviceName: String,
     val clientNonce: String,
+    /** 0.4.2：手机权威快速配对标志（FastPairingAutoConfirm 设置开启时携带 true；旧 APP 不带）。 */
+    val fastPairing: Boolean? = null,
 ) {
     fun toJsonString(): String = MiniJson.stringify(jsonObject {
         put("v", v); put("t", t); put("step", step); put("suite", suite); put("pairingId", pairingId)
         put("deviceStaticPub", deviceStaticPub); put("deviceEphPub", deviceEphPub)
         put("deviceName", deviceName); put("clientNonce", clientNonce)
+        if (fastPairing == true) put("fastPairing", true)
     })
 }
 
@@ -56,12 +59,15 @@ data class PairDeviceConfirm(
     val pairingId: String,
     val deviceProof: String,
     val confirmOrder: String? = null,
+    /** 0.4.2：手机权威快速配对标志（设置开启时携带 true；旧 APP 不带）。 */
+    val fastPairing: Boolean? = null,
 ) {
     fun toJsonString(): String = MiniJson.stringify(jsonObject {
         put("v", v); put("t", t); put("step", step); put("suite", suite); put("pairingId", pairingId)
         put("deviceProof", deviceProof)
         // 只有字面 'any' 是 gateway 0.2.5 的合法字面值；其余值按缺省处理（不带字段）。
         if (confirmOrder == "any") put("confirmOrder", confirmOrder)
+        if (fastPairing == true) put("fastPairing", true)
     })
 }
 
