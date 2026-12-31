@@ -4,6 +4,8 @@ import com.dshmobile.app.net.RelayClient
 import com.dshmobile.core.ProtocolException
 import com.dshmobile.core.common.UserMessages
 import com.dshmobile.core.crypto.B64Url
+import com.dshmobile.core.json.JsonBoolean
+import com.dshmobile.core.json.JsonNumber
 import com.dshmobile.core.json.JsonString
 import com.dshmobile.core.json.MiniJson
 import com.dshmobile.core.pairing.DeviceIdentity
@@ -101,6 +103,8 @@ class PairingController(
         fun onPaired(result: PairingFinishResult) {}
         fun onFailure(message: String) {}
         fun onTimeout() {}
+        /** 网关下发 pair.confirm_policy(order=any)：顺序无关契约可用（DSMP1-03）。供上层解锁快速配对门。 */
+        fun onOrderAgnosticPolicy() {}
     }
 
     private class StartSpec(
@@ -124,6 +128,14 @@ class PairingController(
     private val finished = AtomicBoolean(false)
     private var sasValue: String = ""
     private var started: Boolean = false
+    /** DSMP1-03：收到 pair.confirm_policy(order=any) 后为 true；device_confirm 附 confirmOrder:"any"。 */
+    private var orderAgnostic: Boolean = false
+    /** 网关建议的 pair.poll 间隔（confirm_policy.pollMs，缺省 1000ms）。 */
+    private var pollMs: Long = 1000L
+    /** 手机先确认、PC 后确认时的同 proof 幂等重发只做一次。 */
+    private var confirmResent: Boolean = false
+    /** 等待 PC 确认期间的 pair.poll 保活任务（只读，不交付 finish/SAS）。 */
+    private var pollTask: ScheduledFuture<*>? = null
 
     /** 开始配对。v1/v2 二选一；失败（过期/非法）通过 onFailure 回调（不抛出）。 */
     fun startV1(qr: QrPayload, identity: DeviceIdentity, callbacks: Callbacks) {
@@ -302,8 +314,36 @@ class PairingController(
             cb().onSas(sas)
             return
         }
+        if (t == "pair" && step == "confirm_policy") {
+            // gateway 0.2.5 顺序无关契约（DSMP1-03）：order=any → device_confirm 附 confirmOrder，
+            // 且手机先确认可等 PC 后确认（confirm_status → poll → 同 proof 重发）。
+            val obj2 = RelayLogic.parseObjectOrNull(text) ?: return
+            val pid = (obj2["pairingId"] as? JsonString)?.value
+            if (pid != s.pid) return
+            val order = (obj2["order"] as? JsonString)?.value
+            if (order == "any") {
+                synchronized(lock) {
+                    orderAgnostic = true
+                    val suggested = (obj2["pollMs"] as? JsonNumber)?.raw?.toLongOrNull()
+                    if (suggested != null && suggested > 0) pollMs = suggested
+                }
+                cb().onOrderAgnosticPolicy()
+            }
+            return
+        }
+        if (t == "pair" && step == "confirm_status") {
+            val obj2 = RelayLogic.parseObjectOrNull(text) ?: return
+            val pid = (obj2["pairingId"] as? JsonString)?.value
+            if (pid != s.pid) return
+            val state = (obj2["state"] as? JsonString)?.value ?: ""
+            val phoneConfirmed = (obj2["phoneConfirmed"] as? JsonBoolean)?.value == true
+            val localSasConfirmed = (obj2["localSasConfirmed"] as? JsonBoolean)?.value == true
+            handleConfirmStatus(state, phoneConfirmed, localSasConfirmed)
+            return
+        }
         if (t == "e2e") {
             val device = synchronized(lock) { v1 } ?: return
+            stopPollLoop()
             val result = device.receiveFinishWire(text)
             cb().onStatus("paired", "")
             if (finished.compareAndSet(false, true)) {
@@ -346,17 +386,82 @@ class PairingController(
         }
     }
 
-    /** 用户核对 SAS 一致后确认：生成 device_confirm 并串行发送（不自动重试）。 */
+    /** 用户核对 SAS 一致后确认（或快速配对自动确认）：生成 device_confirm 并串行发送（不自动重试）。
+     *  收到过 pair.confirm_policy(order=any)（gateway 0.2.5）时附 confirmOrder:"any"（DSMP1-03）；
+     *  旧网关（无 confirm_policy）不附该字段，帧形状与旧版逐字节一致（回归不变）。 */
     fun confirmSas() {
         val device = synchronized(lock) { v1 } ?: return
+        val withOrder = synchronized(lock) { orderAgnostic }
         val confirm: PairDeviceConfirm = try {
-            device.confirmSas()
+            device.confirmSas(if (withOrder) "any" else null)
         } catch (e: ProtocolException) {
             fail(pairingErrorMessage(e)); return
         }
         cb().onStatus("finishing", "device_confirm")
         transport.sendOrdered(confirm.toJsonString()).whenComplete { ok, err ->
             if (!ok || err != null) fail("发送配对请求失败：电脑端离线或连接已断开")
+        }
+    }
+
+    /**
+     * DSMP1-03 顺序无关会合：device_confirm(any) 的响应/轮询返回 confirm_status 时——
+     *  - PC 已确认（state=sas_confirmed 或双端 confirmed）：用同一 deviceProof 幂等重发
+     *    device_confirm(any) 触发网关 confirmSas+finish（finish 信封随后作为 e2e 帧到达）；
+     *  - PC 未确认（awaiting_host_confirm）：启动 pair.poll 只读保活轮询，等待 PC 卡确认。
+     *  重发只做一次；poll 不推进状态、不交付 SAS（协议契约）。
+     */
+    private fun handleConfirmStatus(state: String, phoneConfirmed: Boolean, localSasConfirmed: Boolean) {
+        if (finished.get()) return
+        if (state == "sas_confirmed" || (phoneConfirmed && localSasConfirmed)) {
+            stopPollLoop()
+            val alreadyResent = synchronized(lock) { confirmResent }
+            if (alreadyResent) return
+            val device = synchronized(lock) { v1 } ?: return
+            val cached = try {
+                device.cachedDeviceConfirm()
+            } catch (_: Exception) {
+                null
+            } ?: return
+            val resend = if (cached.confirmOrder == "any") cached
+            else cached.copy(confirmOrder = if (synchronized(lock) { orderAgnostic }) "any" else null)
+            synchronized(lock) { confirmResent = true }
+            cb().onStatus("finishing", "device_confirm_resend")
+            transport.sendOrdered(resend.toJsonString()).whenComplete { ok, err ->
+                if (!ok || err != null) fail("发送配对请求失败：电脑端离线或连接已断开")
+            }
+            return
+        }
+        if (state == "awaiting_host_confirm") {
+            // 已在手机确认，等待 PC 卡确认：保持 confirming 态（UI 状态不变），只读轮询保活。
+            cb().onStatus("waiting_pc", "confirm_status")
+            startPollLoop()
+        }
+    }
+
+    private fun startPollLoop() {
+        if (finished.get()) return
+        synchronized(lock) {
+            if (pollTask != null) return
+            val interval = pollMs
+            pollTask = scheduler.scheduleAtFixedRate({
+                if (finished.get()) {
+                    stopPollLoop()
+                    return@scheduleAtFixedRate
+                }
+                val s = spec ?: return@scheduleAtFixedRate
+                val pollJson = "{\"v\":1,\"t\":\"pair\",\"step\":\"poll\",\"pairingId\":\"" + s.pid + "\"}"
+                try {
+                    transport.sendOrdered(pollJson)
+                } catch (_: Exception) {
+                }
+            }, 0L, interval, TimeUnit.MILLISECONDS)
+        }
+    }
+
+    private fun stopPollLoop() {
+        synchronized(lock) {
+            pollTask?.cancel(false)
+            pollTask = null
         }
     }
 
@@ -369,6 +474,7 @@ class PairingController(
     fun cancel() {
         if (finished.compareAndSet(false, true)) {
             cancelDeadlineTimer()
+            stopPollLoop()
             try {
                 transport.close()
             } catch (_: Exception) {
@@ -402,6 +508,7 @@ class PairingController(
     private fun timeout() {
         if (!finished.compareAndSet(false, true)) return
         cancelDeadlineTimer()
+        stopPollLoop()
         try {
             transport.close()
         } catch (_: Exception) {
@@ -413,6 +520,7 @@ class PairingController(
     private fun fail(message: String) {
         if (!finished.compareAndSet(false, true)) return
         cancelDeadlineTimer()
+        stopPollLoop()
         try {
             transport.close()
         } catch (_: Exception) {

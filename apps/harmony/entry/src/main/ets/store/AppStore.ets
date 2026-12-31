@@ -23,6 +23,9 @@ import {
   OuterEnvelope,
   PairedDeviceRecord,
   PairDeviceHello,
+  PairConfirmPolicyFrame,
+  PairConfirmStatusFrame,
+  PairPollFrame,
   PairHostHello,
   PairingFinishResult,
   ProjectedItem,
@@ -576,6 +579,16 @@ export class AppStore {
     new FastPairingAutoConfirm(FAST_PAIRING_SCHEDULER, () => Date.now());
   /** 防止手动确认与自动确认并发重复发送 device_confirm。 */
   private pairSasConfirmInFlight: boolean = false;
+  /** DSMP1-03：收到 pair.confirm_policy(order=any) 后为 true；device_confirm 附 confirmOrder:'any'。 */
+  private pairingOrderAgnostic: boolean = false;
+  /** pair.poll 轮询间隔（confirm_policy.pollMs，缺省 1000ms）。 */
+  private pairPollMs: number = 1000;
+  /** 等待 PC 确认期间的 pair.poll 只读保活定时器。 */
+  private pairPollTimer: number = -1;
+  /** 同 proof 幂等重发 device_confirm 只做一次。 */
+  private pairConfirmResent: boolean = false;
+  /** 当前配对 pairingId（pair.poll 帧用）。 */
+  private pairPid: string = '';
   /** v2 PAKE 进行中的客户端（仅内存；成功后其 pairingSecret 进入 v1 PairingDevice；失败/取消即丢弃）。 */
   private pakeClient?: PakeClient;
   private demoMode: boolean = false;
@@ -1210,6 +1223,8 @@ export class AppStore {
       || this.pairingState === 'sas' || this.pairingState === 'confirming') { return; }
     const gen: number = ++this.pairGen;
     this.pairSasConfirmInFlight = false;
+    this.pairingOrderAgnostic = false;
+    this.pairConfirmResent = false;
     // A1：邀请带本机确认门时禁用本次快速配对自动确认（门关闭时保持原快速配对行为）。
     this.pairingLocalConfirmRequired = requiresLocalSasConfirm(qrText, Date.now());
     // 显式配对提交时快照开关值：本次配对后续切换设置不影响；重试/重新开始会再次读取。
@@ -1239,6 +1254,7 @@ export class AppStore {
       this.hostFingerprint = qr.hostFp;
       this.relayUrl = qr.relay;
       this.pairingHostFp = qr.hostFp;
+      this.pairPid = qr.pid;
       // 配对通道 URL 由 QR.relay 推导（兼容“完整 pair 地址”与“基础地址”两种写法）
       await this.relay.connectPairing(pairEndpointFromRelay(qr.relay), qr.pid, this.makePairCallbacks(gen));
       if (gen !== this.pairGen || this.pairingState === 'failed') { return; }
@@ -1356,6 +1372,8 @@ export class AppStore {
       || this.pairingState === 'sas' || this.pairingState === 'confirming') { return; }
     const gen: number = ++this.pairGen;
     this.pairSasConfirmInFlight = false;
+    this.pairingOrderAgnostic = false;
+    this.pairConfirmResent = false;
     // A1：邀请带本机确认门时禁用本次快速配对自动确认（门关闭时保持原快速配对行为）。
     this.pairingLocalConfirmRequired = requiresLocalSasConfirm(inviteText, Date.now());
     // 显式配对提交时快照开关值：本次配对后续切换设置不影响；重试/重新开始会再次读取。
@@ -1381,6 +1399,7 @@ export class AppStore {
         return;
       }
       const invite = parsePakeInviteV2(inviteText, now);
+      this.pairPid = invite.pid;
       const pake: PakeClient = new PakeClient(invite, decision.code, {
         now: () => Date.now(),
         randomBytes: (n: number): Uint8Array => this.crypto.randomBytes(n)
@@ -1425,6 +1444,11 @@ export class AppStore {
       clearInterval(this.pairTimer);
       this.pairTimer = -1;
     }
+    // DSMP1-03：配对倒计时结束/重置时一并停掉 pair.poll 保活轮询（两者生命周期绑定本代配对）。
+    if (this.pairPollTimer >= 0) {
+      clearTimeout(this.pairPollTimer);
+      this.pairPollTimer = -1;
+    }
   }
 
   private clearPairTempState(): void {
@@ -1434,6 +1458,9 @@ export class AppStore {
     this.pairingSas = '';
     this.pairingHostFp = '';
     this.pairingLocalConfirmRequired = false;
+    this.pairingOrderAgnostic = false;
+    this.pairConfirmResent = false;
+    this.pairPid = '';
     this.pairingRemainingSec = 0;
     this.pairDeadlineMs = 0;
     this.pendingPairingIdentity = undefined;
@@ -1503,6 +1530,27 @@ export class AppStore {
       diagRecord('pair', 'sas_emit_done', 0, 0);
       // 开关/显式标志在提交时已快照；SAS 出现后至少展示 1200ms，再自动确认一次。
       this.startFastPairAutoConfirm(gen);
+      return;
+    }
+    if (kind === 'pair' && probe.step === 'confirm_policy') {
+      // gateway 0.2.5 顺序无关契约（DSMP1-03）：order=any → device_confirm 附 confirmOrder，
+      // 且手机先确认可等 PC 后确认（confirm_status → pair.poll → 同 proof 重发触发 finish）。
+      const policy = JSON.parse(text) as PairConfirmPolicyFrame;
+      if (policy.pairingId !== this.pairPid) { return; }
+      if (policy.order === 'any') {
+        this.pairingOrderAgnostic = true;
+        if (typeof policy.pollMs === 'number' && policy.pollMs > 0) { this.pairPollMs = policy.pollMs; }
+        // 解锁快速配对门（A1 门语义：仅网关证明支持顺序无关会合时放行自动确认）；
+        // SAS 已展示且未确认时补挂自动确认定时器（onSasShown 幂等）。
+        const unlocked: boolean = this.fastPair.unlockGateForOrderAgnostic();
+        if (unlocked && this.pairingState === 'sas') { this.startFastPairAutoConfirm(gen); }
+        diagRecord('pair', 'confirm_policy_any', 0, 0);
+      }
+      return;
+    }
+    if (kind === 'pair' && probe.step === 'confirm_status') {
+      await this.handlePairConfirmStatus(text, gen);
+      return;
     } else if (kind === 'e2e') {
       const env: OuterEnvelope = parseEnvelopeText(text);
       const result: PairingFinishResult = await this.e2e.finishPairing(env);
@@ -1532,6 +1580,9 @@ export class AppStore {
       this.abortPakeClient();
       this.fastPair.reset();
       this.pairSasConfirmInFlight = false;
+      this.pairingOrderAgnostic = false;
+      this.pairConfirmResent = false;
+      this.pairPid = '';
       this.pairingRemainingSec = 0;
       this.pairingState = 'done';
       this.pairGen++;
@@ -1661,13 +1712,15 @@ export class AppStore {
     await this.sendPairingSasConfirm();
   }
 
-  /** 自动/手动共用的原确认动作：不改协议，只发送既有 device_confirm 并等待 finish。 */
+  /** 自动/手动共用的原确认动作：不改协议，只发送既有 device_confirm 并等待 finish。
+   *  网关已下发 pair.confirm_policy(order=any)（DSMP1-03）时附 confirmOrder:'any'；
+   *  旧网关不附该字段，帧形状与旧版一致（回归不变）。 */
   private async sendPairingSasConfirm(): Promise<void> {
     if (this.pairingState !== 'sas' || this.pairSasConfirmInFlight) { return; }
     const genAtStart: number = this.pairGen;
     this.pairSasConfirmInFlight = true;
     try {
-      const confirm = await this.e2e.confirmSas();
+      const confirm = await this.e2e.confirmSas(this.pairingOrderAgnostic ? 'any' : undefined);
       if (genAtStart !== this.pairGen || this.pairingState !== 'sas') { return; }
       this.relay.sendRaw(JSON.stringify(confirm));
       this.stopPairTimer();
@@ -1686,6 +1739,81 @@ export class AppStore {
     } finally {
       if (genAtStart === this.pairGen) { this.pairSasConfirmInFlight = false; }
     }
+  }
+
+  /**
+   * DSMP1-03 顺序无关会合：device_confirm(any) 的响应/轮询返回 pair.confirm_status 时——
+   *  - PC 已确认（state=sas_confirmed 或双端 confirmed）：用同一 deviceProof 幂等重发
+   *    device_confirm(any) 触发网关 confirmSas+finish（finish 信封随后作为 e2e 帧到达）；
+   *  - PC 未确认（awaiting_host_confirm）：启动 pair.poll 只读保活轮询，等待 PC 卡确认；
+   *  - 终态（expired/canceled/failed）：停轮询并置可操作失败；completed 等待 e2e finish 帧。
+   *  重发只做一次；poll 不推进状态、不交付 SAS（协议契约）。
+   */
+  private async handlePairConfirmStatus(text: string, gen: number): Promise<void> {
+    if (gen !== this.pairGen) { return; }
+    let status: PairConfirmStatusFrame;
+    try {
+      status = JSON.parse(text) as PairConfirmStatusFrame;
+    } catch (e) {
+      return;
+    }
+    if (status.pairingId !== this.pairPid) { return; }
+    const state: string = typeof status.state === 'string' ? status.state : '';
+    const phoneConfirmed: boolean = status.phoneConfirmed === true;
+    const localSasConfirmed: boolean = status.localSasConfirmed === true;
+    if (state === 'sas_confirmed' || (phoneConfirmed && localSasConfirmed)) {
+      this.stopPairPollTimerOnly();
+      if (this.pairConfirmResent) { return; }
+      const cached = this.e2e.cachedDeviceConfirm();
+      if (cached === undefined) { return; }
+      this.pairConfirmResent = true;
+      diagRecord('pair', 'device_confirm_resend', 0, 0);
+      // 串行发送队列：重发帧排在可能在途的 pair.poll 之后，保证网关侧帧序。
+      await this.relay.sendRawOrdered(JSON.stringify(cached));
+      return;
+    }
+    if (state === 'awaiting_host_confirm') {
+      // 已在手机确认，等待 PC 卡确认：保持 confirming 态，只读轮询保活。
+      diagRecord('pair', 'waiting_host_confirm', 0, 0);
+      this.startPairPollTimer(gen);
+      return;
+    }
+    if (state === 'expired' || state === 'canceled' || state === 'failed') {
+      this.stopPairTimer();
+      this.fastPair.onCancelOrFailure();
+      this.pairSasConfirmInFlight = false;
+      this.pairingRemainingSec = 0;
+      this.relay.close();
+      this.clearPairTempState();
+      this.pairingState = 'failed';
+      this.pairingError = uiTexts(this.resolvedUiLang).pairTimeoutMessage;
+      diagRecord('pair', 'confirm_status_' + state, 0, 0);
+      this.emit();
+    }
+  }
+
+  private stopPairPollTimerOnly(): void {
+    if (this.pairPollTimer >= 0) {
+      clearTimeout(this.pairPollTimer);
+      this.pairPollTimer = -1;
+    }
+  }
+
+  /** 等待 PC 确认期间的 pair.poll 只读保活轮询（confirm_policy.pollMs；代数守卫；发送失败静默）。 */
+  private startPairPollTimer(gen: number): void {
+    if (gen !== this.pairGen || this.pairingState === 'failed' || this.pairingState === 'done') { return; }
+    if (this.pairPollTimer >= 0) { return; }
+    const pollFrame: PairPollFrame = { v: 1, t: 'pair', step: 'poll', pairingId: this.pairPid };
+    const interval: number = this.pairPollMs;
+    this.pairPollTimer = setTimeout(() => {
+      this.pairPollTimer = -1;
+      if (gen !== this.pairGen) { return; }
+      if (this.pairingState === 'failed' || this.pairingState === 'done' || this.pairingState === 'idle') { return; }
+      try {
+        this.relay.sendRaw(JSON.stringify(pollFrame));
+      } catch (e) { /* 忽略瞬时发送失败；下一轮重试或由连接状态收敛 */ }
+      if (gen === this.pairGen) { this.startPairPollTimer(gen); }
+    }, interval);
   }
 
   cancelPairing(): void {

@@ -42,6 +42,12 @@ data class PairHostHello(
     val hostProof: String,
 )
 
+/**
+ * pair.device_confirm 帧。confirmOrder 为可选字段（gateway 0.2.5 schema：
+ * `confirmOrder?: 'any'`）：手机在收到网关 pair.confirm_policy(order=any) 后确认 SAS 时
+ * 携带 "any" 声明顺序无关契约（DSMP1-03）；未收到 confirm_policy 的旧网关不携带该字段
+ * （逐字节保持旧帧形状，保证旧网关/旧 PC 回归不变）。
+ */
 data class PairDeviceConfirm(
     val v: Int = 1,
     val t: String = "pair",
@@ -49,10 +55,13 @@ data class PairDeviceConfirm(
     val suite: String,
     val pairingId: String,
     val deviceProof: String,
+    val confirmOrder: String? = null,
 ) {
     fun toJsonString(): String = MiniJson.stringify(jsonObject {
         put("v", v); put("t", t); put("step", step); put("suite", suite); put("pairingId", pairingId)
         put("deviceProof", deviceProof)
+        // 只有字面 'any' 是 gateway 0.2.5 的合法字面值；其余值按缺省处理（不带字段）。
+        if (confirmOrder == "any") put("confirmOrder", confirmOrder)
     })
 }
 

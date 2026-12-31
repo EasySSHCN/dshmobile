@@ -190,6 +190,8 @@ interface PairingPort {
         fun onPaired(record: PairedDeviceRecord)
         fun onFailure(message: String)
         fun onTimeout()
+        /** gateway 0.2.5 下发 pair.confirm_policy(order=any)：顺序无关契约可用（DSMP1-03）。 */
+        fun onOrderAgnosticPolicy()
     }
     /**
      * 启动配对。实现可把 CPU/IO/Keystore/密码学/网络准备放到后台工作线程执行并立即返回异步句柄；

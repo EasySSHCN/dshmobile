@@ -207,6 +207,7 @@ class PairingControllerPort(
                     override fun onPaired(result: PairingFinishResult) = callbacks.onPaired(result.record)
                     override fun onFailure(message: String) = callbacks.onFailure(message)
                     override fun onTimeout() = callbacks.onTimeout()
+                    override fun onOrderAgnosticPolicy() = callbacks.onOrderAgnosticPolicy()
                 }
                 when (kind) {
                     "v2" -> created.startV2(PakeInvite.parse(raw.trim(), policy = relayPolicy), code, identity, cbs)

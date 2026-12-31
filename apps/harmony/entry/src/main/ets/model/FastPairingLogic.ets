@@ -27,8 +27,12 @@ export function normalizeFastPairingAutoConfirm(value: boolean): boolean {
 }
 
 /**
- * A1 本机确认门：邀请带 requireLocalSasConfirm=true 时禁止快速配对自动确认，
- * 必须由用户在手机手动核对 SAS 并确认（电脑端还需在一次性卡片确认）。门关闭时保持原快速配对。
+ * A1 本机确认门 × DSMP1-03 顺序无关契约（与 Android `autoConfirmAllowed` 对齐）：
+ *  - 门关闭（邀请无 requireLocalSasConfirm，含 pairing-tool fastPairing 修复后的快速配对邀请）：
+ *    开关开启即允许自动确认（全自动：手机确认 → 一次往返完成 → 会话列表页）；
+ *  - 门开启：默认禁止自动确认（保持 A1 手工核对）；但网关已下发 pair.confirm_policy(order=any)
+ *    证明支持顺序无关会合时，可在 begin 后调用 FastPairingAutoConfirm.unlockGateForOrderAgnostic()
+ *    解锁自动确认（手机先自动确认 → 等 PC 卡确认 → 同 proof 重发完成）。
  */
 export function fastPairingAutoConfirmAllowed(settingOn: boolean, requireLocalSasConfirm: boolean): boolean {
   return normalizeFastPairingAutoConfirm(settingOn) && requireLocalSasConfirm !== true;
@@ -56,6 +60,8 @@ export class FastPairingAutoConfirm {
   private readonly now: () => number;
   private explicit: boolean = false;
   private settingOn: boolean = false;
+  /** begin 时快照：仅当「开关 ON 且被 A1 门压制」时为 true；unlockGateForOrderAgnostic 只解这种情况。 */
+  private blockedByGate: boolean = false;
   private sasShownAtMs: number = -1;
   private timerHandle: number = -1;
   private autoConfirmed: boolean = false;
@@ -69,12 +75,17 @@ export class FastPairingAutoConfirm {
 
   /**
    * 显式配对提交时调用：快照本次开关值并清理上一次会话的定时器。
-   * requireLocalSasConfirm=true（A1 本机确认门启用）时强制本次不自动确认。
+   * requireLocalSasConfirm=true（A1 本机确认门启用）时默认压制自动确认，
+   * 待网关 pair.confirm_policy(order=any) 到达后可由 unlockGateForOrderAgnostic() 解锁。
    */
   begin(explicit: boolean, settingOn: boolean, requireLocalSasConfirm: boolean = false): void {
     this.cancelPending();
-    this.explicit = explicit;
-    this.settingOn = fastPairingAutoConfirmAllowed(settingOn, requireLocalSasConfirm);
+    this.explicit = normalizeFastPairingAutoConfirm(explicit);
+    const settingOnNormalized: boolean = normalizeFastPairingAutoConfirm(settingOn);
+    this.settingOn = settingOnNormalized && requireLocalSasConfirm !== true;
+    // 仅显式（fastPairing）配对会话才可能被门压制并被 confirm_policy(any) 解锁；
+    // 非显式/人工流程不解锁（unlockGateForOrderAgnostic 只发生在自动/顺序无关会合语义下）。
+    this.blockedByGate = explicit && settingOnNormalized && requireLocalSasConfirm === true;
     this.sasShownAtMs = -1;
     this.autoConfirmed = false;
     this.closed = false;
@@ -122,9 +133,22 @@ export class FastPairingAutoConfirm {
     this.cancelPending();
     this.explicit = false;
     this.settingOn = false;
+    this.blockedByGate = false;
     this.sasShownAtMs = -1;
     this.autoConfirmed = false;
     this.closed = false;
+  }
+
+  /**
+   * DSMP1-03：网关已下发 pair.confirm_policy(order=any)（顺序无关会合可用）时解锁本会话自动确认。
+   * 仅解除 A1 门压制（begin 时快照 blockedByGate）；快速配对开关 OFF 时永远返回 false。
+   * 解锁后若 SAS 已展示且尚未确认，调用方需重新 onSasShown 补挂定时器。幂等。
+   */
+  unlockGateForOrderAgnostic(): boolean {
+    if (!this.blockedByGate || this.closed || this.autoConfirmed) { return false; }
+    this.blockedByGate = false;
+    this.settingOn = true;
+    return true;
   }
 
   isExplicit(): boolean { return this.explicit; }

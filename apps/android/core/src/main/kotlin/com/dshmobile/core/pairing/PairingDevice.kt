@@ -131,6 +131,8 @@ class PairingDevice(
     private var transcript: ByteArray? = null
     private var keys: PairingKeySchedule? = null
     private var sasValue: String = ""
+    /** 最近一次 device_confirm 帧（同 proof 幂等重发用；DSMP1-03 顺序无关会合）。 */
+    private var lastConfirm: PairDeviceConfirm? = null
 
     init {
         // 钉住的主机指纹校验（对齐 E2EClient.startPairingWithQr）
@@ -231,7 +233,7 @@ class PairingDevice(
     }
 
     @Synchronized
-    fun confirmSas(): PairDeviceConfirm {
+    fun confirmSas(confirmOrder: String? = null): PairDeviceConfirm {
         val schedule = keys
         val tx = transcript
         if (state != "awaiting_sas" || schedule == null || tx == null) {
@@ -242,10 +244,20 @@ class PairingDevice(
             suite = V1.ALG_SUITE,
             pairingId = qr.pid,
             deviceProof = proof,
+            confirmOrder = confirmOrder?.takeIf { it == "any" },
         )
         state = "sas_confirmed"
+        lastConfirm = msg
         return msg
     }
+
+    /**
+     * 已发送过的 device_confirm 帧（同一 deviceProof）：手机先确认、PC 后确认时
+     * 重发该帧触发网关 confirmSas+finish（网关侧幂等，不消耗 attempts；DSMP1-03）。
+     * 未确认过 SAS 时返回 null。
+     */
+    @Synchronized
+    fun cachedDeviceConfirm(): PairDeviceConfirm? = lastConfirm
 
     @Synchronized
     fun receiveFinishWire(wireText: String): PairingFinishResult {

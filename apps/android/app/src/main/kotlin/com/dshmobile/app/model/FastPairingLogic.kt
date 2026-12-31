@@ -32,8 +32,12 @@ object FastPairingLogic {
     fun normalizeFastPairingAutoConfirm(value: Boolean?): Boolean = value == true
 
     /**
-     * A1 本机确认门：邀请带 requireLocalSasConfirm=true 时，本次配对禁用快速配对自动确认，
-     * 必须由用户在手机手动核对 SAS 并确认（电脑端还需在一次性卡片确认）。门关闭时保持原快速配对。
+     * A1 本机确认门 × DSMP1-03 顺序无关契约（与 Harmony `fastPairingAutoConfirmAllowed` 对齐）：
+     *  - 门关闭（邀请无 requireLocalSasConfirm，含 pairing-tool fastPairing 修复后的快速配对邀请）：
+     *    开关开启即允许自动确认（全自动：手机确认 → 一次往返完成 → 会话列表页）；
+     *  - 门开启：默认禁止自动确认（保持 A1 手工核对）；但网关已下发 pair.confirm_policy(order=any)
+     *    证明支持顺序无关会合时，可在 begin 后调用 [FastPairingAutoConfirm.unlockGateForOrderAgnostic]
+     *    解锁自动确认（手机先自动确认 → 等 PC 卡确认 → 同 proof 重发完成）。
      */
     fun autoConfirmAllowed(settingOn: Boolean?, requireLocalSasConfirm: Boolean?): Boolean =
         normalizeFastPairingAutoConfirm(settingOn) && requireLocalSasConfirm != true
@@ -52,6 +56,8 @@ object FastPairingLogic {
 class FastPairingAutoConfirm(private val scheduler: ConnectTimer) {
     private var explicit: Boolean = false
     private var settingOn: Boolean = false
+    /** begin 时快照：仅当「开关 ON 且被 A1 门压制」时为 true；unlockGateForOrderAgnostic 只解这种情况。 */
+    private var blockedByGate: Boolean = false
     private var task: ConnectTask? = null
     private var autoConfirmed: Boolean = false
     private var closed: Boolean = false
@@ -59,12 +65,17 @@ class FastPairingAutoConfirm(private val scheduler: ConnectTimer) {
 
     /**
      * 显式配对提交时调用：快照本次开关值并清理上一次会话的定时器。
-     * requireLocalSasConfirm=true（A1 本机确认门启用）时强制本次不自动确认。
+     * requireLocalSasConfirm=true（A1 本机确认门启用）时默认压制自动确认，
+     * 待网关 pair.confirm_policy(order=any) 到达后可由 [unlockGateForOrderAgnostic] 解锁。
      */
     fun begin(explicit: Boolean, settingOn: Boolean, requireLocalSasConfirm: Boolean = false) {
         cancelPending()
         this.explicit = FastPairingLogic.normalizeFastPairingAutoConfirm(explicit)
-        this.settingOn = FastPairingLogic.autoConfirmAllowed(settingOn, requireLocalSasConfirm)
+        val settingOnNormalized = FastPairingLogic.normalizeFastPairingAutoConfirm(settingOn)
+        this.settingOn = settingOnNormalized && requireLocalSasConfirm != true
+        // 仅显式（fastPairing）配对会话才可能被门压制并被 confirm_policy(any) 解锁；
+        // 非显式/人工流程不解锁（unlockGateForOrderAgnostic 只发生在自动/顺序无关会合语义下）。
+        this.blockedByGate = explicit && settingOnNormalized && requireLocalSasConfirm == true
         autoConfirmed = false
         closed = false
     }
@@ -115,8 +126,21 @@ class FastPairingAutoConfirm(private val scheduler: ConnectTimer) {
         cancelPending()
         explicit = false
         settingOn = false
+        blockedByGate = false
         autoConfirmed = false
         closed = false
+    }
+
+    /**
+     * DSMP1-03：网关已下发 pair.confirm_policy(order=any)（顺序无关会合可用）时解锁本会话自动确认。
+     * 仅当本次为显式配对、未取消/未确认时生效；幂等，返回是否发生了解锁。
+     * 解锁后若 SAS 已展示，调用方需重新 onSasShown/onSasDisplayed 补挂定时器。
+     */
+    fun unlockGateForOrderAgnostic(): Boolean {
+        if (!blockedByGate || closed || autoConfirmed) return false
+        blockedByGate = false
+        settingOn = true
+        return true
     }
 
     fun isExplicit(): Boolean = explicit

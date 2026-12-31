@@ -371,6 +371,41 @@ export interface PairDeviceConfirm {
   suite: string;
   pairingId: string;
   deviceProof: string;
+  /** gateway 0.2.5 顺序无关契约（DSMP1-03）：收到 pair.confirm_policy(order=any) 后置 'any'。 */
+  confirmOrder?: string;
+}
+
+/** pair.confirm_policy 帧（gateway 0.2.5，DSMP1-03 顺序无关契约）。 */
+export interface PairConfirmPolicyFrame {
+  v: number;
+  t: string;
+  step: string;
+  pairingId: string;
+  order: string;
+  pollMs: number;
+  confirmWindowMs: number;
+}
+
+/** pair.confirm_status 帧（device_confirm(any) 响应 / pair.poll 响应）。 */
+export interface PairConfirmStatusFrame {
+  v: number;
+  t: string;
+  step: string;
+  pairingId: string;
+  state: string;
+  phoneConfirmed: boolean;
+  localSasConfirmed: boolean;
+  expiresAtMs: number;
+  confirmDeadlineAtMs?: number;
+  reason?: string;
+}
+
+/** pair.poll 帧（只读保活轮询；不推进状态、不交付 SAS）。 */
+export interface PairPollFrame {
+  v: number;
+  t: string;
+  step: string;
+  pairingId: string;
 }
 
 export interface HsHostHello {
@@ -1972,6 +2007,8 @@ export class PairingDevice {
   private transcript?: Uint8Array;
   private keys?: PairingKeySchedule;
   private sasValue: string = '';
+  /** 最近一次 device_confirm 帧（同 proof 幂等重发用；DSMP1-03 顺序无关会合）。 */
+  private lastConfirm?: PairDeviceConfirm;
 
   constructor(qr: QrPayload, identity: DeviceIdentity, crypto: CryptoPrimitives, now?: () => number) {
     this.qr = qr;
@@ -2070,7 +2107,7 @@ export class PairingDevice {
     return keys.sas;
   }
 
-  async confirmSas(): Promise<PairDeviceConfirm> {
+  async confirmSas(confirmOrder?: string): Promise<PairDeviceConfirm> {
     if (this.state !== 'awaiting_sas' || this.keys === undefined || this.transcript === undefined) {
       throw new AppError('pairing_state', 'expected_awaiting_sas');
     }
@@ -2078,8 +2115,20 @@ export class PairingDevice {
     const msg: PairDeviceConfirm = {
       v: 1, t: 'pair', step: 'device_confirm', suite: ALG_SUITE, pairingId: this.qr.pid, deviceProof: deviceProof
     };
+    if (confirmOrder !== undefined && confirmOrder === 'any') {
+      msg.confirmOrder = 'any';
+    }
     this.state = 'sas_confirmed';
+    this.lastConfirm = msg;
     return msg;
+  }
+
+  /**
+   * 已发送过的 device_confirm 帧（同一 deviceProof）：手机先确认、PC 后确认时重发该帧
+   * 触发网关 confirmSas+finish（网关侧幂等，不消耗 attempts；DSMP1-03）。未确认过 SAS 返回 undefined。
+   */
+  cachedDeviceConfirm(): PairDeviceConfirm | undefined {
+    return this.lastConfirm;
   }
 
   async receiveFinish(env: OuterEnvelope): Promise<PairingFinishResult> {

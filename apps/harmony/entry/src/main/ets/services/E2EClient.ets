@@ -146,9 +146,15 @@ export class E2EClient {
     }
   }
 
-  async confirmSas(): Promise<PairDeviceConfirm> {
+  async confirmSas(confirmOrder?: string): Promise<PairDeviceConfirm> {
     if (this.pairing === undefined) { throw new AppError('pairing_state', 'no_pairing'); }
-    return this.pairing.confirmSas();
+    return this.pairing.confirmSas(confirmOrder);
+  }
+
+  /** 已发送的 device_confirm 帧（同 proof 幂等重发用；DSMP1-03 顺序无关会合）。 */
+  cachedDeviceConfirm(): PairDeviceConfirm | undefined {
+    if (this.pairing === undefined) { return undefined; }
+    return this.pairing.cachedDeviceConfirm();
   }
 
   async finishPairing(env: OuterEnvelope): Promise<PairingFinishResult> {

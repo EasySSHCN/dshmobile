@@ -3472,6 +3472,15 @@
       "scope": "cleanroot-archive",
       "category": "public build-doc reference to DevEco default install path (no username/workspace)",
       "approval": "APP-APPROVAL-20261229-VC16VC22"
+    },
+    {
+      "id": "EXC-T8",
+      "literal": "C:/.../dsh-mobile-pairing-....png",
+      "class": "drive_path",
+      "file": "dsh-plugins/dsh-mobile-pairing-tool/skill/dsh-mobile-pairing/SKILL.md",
+      "scope": "cleanroot-archive",
+      "category": "documentation placeholder (imaginary example path in qrMarkdown usage example, not a real machine path)",
+      "approval": "LEAD-20261231-041-EX"
     }
   ],
   "rejected": [

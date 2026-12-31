@@ -1166,6 +1166,17 @@ class AppController(
                 if (!claimPairingTerminal(gen, cancelHandle = true)) return
                 failPairing(PairingLogic.PAIR_TIMEOUT_MESSAGE)
             }
+            override fun onOrderAgnosticPolicy() {
+                if (!isCurrent()) return
+                // DSMP1-03：网关支持顺序无关会合 → 解锁快速配对门；若 SAS 已展示且尚未确认，
+                // 重新补挂自动确认定时器（onSasShown 幂等，不会产生第二个定时器）。
+                val unlocked = fastPairAutoConfirm.unlockGateForOrderAgnostic()
+                val st = _state.value
+                if (unlocked && st.pairing.state == "sas") {
+                    armFastPairAutoConfirm(gen)
+                    pushPairing()
+                }
+            }
         }
         val handle = try {
             pairing.start(submit.raw, submit.kind, submit.code, { secure.loadOrCreateDeviceIdentity(deviceName) }, callbacks)
