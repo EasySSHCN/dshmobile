@@ -617,11 +617,15 @@ export function shouldIgnoreRelayErrorWhileDirect(directReady: boolean, code: st
 }
 
 /**
- * bridge/gateway 显式会话失效三码（仅这三个；普通抖动/认证失败/未知 code 均 false）。
+ * bridge/gateway 显式会话失效码白名单（0.4.3：三码之外加入 seq_replayed/kid_mismatch）：
+ * seq_replayed（重放守卫拒绝）、kid_mismatch（密钥代际不匹配）与既有三码同语义——
+ * 清 E2E channel/会话状态 + 强制重握手（双方序号视角归零），消除重放帧断连自持循环。
+ * 普通抖动/认证失败/未知 code 均 false。
  * 外层 `t:"error"` 在 relay 或 LAN 直连通道收到后，必须重置 E2E 并经当前活动传输重握手。
  */
 export function isSessionInvalidationCode(code: string): boolean {
-  return code === 'gateway_restarted' || code === 'session_absent' || code === 'rekey_required';
+  return code === 'gateway_restarted' || code === 'session_absent' || code === 'rekey_required'
+    || code === 'seq_replayed' || code === 'kid_mismatch';
 }
 
 /**

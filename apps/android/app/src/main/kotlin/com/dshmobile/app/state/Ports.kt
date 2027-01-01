@@ -124,6 +124,15 @@ interface DevicePort {
      */
     fun listSessionsWithEventCursor(cursor: String?, archived: String?, query: String?, workspaceScope: String?): CompletableFuture<JsonObject> =
         listSessions(cursor, archived, query, workspaceScope)
+    /**
+     * 0.4.4 列表「最后活动」opt-in（默认委托旧调用，既有测试替身零破坏）：
+     * 新网关在行上追加 lastMessageAt；旧网关 invalid_argument 由 AppController 单次降级。
+     */
+    fun listSessionsWithLastMessage(cursor: String?, archived: String?, query: String?, workspaceScope: String?): CompletableFuture<JsonObject> =
+        listSessions(cursor, archived, query, workspaceScope)
+    /** P2 eventCursor + lastMessageAt 组合变体（默认委托，保持替身兼容）。 */
+    fun listSessionsWithEventCursorAndLastMessage(cursor: String?, archived: String?, query: String?, workspaceScope: String?): CompletableFuture<JsonObject> =
+        listSessionsWithEventCursor(cursor, archived, query, workspaceScope)
     /** Active P2 session-event transport, or null when the current connection is legacy-only. */
     fun sessionEventsTransport(): SessionEventsTransport? = null
     /** P2 session-event switch (default false); read only when a new reconnect connection is created. */

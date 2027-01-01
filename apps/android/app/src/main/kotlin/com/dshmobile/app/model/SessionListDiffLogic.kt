@@ -4,7 +4,7 @@ package com.dshmobile.app.model
  * 0.3.3 会话列表客户端 diff 局部刷新 —— 共享契约 v1 的 Android 纯逻辑实现（无 UI/存储/网络依赖，JVM 可测）。
  *
  * 口径（与 Harmony 对齐，见 docs/0.3.3-会话列表diff局部刷新设计-20261225.md §三）：
- * - 行身份 = sessionId；内容变化 = updatedAt 变化，或同 updatedAt 下非身份内容签名变化（标题/运行态/可用性/归档态/workspace 元数据）；
+ * - 行身份 = sessionId；内容变化 = updatedAt 变化，或同 updatedAt 下非身份内容签名变化（标题/运行态/可用性/归档态/workspace 元数据/显示时间 lastMessageAt）；
  * - normalizeRows：按 sessionId 去重——位置取首次出现、内容取最后一次出现；空 id 丢弃；
  * - 本地装饰（未读 unreadCounts、连接状态 connection、置顶/手动排序 sessionOrder）不进入内容签名/稳定 key；
  * - 未变化行在 applyPage 中复用旧 SessionView 实例（===），供 Compose 跳过未变化卡片；
@@ -43,7 +43,11 @@ object SessionListDiffLogic {
     /** 普通 workspace 分组展开/收起按钮 key。 */
     fun groupFooterKey(groupKey: String): String = "f_$groupKey"
 
-    /** 非身份内容字段签名（用 \u0000 分隔，null 与空串区分）。 */
+    /**
+     * 非身份内容字段签名（用 \u0000 分隔，null 与空串区分）。
+     * 0.4.4 起末位追加显示时间（lastMessageAt>0 取之，否则 updatedAt）——
+     * 同 updatedAt 下助手回复推进显示时间也能识别为内容变化（与 Harmony 对齐）。
+     */
     fun rowContentSignature(row: SessionView): String = buildString {
         append(row.title).append('\u0000')
         append(if (row.running) '1' else '0').append('\u0000')
@@ -51,7 +55,8 @@ object SessionListDiffLogic {
         append(if (row.archived) '1' else '0').append('\u0000')
         append(row.workspaceId ?: "\u0001").append('\u0000')
         append(row.workspaceTitle ?: "\u0001").append('\u0000')
-        append(row.workspacePath ?: "\u0001")
+        append(row.workspacePath ?: "\u0001").append('\u0000')
+        append(SessionListLogic.sessionListDisplayTime(row).toString())
     }
 
     /** 内容版本：sessionId + updatedAt + 内容签名哈希（主依据 updatedAt，同 updatedAt 的内容变化也能识别）。 */

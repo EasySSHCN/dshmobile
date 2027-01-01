@@ -94,6 +94,9 @@ export async function discoverGateway(options) {
     // probe 异常（probeProcess throw）只代表探测本身失败，不代表 PID 已死：
     // 立即重试 1 次；重试成功则继续四路校验，重试仍失败才强断 gateway_invalid。
     // PID 真缺失（探测返回 exists=false）不重试，立即 gateway_invalid 强断。
+    // lan-flap 根修（2027-01-01）：探测手段失败（probeFailed，wmic/PowerShell/netstat
+    // 超时或不可用）单独成类——返回 probe_unavailable，由桥侧按连续失败容忍；
+    // 不再把它与「PID 已死」混为 gateway_invalid 首击强断。
     let probeResult;
     try {
         probeResult = await options.probe.probeProcess(instance.pid);
@@ -108,6 +111,8 @@ export async function discoverGateway(options) {
         if (!probeResult.exists)
             return { ok: false, reason: 'gateway_invalid' };
     }
+    if (probeResult.probeFailed === true)
+        return { ok: false, reason: 'probe_unavailable' };
     if (!probeResult.exists)
         return { ok: false, reason: 'gateway_invalid' };
     if (!probeResult.listeningPorts.includes(instance.port))

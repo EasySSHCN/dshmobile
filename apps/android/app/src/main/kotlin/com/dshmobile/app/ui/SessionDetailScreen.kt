@@ -48,6 +48,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -1199,6 +1200,22 @@ private fun MessageBubble(
                 contentAlignment = Alignment.Center,
             ) {
                 Text(text = senderLabel, fontSize = 11.sp, fontWeight = FontWeight.Medium, color = senderFg)
+            }
+            // 0.4.4 消息来源标记：用户消息气泡旁来源小图标。
+            // 判据（与 MessageListLogic.messageSourceIcon 单测同源）：用户消息且 source=phone → 手机图标；
+            // source=pc → 电脑图标；source 缺失（旧网关降级/合成注入/系统消息）或非 user 角色 → 无图标。
+            // 样式对齐 PC Web UI dsh-source-indicator client.js（16dp 盒 / 12sp 字号 / 0.55 透明度）。
+            if (isUser) {
+                val sourceIcon = MessageListLogic.messageSourceIcon(message.role, message.source)
+                if (sourceIcon.isNotEmpty()) {
+                    Text(
+                        text = sourceIcon,
+                        fontSize = 12.sp,
+                        color = UiColors.TEXT_TERTIARY,
+                        modifier = Modifier.size(width = 16.dp, height = 16.dp).alpha(0.55f),
+                        textAlign = TextAlign.Center,
+                    )
+                }
             }
             if (timeLabel.isNotEmpty()) {
                 Text(text = timeLabel, fontSize = 11.sp, color = UiColors.TEXT_TERTIARY)

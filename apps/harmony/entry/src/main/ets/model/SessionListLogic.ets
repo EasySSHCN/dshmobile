@@ -98,6 +98,15 @@ export function sessionListErrorAfterSuccess(): string {
   return '';
 }
 
+/**
+ * 0.4.4：列表「最后活动」显示时间 = 该会话最新消息时间（网关
+ * lastMessageAt opt-in 下发，口径与详情页最新消息 event.time 一致）；
+ * 缺失/非正数回退 updatedAt（旧网关/空白会话/扫描未命中）。
+ */
+export function sessionListDisplayTime(s: SessionView): number {
+  return s.lastMessageAt !== undefined && s.lastMessageAt > 0 ? s.lastMessageAt : s.updatedAt;
+}
+
 /** 空态“暂无会话”仅在：无列表、未加载、且没有错误/重试提示时显示（失败时不显示假空态）。 */
 export function shouldShowSessionEmptyState(hasSessions: boolean, loading: boolean, errorText: string): boolean {
   return !hasSessions && !loading && errorText.length === 0;
@@ -799,12 +808,14 @@ export function buildSessionGroups(sessions: SessionView[], options: SessionGrou
 
 /**
  * 单条会话卡片的内容键：覆盖卡片/已归档角标/左滑归档按钮所依赖的全部字段
- * （sessionId、标题、时间、运行态、可用态、归档态、workspace 归属）。
+ * （sessionId、标题、时间、显示时间（0.4.4：lastMessageAt/updatedAt）、
+ * 运行态、可用态、归档态、workspace 归属）。
  */
 export function sessionContentKey(s: SessionView, unreadSignature?: string, unreadEpoch?: number): string {
   const parts: string[] = [];
   parts.push(s.sessionId, s.title, String(s.updatedAt), s.running ? '1' : '0',
     s.agentAvailable ? '1' : '0', s.archived ? '1' : '0');
+  parts.push(String(sessionListDisplayTime(s)));
   parts.push(s.workspaceId !== undefined ? s.workspaceId : '');
   parts.push(s.workspaceTitle !== undefined ? s.workspaceTitle : '');
   parts.push(s.workspacePath !== undefined ? s.workspacePath : '');
@@ -1276,7 +1287,11 @@ export interface SessionListBuildInput {
   rev: number;
 }
 
-/** 行非身份内容签名（与共享契约 rowContentSignature JSON 形状逐字节一致）。 */
+/**
+ * 行非身份内容签名（与共享契约 rowContentSignature JSON 形状逐字段一致；
+ * 0.4.4 起末位追加显示时间字符串：lastMessageAt>0 取 lastMessageAt，
+ * 否则 updatedAt —— 同 updatedAt 下助手回复推进显示时间也能触发行刷新）。
+ */
 export function sessionRowContentSignature(s: SessionView): string {
   return JSON.stringify([
     s.title !== undefined ? s.title : '',
@@ -1286,6 +1301,7 @@ export function sessionRowContentSignature(s: SessionView): string {
     s.workspaceId !== undefined ? s.workspaceId : '',
     s.workspaceTitle !== undefined ? s.workspaceTitle : '',
     s.workspacePath !== undefined ? s.workspacePath : '',
+    String(sessionListDisplayTime(s)),
   ]);
 }
 
@@ -1353,6 +1369,8 @@ export function sessionGroupFooterRenderKey(g: SessionGroup, query: string, uiLa
 /** 两行内容是否完全一致（身份+updatedAt+内容字段；用于未变化行复用旧对象引用）。 */
 export function sessionRowsSameContent(a: SessionView, b: SessionView): boolean {
   if (a.sessionId !== b.sessionId || a.updatedAt !== b.updatedAt) { return false; }
+  // 0.4.4：同 updatedAt 下 lastMessageAt 推进也视为内容变化（行复用/刷新判定一致）。
+  if (sessionListDisplayTime(a) !== sessionListDisplayTime(b)) { return false; }
   if (a.title !== b.title || a.running !== b.running || a.agentAvailable !== b.agentAvailable
     || a.archived !== b.archived) { return false; }
   const aw: string = a.workspaceId !== undefined ? a.workspaceId : '';

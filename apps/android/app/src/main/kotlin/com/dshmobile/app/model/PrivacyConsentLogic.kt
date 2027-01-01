@@ -1,7 +1,7 @@
 package com.dshmobile.app.model
 
 /**
- * 首启隐私政策同意门（0.4.0 LEAD 裁定②）：首次启动展示隐私政策摘要弹窗，
+ * 首启隐私政策同意门（0.4.0 前期裁定）：首次启动展示隐私政策摘要弹窗，
  * 「同意并继续」写入标记（DataStore 键 privacyPolicyAccepted）后不再弹；「不同意退出」结束应用。
  * 纯逻辑层：不依赖 Android Context，主机单测直接复算；URL 常量 dshplug.cn/privacy.html。
  */

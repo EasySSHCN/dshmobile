@@ -507,6 +507,8 @@ export class AppStore {
   private sessionsArchiveSupportedKnown: boolean = false;
   /** 旧网关拒绝 archived/query 后进入兼容模式（只发旧参数，不再发送新参数）。 */
   private legacySessionList: boolean = false;
+  /** 0.4.4：旧网关拒收 lastMessageAt 参数后置位（本运行期不再发送；显示回退 updatedAt）。 */
+  private sessionListMetaUnsupported: boolean = false;
   /** 历史读取遇 conflict 的会话（旧网关残留子代理会话）：本地隐藏，避免重复假可点入口。 */
   private unreadableSessionIds: string[] = [];
   /** 0.2.1 本机隐藏集合（仅元数据，持久化到 Preferences；不动 PC）。 */
@@ -853,6 +855,7 @@ export class AppStore {
           this.lastOnlineAtMs = this.lastEvidenceAtMs;
           // 重连后重新探测网关能力（电脑端可能已升级支持 archived/query）
           this.legacySessionList = false;
+          this.sessionListMetaUnsupported = false;
           // 握手认证成功证明当前协议 v1 可用：清除先前观察到的 version_unsupported 标记
           this.otaGatewayVersionUnsupported = false;
         } else if (this.deviceAuthRecovery && isRevokedDeviceOffline(state, detail)) {
@@ -1247,7 +1250,7 @@ export class AppStore {
       if (gen !== this.pairGen) { return; }
       this.pendingPairingIdentity = identity;
       this.e2e.setIdentity(identity);
-      const deviceHello = await this.e2e.startPairing(qrText, identity, Date.now());
+      const deviceHello = await this.e2e.startPairing(qrText, identity, Date.now(), this.settings.fastPairingAutoConfirm === true);
       if (gen !== this.pairGen) { return; }
       const qr: QrPayload | undefined = this.e2e.getQr();
       if (qr === undefined) { throw new AppError('pairing_bad_qr', 'qr'); }
@@ -1640,7 +1643,7 @@ export class AppStore {
     try {
       confirmFrame = pake.buildPakeConfirm();
       const qr: QrPayload = pake.createPairingQr();
-      deviceHello = await this.e2e.startPairingWithQr(qr, identity, Date.now());
+      deviceHello = await this.e2e.startPairingWithQr(qr, identity, Date.now(), this.settings.fastPairingAutoConfirm === true);
     } catch (e) {
       if (gen !== this.pairGen) { return; }
       this.failPairingWithError(e as Error);
@@ -2044,6 +2047,7 @@ export class AppStore {
     const cursor: string | undefined = reset || this.nextCursor.length === 0 ? undefined : this.nextCursor;
     let retriesDone: number = 0;
     let timeoutRetriesDone: number = 0;
+    let usedLastMessage: boolean = false;
     try {
       while (true) {
         const legacy: boolean = this.legacySessionList;
@@ -2057,6 +2061,10 @@ export class AppStore {
           // 分页/加载更多使用同一 scope；旧网关拒绝未知参数时走 p27 旧网关降级。
           filters.workspaceScope = scope;
           if (wantCursor) { filters.eventCursor = true; }
+          // 0.4.4：列表行追加 lastMessageAt（最新消息时间，显示优先于 updatedAt）；
+          // 旧网关拒收时在 catch 单次降级（置位后本运行期不再发送，其余参数保留）。
+          if (!this.sessionListMetaUnsupported && !legacy) { filters.lastMessageAt = true; }
+          usedLastMessage = filters.lastMessageAt === true;
           const usedCursor: boolean = !legacy && wantCursor;
           const result: SessionListResult = legacy
             ? await this.sessionService.listSessions(cursor)
@@ -2116,6 +2124,12 @@ export class AppStore {
           // 旧主机对 opt-in 参数回 schema_invalid：仅开关 on + 能力 Unknown 时每连接最多一次，
           // 缓存 Unsupported 并按原参数重试一次（不产生 P2 帧、列表流程不中断）。
           if (this.p2Coordinator !== undefined && this.p2Coordinator.onSessionListError(code)) {
+            continue;
+          }
+          // 0.4.4：旧网关拒收 lastMessageAt → 去掉该参数（保留 archived/query/workspaceScope）
+          // 重试一次；置位后本运行期不再发送（显示回退 updatedAt，不影响其它能力）。
+          if (usedLastMessage && code === 'invalid_argument' && !this.sessionListMetaUnsupported) {
+            this.sessionListMetaUnsupported = true;
             continue;
           }
           if (shouldFallbackToLegacySessionList(code, !this.legacySessionList, this.legacySessionList)) {
@@ -4261,6 +4275,7 @@ export class AppStore {
     this.sessionsError = '';
     this.sessionQuery = '';
     this.legacySessionList = false;
+    this.sessionListMetaUnsupported = false;
     this.unreadableSessionIds = [];
     this.archiveInFlightId = '';
     this.currentSessionArchived = false;
@@ -4313,6 +4328,7 @@ export class AppStore {
     this.sessionsError = '';
     this.sessionQuery = '';
     this.legacySessionList = false;
+    this.sessionListMetaUnsupported = false;
     this.unreadableSessionIds = [];
     this.hiddenSessions = [];
     // 0.3.2 P0：清除本地数据同时复位新建草稿懒创建态（无幽灵会话/无在途残留）。

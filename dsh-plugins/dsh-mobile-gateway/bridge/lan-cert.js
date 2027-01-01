@@ -1,9 +1,9 @@
 /**
- * lan-cert.ts：bridge LAN 直连监听的自签证书材料（D-2 口径）。
+ * lan-cert.ts：bridge LAN 直连监听的自签证书材料（前期裁定 口径）。
  *
  * - 纯 Node crypto 生成 ECDSA P-256 自签 X.509 证书（零外部依赖，纯离线）；
- * - 证书指纹（SHA-256 hex 64 位）即手机侧配对记录的 hostFp pin 原料
- *   （对齐 M1 `LanTransportLogic.verifyHostFingerprint` 的规范化输入）；
+ * - 证书指纹（leaf 证书 DER 的 SHA-256 hex 64 位）通过 `lan_offer.lanCertFp` 下发给手机，
+ *   作为 Harmony/Android LAN 直连 TLS pin 的信任锚（不是配对记录里的 hostFp；hostFp 是 hostPub 指纹）；
  * - 证书落盘持久化（重启指纹不变，pin 不失效）；目录仅限本机数据目录。
  */
 import { createHash, generateKeyPairSync, sign, X509Certificate } from 'node:crypto';

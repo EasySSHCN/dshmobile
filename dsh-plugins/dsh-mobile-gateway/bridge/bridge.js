@@ -101,8 +101,15 @@ export class Bridge {
     lanListener;
     lanAdvertiseTimer;
     lanGeneration = 0;
+    /**
+     * lan-flap 根修（2027-01-01）：当前已广播 lan_offer 材料签名（排序后的候选集 +
+     * 证书指纹）。gen 只在签名变化或无已认证直连时轮换；签名稳定期间重复广播同代
+     * offer 对手机幂等（同 gen 非更新、不触发直连重建），把「每 30s 一次重建」收敛
+     * 为「仅广播材料变化/直连丢失时重建」。
+     */
+    lanAdvertiseSignature = '';
     iceAuthority;
-    // --- A 根修（2026-12-23 裁定）：D-4 注册表落盘持久化 ---
+    // --- A 根修（2026-12-23 裁定）：前期裁定 注册表落盘持久化 ---
     registryPersistence;
     /** 已按当前 gateway 实例回载过快照（同实例不重复水合；实例变更重置）。 */
     registryHydratedFor = '';
@@ -175,13 +182,14 @@ export class Bridge {
             this.lanAdvertiseTimer = undefined;
         }
         const lan = this.lanListener;
+        this.lanAdvertiseSignature = '';
         this.lanListener = undefined;
         await lan?.stop();
         if (this.holepunchProbe !== undefined)
             await this.holepunchProbe.stop();
     }
     /**
-     * Start the LAN direct-connection listener (design doc §5). The D-4 device
+     * Start the LAN direct-connection listener (design doc §5). The design-approved device
      * registry copy is fed from gateway device.register/revoke commands; the
      * gateway client provider rides the current authenticated relay session so
      * loopback forwarding is only possible while a gateway session exists.
@@ -219,15 +227,22 @@ export class Bridge {
     }
     /**
      * Broadcast one `t:"lan"` lan_offer frame per candidate IP over the relay
-     * signalling channel (D-3: relay whitelist +1; relay does not parse the
-     * payload). gen increments per tick; phone accepts only the newest gen.
+     * signalling channel (design-approved: relay whitelist +1; relay does not parse the
+     * payload). Phone accepts only the newest gen.
+     *
+     * lan-flap 根修（2027-01-01）：gen 不再随 tick 无条件递增。旧实现每 30s ++gen，
+     * 手机按「只认最新 gen」逐 tick 重建直连：任何一次 offer 未送达/手机侧刷新即出现
+     * ≤60s 无直连空窗（设备侧表现为「电脑端离线」），且 ICE 凭据随 gen 30s 轮换、
+     * 打洞映射面频繁作废。现仅当 ①广播材料变化（候选集/端口/证书指纹）或 ②当前无
+     * 已认证直连（连接丢失后的重拨触发）时轮换 gen；稳定期间重复广播同代 offer
+     * （同 gen/同 tokenHint/同凭据）对手机幂等。
      */
     advertiseLanCandidates() {
         const session = this.activeSession;
         const lan = this.lanListener;
         if (!this.online || session === undefined || lan === undefined || session.ended)
             return;
-        // B 热修（2026-12-22 裁决）：LAN 注册表为空（bridge 重启后 gateway 未
+        // B 热修（2026-12-22 协调方裁决）：前期裁定 注册表为空（bridge 重启后 gateway 未
         // 下发 device.register）时不下发 lan_offer——手机收到 offer 去连一个注定
         // 1008 拒绝的监听器，直连反而劣化 RELAY 态。空表期间手机自然走 RELAY；
         // registry 一旦水合（device.register 命令同步），下一个 tick 恢复广播。
@@ -235,11 +250,6 @@ export class Bridge {
             this.log({ event: 'lan', result: 'registry_empty', reason: 'lan_offer_skipped' });
             return;
         }
-        this.lanGeneration += 1;
-        const gen = this.lanGeneration;
-        const tokenHint = shortHash(`${this.config.bridgeId}|${gen}`);
-        // 打洞凭据随 gen 轮换（IceCredentialAuthority 单槽：新 gen 签发即作废旧 gen）。
-        const iceCredentials = this.iceAuthority.issue(gen);
         const candidates = enumerateLanCandidates(lan.port, { advertiseIps: this.config.lanAdvertiseIps });
         if (candidates.length === 0) {
             this.log({ event: 'lan', result: 'no_candidates' });
@@ -251,6 +261,26 @@ export class Bridge {
             this.log({ event: 'lan', result: 'lan_cert_fp_invalid', reason: 'lan_offer_skipped' });
             return;
         }
+        // 广播材料签名：候选集排序拼接 + 证书指纹。gen 只随材料变化轮换。
+        // lan-flap 二轮根修（2027-01-01 live 反证）：一轮曾把 authenticatedDeviceCount===0
+        // 作为重拨兜底轮换条件，但手机侧把直连生命期绑定 offer TTL（~30s 拆链，恰在
+        // tick 边界 ±300ms 竞速窗），tick 时刻 count 几乎恒 0 → gen 每 tick +1
+        // （bridge-20270101120637-8492 实测 gen21→gen68）。同 gen offer 触发无链路手机
+        // 重拨已在 live 验证（gen68 连续 6 tick 稳定期间每 tick 仍有拨号）：每 30s 重播
+        // 本身就是重拨信号，count 条件只会制造 churn，移除。
+        const signature = `${candidates
+            .map((candidate) => `${candidate.type}:${candidate.addr}:${String(candidate.port)}`)
+            .sort()
+            .join(',')}|${lanCertFp}`;
+        if (signature !== this.lanAdvertiseSignature) {
+            this.lanGeneration += 1;
+            this.lanAdvertiseSignature = signature;
+        }
+        const gen = this.lanGeneration;
+        const tokenHint = shortHash(`${this.config.bridgeId}|${gen}`);
+        // 同 gen 幂等（IceCredentialAuthority.issue 对同 gen 返回同一对凭据）；gen 轮换
+        // 时新凭据签发、旧 gen 即作废（单槽语义不变）。
+        const iceCredentials = this.iceAuthority.issue(gen);
         for (const base of candidates) {
             const frame = JSON.stringify(buildLanOfferFrame(base, gen, tokenHint, lanCertFp));
             this.sendRawRelayFrame(session, frame, `lan:${base.addr}`);
@@ -381,7 +411,7 @@ export class Bridge {
                 || previous.bridgeToken !== next.bridgeToken)) {
             this.pendingControls.clear();
             this.completedCommands.clear();
-            // The D-4 LAN registry copy is per-gateway-instance state too.
+            // The design-approved LAN registry copy is per-gateway-instance state too.
             this.lanListener?.clearRegistry();
             // A 根修：gateway 实例变更 → 注册表快照作废（跨实例不回载——新实例的注册表
             // 语义不同源；gateway 重启本身即全量重配对场景）。
@@ -1077,7 +1107,7 @@ export class Bridge {
                 if (this.completedCommands.has(command.seq) || this.pendingControls.has(command.seq))
                     continue;
                 this.addPending(command);
-                // D-4: keep the LAN device registry hash copy in sync from the same
+                // design-approved: keep the LAN device registry hash copy in sync from the same
                 // gateway-issued commands that drive relay device.register/revoke.
                 const applied = this.lanListener?.applyCommand(command);
                 // A 根修：注册表变化即落盘（bridge 重启后可回载；pair.offer 等命令不触发）。
@@ -1111,7 +1141,11 @@ export class Bridge {
                 // `gatewayUnhealthyLimit` consecutive health failures invalidate the
                 // session. Everything else (PID/port/command line gone, instance file
                 // changed, health mismatch) is still a first-strike `gateway_invalid`.
-                if (result.reason === 'health_unreachable') {
+                // lan-flap 根修（2027-01-01）：`probe_unavailable`（wmic/PowerShell/netstat
+                // 探测手段失败）同样不具结论性——高负载下探测双败 ≠ Host 死亡。与
+                // health_unreachable 同策略：连续 gatewayUnhealthyLimit 次才判定；
+                // PID/端口/命令行的确定性失败仍首击。
+                if (result.reason === 'health_unreachable' || result.reason === 'probe_unavailable') {
                     session.unhealthyChecks += 1;
                     if (session.unhealthyChecks < this.config.gatewayUnhealthyLimit)
                         return;

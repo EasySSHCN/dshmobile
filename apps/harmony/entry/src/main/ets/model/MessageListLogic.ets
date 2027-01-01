@@ -69,6 +69,35 @@ export function messageSenderLabel(role: string, lang: string = 'zh-Hans'): stri
   return t.senderSystem;
 }
 
+// ---------------------------------------------------------------------------
+// 0.4.4 消息来源标记：图标状态映射 + session.history 旧网关降级判定
+// ---------------------------------------------------------------------------
+
+/** 来源小图标（对齐 PC Web UI dsh-source-indicator client.js iconFor：📱=手机发送，💻=电脑发送）。 */
+export const MESSAGE_SOURCE_ICON_PHONE: string = '📱';
+export const MESSAGE_SOURCE_ICON_PC: string = '💻';
+
+/**
+ * 图标判据（写入测试 run-source-indicator-tests，与实现同源）：
+ * - 用户消息且 source=phone → 手机图标；source=pc → 电脑图标；
+ * - source 缺失（旧网关降级/合成注入/系统消息）或非 user 角色 → 空串（无图标，静默降级为硬规则）。
+ */
+export function messageSourceIcon(role: string, source?: string): string {
+  if (role !== 'user') { return ''; }
+  if (source === 'phone') { return MESSAGE_SOURCE_ICON_PHONE; }
+  if (source === 'pc') { return MESSAGE_SOURCE_ICON_PC; }
+  return '';
+}
+
+/**
+ * session.history includeSource 旧网关降级判定（对齐 SessionListLogic.shouldFallbackToLegacySessionList
+ * 的 workspaceScope 先例）：仅当本次请求确实带了 includeSource、且尚未降级时，invalid_argument
+ * （旧网关白名单拒收未知参数）才允许单次降级——重试一次旧参数请求并记会话级标志，之后不再发送该参。
+ */
+export function shouldFallbackHistorySource(code: string, sentIncludeSource: boolean, disabled: boolean): boolean {
+  return code === 'invalid_argument' && sentIncludeSource && !disabled;
+}
+
 /** 空态文案：加载中/有错误/有消息均不显示空态。 */
 export function messageListEmptyText(loading: boolean, errorText: string, count: number,
   lang: string = 'zh-Hans'): string {
@@ -166,6 +195,8 @@ export function messageRenderKey(msg: ChatMessage, ttsPart: string = ''): string
   const base: string = msg.localId + '|' + msg.seq + '|' + msg.role + '|' + msg.time + '|' + msg.state
     + '|' + (msg.optimistic ? '1' : '0') + '|' + (msg.truncated ? '1' : '0')
     + '|' + (msg.interrupted ? '1' : '0') + '|' + msg.attachmentCount
+    // 0.4.4：source 变化（图标增减）触发气泡重绘；缺省空串与旧键形状兼容。
+    + '|' + (msg.source !== undefined ? msg.source : '')
     + '|' + msg.text.length + ':' + hashString32(msg.text)
     + '|' + imageParts.join(';');
   return ttsPart.length > 0 ? base + '|tts:' + ttsPart : base;

@@ -11,7 +11,7 @@ export declare const LAN_HEARTBEAT_MISS_LIMIT = 2;
 /**
  * Relay token hash — byte-for-byte aligned with relay/src/crypto.ts
  * hashRelayToken (base64url(SHA-256("dsh-mobile/v1|relay-token|" || raw))).
- * D-4 minimal copy (no SQLite, no relay imports).
+ * design-approved minimal copy (no SQLite, no relay imports).
  */
 export declare function hashRelayToken(token: string): {
     readonly ok: true;
@@ -20,7 +20,7 @@ export declare function hashRelayToken(token: string): {
     readonly ok: false;
 };
 export declare function safeEqualStrings(a: string, b: string): boolean;
-/** D-4: bridge-local copy of the relay device registry (deviceId -> tokenHash). */
+/** design-approved: bridge-local copy of the relay device registry (deviceId -> tokenHash). */
 export declare class LanDeviceRegistry {
     private readonly devices;
     register(deviceId: string, tokenHash: string): void;
@@ -57,7 +57,7 @@ export interface LanListenerDeps {
 }
 /**
  * LAN direct-connection listener. Owns one HTTPS+WebSocketServer; after
- * D-4 local authentication each connection is treated as "a device connection
+ * design-approved local authentication each connection is treated as "a device connection
  * from the relay" and forwarded byte-for-byte to the loopback gateway.
  */
 export declare class LanListener {
@@ -86,20 +86,20 @@ export declare class LanListener {
     private tlsHandshakeFailCount;
     constructor(options: LanListenerOptions, deps: LanListenerDeps);
     get port(): number;
-    /** Number of devices in the D-4 registry copy (advertise guard input). */
+    /** Number of devices in the design-approved registry copy (advertise guard input). */
     get deviceRegistrySize(): number;
     /** SHA-256 hex of the serving certificate DER (phone-side hostFp pin input). */
     get certificateFingerprint(): string;
     get authenticatedDeviceCount(): number;
     start(): Promise<void>;
     stop(): Promise<void>;
-    /** Drop the whole D-4 registry copy (gateway instance changed). */
+    /** Drop the whole design-approved registry copy (gateway instance changed). */
     clearRegistry(): void;
     /** A 根修（2026-12-23 裁定）：注册表快照导出（落盘持久化输入）。 */
     registryEntries(): readonly RegistryEntry[];
     /** A 根修：注册表快照回载（bridge 启动发现同 gateway 实例时水合；条目已在落盘侧校验形状）。 */
     loadRegistryEntries(entries: readonly RegistryEntry[]): number;
-    /** Sync the D-4 registry copy from gateway-issued device commands. */
+    /** Sync the design-approved registry copy from gateway-issued device commands. */
     applyCommand(command: GatewayCommand): 'registered' | 'revoked' | 'ignored';
     private onConnection;
     private heartbeatAll;
@@ -107,7 +107,7 @@ export declare class LanListener {
     private closeConnection;
     private rejectAndClose;
     private onMessage;
-    /** D-4: relay device-branch hello validation, local against the hash copy. */
+    /** design-approved: relay device-branch hello validation, local against the hash copy. */
     private authenticate;
     /**
      * M2 收口：hs/ctrl 逐连接串行队列（参照 relay BoundedFrameQueue 先例的

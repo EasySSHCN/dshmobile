@@ -1,6 +1,6 @@
 {
   "name": "@dsh-shot/dshmobile-gateway",
-  "version": "0.2.9",
+  "version": "0.3.2",
   "type": "module",
   "description": "Loopback gateway plugin for the DSH mobile companion (P0 probe routes + P1 inner dispatcher + P2 E2E transport, QR pairing, device management and bridge control queue)",
   "license": "MIT",

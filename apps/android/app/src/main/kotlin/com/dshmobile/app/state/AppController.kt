@@ -296,6 +296,13 @@ class AppController(
     @Volatile private var p2Coordinator: P2EventsCoordinator? = null
     @Volatile private var p2Enabled: Boolean = false
 
+    /**
+     * 0.4.4 列表「最后活动」opt-in 降级标志：旧网关对 session.list 的
+     * lastMessageAt 参数回 invalid_argument 时置位（本控制器生命周期内不再发送该参；
+     * 解除配对/清数据重置与 sessionsLegacy 同门控）。置位后显示回退 updatedAt。
+     */
+    @Volatile private var sessionListMetaUnsupported: Boolean = false
+
     // 设备通道连接控制（防重入/代次/配对阶段暂停/配对后首连恢复窗口）
     private val connectLock = Any()
     @Volatile private var connectGen: Int = 0
@@ -629,6 +636,8 @@ class AppController(
 
     /** E2E 就绪：重置旧网关探测并刷新列表（保留当前 query/范围/归档开关）。 */
     private suspend fun onAuthenticated() {
+        // 0.4.4：重连后重置 lastMessageAt 降级标志（电脑端可能已升级支持）。
+        sessionListMetaUnsupported = false
         _state.update { it.copy(sessionsLegacy = false, sessionsArchiveSupportedKnown = false, sessionsArchiveSupported = true) }
         if (_state.value.archiveMode != "none") refreshSessions(true)
     }
@@ -874,6 +883,7 @@ class AppController(
         }
         detailVisibleSessionId = ""
         pinLocalHintShown = false
+        sessionListMetaUnsupported = false
         listSeq++
         synchronized(pinProbeLock) { pinProbeQueuedGen = -1 }
         resetItemSync()
@@ -1633,14 +1643,20 @@ class AppController(
         var legacyMode = st0.sessionsLegacy
         var probeAfterSuccess = false
         var useEventCursor = p2Coordinator?.wantsEventCursor() == true
+        // 0.4.4：非 legacy 才发 lastMessageAt opt-in；降级置位后本控制器不再发送。
+        var useLastMessage = !legacyMode && !sessionListMetaUnsupported
         try {
             while (true) {
                 try {
                     val p2 = p2Coordinator
                     val raw = if (legacyMode) {
                         device.listSessions(cursor, null, null, null)
+                    } else if (useEventCursor && useLastMessage) {
+                        device.listSessionsWithEventCursorAndLastMessage(cursor, mode, query.takeIf { it.isNotEmpty() }, scope)
                     } else if (useEventCursor) {
                         device.listSessionsWithEventCursor(cursor, mode, query.takeIf { it.isNotEmpty() }, scope)
+                    } else if (useLastMessage) {
+                        device.listSessionsWithLastMessage(cursor, mode, query.takeIf { it.isNotEmpty() }, scope)
                     } else {
                         device.listSessions(cursor, mode, query.takeIf { it.isNotEmpty() }, scope)
                     }
@@ -1702,6 +1718,13 @@ class AppController(
                     // 缓存 Unsupported 至重连，并立即按原参数（不带 eventCursor）重试，轮询不受影响。
                     if (useEventCursor && p2Coordinator?.onSessionListError(code) == true) {
                         useEventCursor = false
+                        continue
+                    }
+                    // 0.4.4：旧网关拒收 lastMessageAt → 去掉该参数（保留 archived/query/workspaceScope）
+                    // 重试一次；置位后本控制器生命周期内不再发送（显示回退 updatedAt，不影响其它能力）。
+                    if (useLastMessage && code == "invalid_argument" && !sessionListMetaUnsupported) {
+                        sessionListMetaUnsupported = true
+                        useLastMessage = false
                         continue
                     }
                     if (SessionListLogic.shouldFallbackToLegacySessionList(code, !legacyMode, legacyMode)) {

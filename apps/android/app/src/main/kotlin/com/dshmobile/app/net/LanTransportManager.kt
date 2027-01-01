@@ -680,6 +680,19 @@ class LanTransportManager(
                 scheduleRecheckLocked(epoch, retryDelayMs)
                 return
             }
+            // 0.4.5 直连复查就地判活：链接存活时不新建探测连接——探测本身是一条完整的
+            // TLS+WS+auth 新连接（桥侧计一次 lan_ws 升级，直连稳定时被误计为「周期性重建」）。
+            // 仅链接已断开时才走既有探测路径（3 败回退语义不变）；失败发现交给链接自身
+            // 的 close/error 回调（既有 fallback 路径承担）。
+            if (direct.isOpen()) {
+                recheckFailStreak = 0
+                consecutiveFail = 0
+                consecutiveCloses = 0
+                consecutiveOk += 1
+                diag("lan_probe", "recheck_inplace_ok", 0)
+                scheduleRecheckLocked(epoch, recheckIntervalMs)
+                return
+            }
             item = cur
             inFlight = true
         }

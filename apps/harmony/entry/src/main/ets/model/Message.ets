@@ -76,6 +76,11 @@ export interface ChatMessage {
   time: number;
   state: string;
   requestId: string;
+  /**
+   * 0.4.4 消息来源标记：'phone'|'pc'（仅 user 投影项；请求带 includeSource 时
+   * 由网关下发）。缺失 = 旧网关降级/合成注入/系统消息 → UI 无来源图标（静默降级为硬规则）。
+   */
+  source?: string;
   truncated: boolean;
   interrupted: boolean;
   attachmentCount: number;
@@ -119,6 +124,10 @@ export function fromProjectedMessage(item: ProjectedMessage, assistantAfter: boo
     images: imgs,
     optimistic: false
   };
+  if (item.role === 'user' && item.source !== undefined) {
+    // 0.4.4 来源标记透传（枚举/角色合法性已由 Protocol.validateProjectedItem fail-closed 校验）。
+    msg.source = item.source;
+  }
   return msg;
 }
 

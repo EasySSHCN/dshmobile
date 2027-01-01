@@ -163,6 +163,13 @@ export class LanTransportManager {
     void nowMs;
     if (!isDirectTransport(this.transport) || this.candidate === undefined) { return; }
     if (!shouldAttemptCandidate(localAddr, this.candidate)) { this.dropDirect('candidate_out_of_subnet'); return; }
+    // 0.4.5 直连复查就地判活：链接存活且已认证时不再新建探测连接——探测本身是一条完整的
+    // TLS+WS+auth 新连接（桥侧计一次 lan_ws 升级，直连稳定时被误计为「周期性重建」）。
+    // 仅链接降级/断开时才走既有探测路径（3 败 → RELAY 回退语义不变）。
+    if (this.direct !== undefined && this.direct.isConnected() && this.direct.isAuthenticated()) {
+      this.recordProbe(true);
+      return;
+    }
     if (this.candidate.type === LAN_CANDIDATE_TYPE_HOST) {
       this.candidate.localBindAddr = pickMatchingLocalAddr(localAddr, this.candidate);
     }

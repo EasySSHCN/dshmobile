@@ -83,6 +83,7 @@ import { LanRecheckTimerPort } from '../model/LanRecheckScheduler';
 import { LanDirectLifecycle, LanDirectLifecycleCallbacks } from '../model/LanDirectLifecycle';
 import { ChatMessage, MessageState, newLocalMessage } from '../model/Message';
 import { isHoldMarkerText, timeoutShouldFinalize } from '../model/Session';
+import { shouldFallbackHistorySource } from '../model/MessageListLogic';
 import { ctrlHandshakeOutcome, CTRL_HANDSHAKE_RETRY_DELAY_MS } from '../model/KeepaliveLogic';
 import { diagRecord } from './DiagLog';
 
@@ -190,6 +191,12 @@ export class SessionService {
   private handshakeInFlight: boolean = false;
   /** 当前在途握手是否由三码失效触发；仅在“失效握手在途”期间吸收重复/并发三码。 */
   private handshakeFromInvalidation: boolean = false;
+  /**
+   * M-02r 对称标记（0.4.3）：直连就绪期间 relay 发生过断开/错误/重连（非终态抖动）时置位；
+   * relay 重认证到达且 E2E ready 时消费——强制复位 E2E 并经当前传输重握手（relay_reauth_rekey），
+   * 消除「直连活跃时 relay 抖动被忽略 → 旧 kid 会话残留跨切换存活」路径。纯抖动无断开标记仍跳过。
+   */
+  private relayInterruptedWhileDirect: boolean = false;
   /** 需求②：ctrl device_connected 连续未达 host_hello 计数（方案 §2.3-5，N=3 封顶）。 */
   private ctrlFailures: number = 0;
   /** 最近一次 hs finish/e2e 响应实证时间戳（四态绿点判据；<=0 = 无实证）。 */
@@ -254,6 +261,14 @@ export class SessionService {
   // ── 0.3.0 跨网直连开关：只门控 bridge 下发的 srflx 候选消费（手机不做主动 STUN 探测） ──
   /** 连接组"跨网直连"开关（默认开；未配对不激活；AppStore.init 接线）。关闭时 srflx 候选只丢弃。 */
   private srflxEnabled: boolean = false;
+
+  /**
+   * 0.4.4 消息来源标记：session.history includeSource 旧网关降级标志。
+   * 首次 invalid_argument（旧网关白名单拒收该参数）即置位——本 APP 运行期不再发送该参
+   * （单次降级，沿用 workspaceScope legacySessionList 先例）；置位后响应无 source，
+   * UI 由 source 缺省驱动不显示来源图标。
+   */
+  private historyIncludeSourceDisabled: boolean = false;
 
   constructor(crypto: CryptoPrimitives, e2e: E2EClient, relay: RelayClient) {
     this.crypto = crypto;
@@ -348,6 +363,9 @@ export class SessionService {
 
   isSrflxEnabled(): boolean { return this.srflxEnabled; }
 
+  /** 0.4.4：includeSource 是否已降级（旧网关）；诊断/测试读取。 */
+  isHistorySourceDowngraded(): boolean { return this.historyIncludeSourceDisabled; }
+
   /**
    * 直连一期：当前传输状态（direct-lan / direct-remote / relay；UI 状态标签并入 KeepaliveLogic 口径）。
    * 直连通道已关闭（lanDirectReady=false）时即便管理器仍在 3 次失败计数窗口内，
@@ -377,6 +395,7 @@ export class SessionService {
     this.ready = false;
     this.handshakeInFlight = false;
     this.handshakeFromInvalidation = false;
+    this.relayInterruptedWhileDirect = false;
     this.ctrlFailures = 0;
     this.lastEvidenceAtMs = 0;
     this.setupLanTransport();
@@ -399,9 +418,16 @@ export class SessionService {
             // 断开即清实证时间戳（"上次在线"由 AppStore 在断开前捕获，息屏期如实显示）。
             this.lastEvidenceAtMs = 0;
             this.e2e.clearChannel();
+            this.relayInterruptedWhileDirect = false;
           }
           if (!directActive && (state === 'disconnected' || state === 'offline' || state === 'error')) {
             this.rejectAll(new AppError('peer_offline', 'The peer is offline.') as Error);
+          }
+          // M-02r 对称标记：直连就绪期间 relay 断开/错误/重连（非终态）→ 记断开标记，
+          // 待 relay 重认证到达且 E2E ready 时强制复位（见 authenticated 分支 / onAuthenticated）。
+          if (directActive) {
+            this.relayInterruptedWhileDirect = true;
+            diagRecord('lan_transport', 'relay_jitter_marked_while_direct', 0, 0);
           }
         }
         if (state === 'open') {
@@ -413,11 +439,14 @@ export class SessionService {
           this.ready = false;
           this.handshakeInFlight = false;
           this.handshakeFromInvalidation = false;
+          this.relayInterruptedWhileDirect = false;
           this.e2e.clearChannel();
         }
         if (state === 'authenticated') {
-          // 直连就绪时 relay 重认证不清 E2E、不发起新 hs（密钥延续）。
+          // 直连就绪时 relay 重认证不清 E2E、不发起新 hs（密钥延续）；
+          // 例外（0.4.3 M-02r 对称）：E2E ready 且直连期间 relay 发生过断开标记 → 强制复位重握手。
           if (directActive) {
+            if (this.maybeResetOnRelayReauth()) { return; }
             diagRecord('lan_transport', 'relay_reauth_ignored_direct_active', 0, 0);
             return;
           }
@@ -430,7 +459,10 @@ export class SessionService {
       },
       onAuthenticated: () => {
         if (this.isLanDirectReady()) {
-          diagRecord('lan_transport', 'relay_reauth_ignored_direct_active', 0, 0);
+          // M-02r 对称（0.4.3）：ready 且直连期间 relay 断开过 → 强制复位重握手；否则仅记诊断。
+          if (!this.maybeResetOnRelayReauth()) {
+            diagRecord('lan_transport', 'relay_reauth_ignored_direct_active', 0, 0);
+          }
           return;
         }
         this.startHandshake();
@@ -448,6 +480,7 @@ export class SessionService {
     this.ready = false;
     this.handshakeInFlight = false;
     this.handshakeFromInvalidation = false;
+    this.relayInterruptedWhileDirect = false;
     this.e2e.clearChannel();
     if (this.lanLifecycle !== undefined) { this.lanLifecycle.clear(); }
     if (this.lan !== undefined) {
@@ -736,6 +769,23 @@ export class SessionService {
     diagRecord('handshake', 'session_invalidated_' + code, 0, 0);
   }
 
+  /**
+   * M-02r 对称复位（0.4.3）：relay 重认证到达且 E2E ready 且直连期间有断开标记 →
+   * 清 E2E + 强制重握手（relay_reauth_rekey），消除旧 kid 会话跨 relay 切换残留；
+   * 无断开标记（纯重认证）返回 false，保持既有 relay_reauth_ignored 行为。
+   * 返回 true 表示已执行复位与重握手（调用方不得再发 startHandshake）。
+   */
+  private maybeResetOnRelayReauth(): boolean {
+    if (this.ready !== true || this.relayInterruptedWhileDirect !== true) { return false; }
+    this.relayInterruptedWhileDirect = false;
+    diagRecord('lan_transport', 'relay_reauth_rekey', 0, 0);
+    this.resetSessionForInvalidation('relay_reauth_rekey');
+    this.handshakeFromInvalidation = true;
+    this.startHandshake(true, true);
+    if (!this.handshakeInFlight) { this.handshakeFromInvalidation = false; }
+    return true;
+  }
+
   private reportError(e: Error): void {
     const code: string = errorCodeOf(e, 'internal');
     diagRecord('frame', code, 0, 0);
@@ -757,7 +807,10 @@ export class SessionService {
     }
     // 需求②：网关重启（e2e 信封得 gateway_restarted/session_absent）= 电脑端离线实证（host_offline），
     // 透传给 UI 显示红点；传输层退避重连后走持久 relayToken 重握手恢复（不需重新配对）。
-    if (code === 'gateway_restarted' || code === 'session_absent') {
+    // 0.4.3 重放帧断连循环修复：seq_replayed（重放守卫拒绝）/kid_mismatch（密钥代际不匹配）
+    // 加入同一失效白名单分支——清 channel + 强制重握手（双方序号视角归零），与既有三码同路径。
+    if (code === 'gateway_restarted' || code === 'session_absent'
+      || code === 'seq_replayed' || code === 'kid_mismatch') {
       this.callbacks?.onConnection('host_offline', code);
       this.resetSessionForInvalidation(code);
       this.handshakeFromInvalidation = true;
@@ -1117,6 +1170,11 @@ export class SessionService {
       if (filters.eventCursor === true) {
         params.eventCursor = true;
       }
+      // 0.4.4：列表行追加 lastMessageAt（最新消息时间）；缺省不发送（旧行形状），
+      // 旧网关 invalid_argument 由 AppStore 单次降级（其余参数保留）。
+      if (filters.lastMessageAt === true) {
+        params.lastMessageAt = true;
+      }
     }
     const inner: InnerMessage = await this.request('session.list', params, 20000);
     return this.unwrap<SessionListResult>('session.list', inner);
@@ -1176,7 +1234,31 @@ export class SessionService {
     return this.unwrap<SessionCreateResult>('session.create', inner);
   }
 
+  /**
+   * 0.4.4 消息来源标记：默认 opt-in 发送 includeSource:true（新网关为
+   * role=user 投影项附 source:'phone'|'pc'）。旧网关对未知参数回 invalid_argument →
+   * shouldFallbackHistorySource 单次降级：置会话级标志不再发送该参并按旧参数重试一次；
+   * 非降级错误原样上抛。标志对本类全部 history 调用点生效（详情页刷新/分页/恢复/itemSync）。
+   */
   async history(sessionId: string, beforeSeq?: number, limit?: number): Promise<SessionHistoryResult> {
+    if (!this.historyIncludeSourceDisabled) {
+      const withSource: SessionHistoryParams = { sessionId: sessionId, includeSource: true };
+      if (beforeSeq !== undefined) { withSource.beforeSeq = beforeSeq; }
+      if (limit !== undefined) { withSource.limit = limit; }
+      try {
+        const inner: InnerMessage = await this.request('session.history', withSource, 20000);
+        return this.unwrap<SessionHistoryResult>('session.history', inner);
+      } catch (e) {
+        if (shouldFallbackHistorySource(errorCodeOf(e, 'internal'), true, this.historyIncludeSourceDisabled)) {
+          this.historyIncludeSourceDisabled = true;
+          diagRecord('history_source', 'downgrade_legacy_gateway', 0, 0);
+          // 落入下方旧参数请求：本调用内重试一次（此后所有调用直接走旧形状，不再带参）。
+        } else {
+          // ArkTS（arkts-limited-throw）：catch 形参不得直接重抛，须 as Error 收窄。
+          throw e as Error;
+        }
+      }
+    }
     const params: SessionHistoryParams = { sessionId: sessionId };
     if (beforeSeq !== undefined) { params.beforeSeq = beforeSeq; }
     if (limit !== undefined) { params.limit = limit; }

@@ -119,6 +119,16 @@ object SessionListLogic {
     const val TOP_ACTION_BUTTON_WIDTH_DP = 48
 
     /**
+     * 0.4.4：列表「最后活动」显示时间 = 该会话最新消息时间（网关
+     * lastMessageAt opt-in 下发，口径与详情页最新消息 event.time 一致）；
+     * null/非正数回退 updatedAt（旧网关/空白会话/扫描未命中）。
+     */
+    fun sessionListDisplayTime(row: SessionView): Long {
+        val at = row.lastMessageAt
+        return if (at != null && at > 0) at else row.updatedAt
+    }
+
+    /**
      * 连接状态行只保留“连接状态 + 传输标签”，不拼接上次在线，也不加“电脑端：”前缀（与 Harmony 一致）。
      * （会话列表/顶栏不显示上次在线；上次在线只在设置“连接保活”卡片显示。）
      */

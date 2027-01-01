@@ -4,7 +4,7 @@
  */
 import { TRev } from '../model/DesignTokens';
 import { ChatMessage, ChatImageRef } from '../model/Message';
-import { formatMessageTime, messageSenderLabel } from '../model/MessageListLogic';
+import { formatMessageTime, messageSenderLabel, messageSourceIcon } from '../model/MessageListLogic';
 import { TtsStatus, initialTtsStatus } from '../model/TtsState';
 import { AppStore } from '../store/AppStore';
 import { imageDataUrl } from '../model/ImageMergeLogic';
@@ -76,6 +76,15 @@ export struct MessageBubble {
 
   private senderLabel(): string {
     return messageSenderLabel(this.msg.role, this.lang);
+  }
+
+  /**
+   * 0.4.4 来源小图标判据（写入测试 run-source-indicator-tests，与 MessageListLogic.messageSourceIcon 同源）：
+   * 用户消息且 source=phone → 手机图标；source=pc → 电脑图标；
+   * source 缺失（旧网关降级/合成注入/系统消息）或非 user 角色 → 无图标（静默降级为硬规则）。
+   */
+  private sourceIcon(): string {
+    return messageSourceIcon(this.msg.role, this.msg.source);
   }
 
   private senderTextColor(): string {
@@ -151,6 +160,17 @@ export struct MessageBubble {
           .backgroundColor(this.senderBgColor())
           .padding({ left: 8, right: 8, top: 2, bottom: 2 })
           .borderRadius(10)
+        if (this.isUser() && this.sourceIcon().length > 0) {
+          // 0.4.4 来源小图标：样式对齐 PC Web UI dsh-source-indicator client.js
+          // （16px 盒 / 12px 字号 / 0.55 透明度 / 次级文字色板；emoji 字形由系统字体着色）。
+          Text(this.sourceIcon())
+            .fontSize(12)
+            .width(16)
+            .height(16)
+            .textAlign(TextAlign.Center)
+            .opacity(0.55)
+            .fontColor(this.c('textTertiary'))
+        }
         if (this.timeLabel().length > 0) {
           Text(this.timeLabel()).fontSize(11).fontColor(this.c('textTertiary'))
         }

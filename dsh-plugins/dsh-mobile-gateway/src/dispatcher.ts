@@ -9,7 +9,13 @@ import { checkImage, decodeBase64Strict, detectImageMediaType } from './image.js
 import { projectEvents, projectImageRef, readImageAttachmentRef, truncateUtf8 } from './project.js'
 import { DeviceRateLimiter } from './rate-limit.js'
 import type { SourceMapRecorder } from './source-map.js'
-import { ensurePhoneWorkspace, isPhoneWorkspace } from './workspace.js'
+import {
+  ensurePhoneWorkspace,
+  isPhoneWorkspace,
+  readMainDirectoryReader,
+  resolveWorkspacePath,
+  type WorkspaceMainDirectoryReader,
+} from './workspace.js'
 import type {
   AttachmentGetResult,
   DeviceContext,
@@ -31,8 +37,10 @@ import type {
   SessionHistoryResult,
   SessionId,
   SessionListCompatFn,
+  SessionListItem,
   SessionListValue,
   SessionListResult,
+  SessionHistoryRecord,
   SessionPageRequest,
   SessionPinResult,
   SessionPromptRequest,
@@ -81,6 +89,17 @@ const MAX_WORKSPACE_TITLE_BYTES = 256
 const MAX_WORKSPACE_PATH_BYTES = 1024
 const LIST_QUERY_MAX_BYTES = 128
 const QUERY_HASH_RE = /^[0-9a-f]{64}$/
+/**
+ * session.list `lastMessageAt` scan bounds . One host events
+ * read returns the newest `LAST_MESSAGE_SCAN_MESSAGES` message-aligned records
+ * plus their trailing non-message events; the loop pages backwards at most
+ * LAST_MESSAGE_SCAN_MAX_PAGES times when the window holds only non-projectable
+ * events (synthetic/empty messages). Bounded so an opt-in list stays cheap.
+ */
+const LAST_MESSAGE_SCAN_MESSAGES = 4
+const LAST_MESSAGE_SCAN_MAX_PAGES = 3
+/** Soft wall-clock budget for the per-row scans of one opt-in list page. */
+const LAST_MESSAGE_BUDGET_MS = 2500
 
 export interface DispatcherDeps {
   readonly sessionController: MobileSessionControllerApi
@@ -125,6 +144,21 @@ function sha256(text: string): string {
 
 function fingerprintOf(value: unknown): string {
   return sha256(JSON.stringify(value))
+}
+
+/**
+ * Newest projected-message time across one events page. projectEvents is the
+ * exact projection session.history serves (human user/message + non-empty
+ * assistant/message), so the value equals what the phone detail view would
+ * show; turn_end items and non-message events never contribute.
+ */
+function newestMessageTimeOf(records: readonly SessionHistoryRecord[]): number | null {
+  let newest: number | null = null
+  for (const item of projectEvents(records)) {
+    if (item.type !== 'message') continue
+    if (newest === null || item.time > newest) newest = item.time
+  }
+  return newest
 }
 
 function isImageMediaType(value: unknown): value is ImageMediaType {
@@ -182,6 +216,36 @@ function readOptionalPositiveInt(
     throw invalidArgument(`${key} must be an integer between 1 and ${String(max)}`)
   }
   return value
+}
+
+/**
+ * 0.3.0 opt-in flag (workspaceScope precedent): user messages
+ * in session.history gain the `source` field only when the request explicitly
+ * carried `includeSource` (boolean, or the string "1" for query-string style
+ * callers). Absent/false keeps the exact legacy item shape so old exact-key
+ * clients (0.4.3 APP schema) stay compatible. Anything else fails closed.
+ */
+function readIncludeSource(params: Readonly<Record<string, unknown>>): boolean {
+  const value = params.includeSource
+  if (value === undefined || value === false) return false
+  if (value === true || value === '1') return true
+  throw invalidArgument('includeSource must be true or "1"')
+}
+
+/**
+ * 0.3.0 opt-in flag (session-list last-time, same fail-closed
+ * shape as readIncludeSource): session.list rows gain the optional
+ * `lastMessageAt` field (epoch ms of the newest message the phone detail view
+ * would show) only when the request explicitly carried `lastMessageAt`
+ * (boolean true, or the string "1" for query-string style callers). Absent or
+ * false keeps the exact legacy row shape so old exact-key clients (0.4.3 APP
+ * schema) stay compatible. Anything else fails closed.
+ */
+function readLastMessageAt(params: Readonly<Record<string, unknown>>): boolean {
+  const value = params.lastMessageAt
+  if (value === undefined || value === false) return false
+  if (value === true || value === '1') return true
+  throw invalidArgument('lastMessageAt must be true or "1"')
 }
 
 function encodeCursor(value: Record<string, unknown>): string {
@@ -357,7 +421,7 @@ export function createDispatcher(deps: DispatcherDeps): MobileDispatcher {
   }
 
   const handleList = async (params: Readonly<Record<string, unknown>>): Promise<SessionListResult> => {
-    assertAllowedKeys(params, ['cursor', 'archived', 'query', 'workspaceScope'])
+    assertAllowedKeys(params, ['cursor', 'archived', 'query', 'workspaceScope', 'lastMessageAt'])
     const archivedRequested = params.archived !== undefined
     let archivedMode: ArchivedMode = 'all'
     if (params.archived !== undefined) {
@@ -378,6 +442,7 @@ export function createDispatcher(deps: DispatcherDeps): MobileDispatcher {
       }
       workspaceScope = params.workspaceScope as WorkspaceScope
     }
+    const lastMessageRequested = readLastMessageAt(params)
     let normalizedQuery = ''
     let queryTerms: string[] = []
     if (params.query !== undefined) {
@@ -461,22 +526,30 @@ export function createDispatcher(deps: DispatcherDeps): MobileDispatcher {
     // Absence/errors degrade to "no workspace mapping": no workspace* fields,
     // phone scope is empty, pc scope keeps every readable session.
     let workspaces: readonly MobileWorkspace[] = []
+    let readMainDirectory: WorkspaceMainDirectoryReader | undefined
     try {
       const registry = deps.getWorkspaceRegistry?.()
-      if (registry !== undefined) workspaces = registry.list()
+      if (registry !== undefined) {
+        workspaces = registry.list()
+        // 0.4.0-rc.2 : resolve the v3 main directory behind
+        // each record (defaultEnvironmentId -> environments.mainDirectory),
+        // mirroring the PC Web UI feed projection.
+        readMainDirectory = readMainDirectoryReader(registry)
+      }
     } catch {
       workspaces = []
     }
     const workspaceBySession = new Map<string, SessionWorkspaceInfo>()
     for (const workspace of workspaces) {
       if (!isRecord(workspace as unknown)) continue
+      const resolvedPath = resolveWorkspacePath(workspace, readMainDirectory)
       const info: SessionWorkspaceInfo = {
         id: String(workspace.id),
         title: String(workspace.title),
-        // 0.4.0-rc.2: entities have no path field; keep '' so the
-        // workspace* wire fields degrade instead of leaking "undefined".
-        path: typeof workspace.path === 'string' ? workspace.path : '',
-        phone: isPhoneWorkspace(workspace, config.cwd),
+        // Resolved main directory when reachable; '' degrades without
+        // fabricating a path.
+        path: resolvedPath,
+        phone: isPhoneWorkspace({ title: workspace.title, path: resolvedPath }, config.cwd),
       }
       const sessionIds: unknown = workspace.sessionIds
       if (!Array.isArray(sessionIds)) continue
@@ -548,14 +621,16 @@ export function createDispatcher(deps: DispatcherDeps): MobileDispatcher {
       } = {}
       if (workspaceRequested && workspace !== undefined
         && SAFE_REF_RE.test(workspace.id)
-        && Buffer.byteLength(workspace.id, 'utf8') <= MAX_WORKSPACE_ID_BYTES
-        && typeof workspace.path === 'string'
-        && workspace.path.length > 0
-        && !workspace.path.includes('\u0000')
-        && Buffer.byteLength(workspace.path, 'utf8') <= MAX_WORKSPACE_PATH_BYTES) {
+        && Buffer.byteLength(workspace.id, 'utf8') <= MAX_WORKSPACE_ID_BYTES) {
+        // workspace-grouping: id+title identify the workspace for phone grouping
+        // even when the v3 path is not resolvable; workspacePath is emitted
+        // only for a real resolved path and never fabricated.
         workspaceFields.workspaceId = workspace.id
         workspaceFields.workspaceTitle = truncateUtf8(workspace.title, MAX_WORKSPACE_TITLE_BYTES).text
-        workspaceFields.workspacePath = workspace.path
+        if (workspace.path.length > 0 && !workspace.path.includes('\u0000')
+          && Buffer.byteLength(workspace.path, 'utf8') <= MAX_WORKSPACE_PATH_BYTES) {
+          workspaceFields.workspacePath = workspace.path
+        }
       }
       return {
         sessionId: String(summary.sessionId),
@@ -567,7 +642,51 @@ export function createDispatcher(deps: DispatcherDeps): MobileDispatcher {
         ...workspaceFields,
       }
     })
-    return { items, nextCursor, ...archiveFields }
+    if (!lastMessageRequested) return { items, nextCursor, ...archiveFields }
+    // opt-in rows gain `lastMessageAt` = newest projected
+    // message time. The scan window is bounded (messages per page × pages) and
+    // budgeted in wall-clock time; a scan miss (blank session, window of only
+    // synthetic/empty messages) or a per-row failure (session deleted between
+    // list and scan) omits the field for that row and never fails the list.
+    const decorated: SessionListItem[] = []
+    const deadline = now() + LAST_MESSAGE_BUDGET_MS
+    for (const item of items) {
+      let lastMessageAt: number | null = null
+      if (now() <= deadline) {
+        try {
+          lastMessageAt = await lastMessageTimeOf(item.sessionId)
+        } catch {
+          lastMessageAt = null
+        }
+      }
+      decorated.push({ ...item, ...(lastMessageAt !== null ? { lastMessageAt } : {}) })
+    }
+    return { items: decorated, nextCursor, ...archiveFields }
+  }
+
+  /**
+   * Newest message time for one session, read backwards from the log head in
+   * message-aligned windows. The host cut guarantees at least one message
+   * record per page when any projectable message exists within the window, so
+   * the common case is a single read.
+   */
+  const lastMessageTimeOf = async (sessionId: string): Promise<number | null> => {
+    let beforeSeq: number | undefined
+    for (let pageIndex = 0; pageIndex < LAST_MESSAGE_SCAN_MAX_PAGES; pageIndex++) {
+      const page = await withSignal(READ_TIMEOUT_MS, signal => controller.events({
+        address: { kind: 'session', sessionId: sessionId as SessionId },
+        maxMessages: LAST_MESSAGE_SCAN_MESSAGES,
+        ...(beforeSeq === undefined ? {} : { beforeSeq }),
+      }, signal))
+      const records = [...page.records].sort((a, b) => a.event.seq - b.event.seq)
+      const newest = newestMessageTimeOf(records)
+      if (newest !== null) return newest
+      if (page.hasMore !== true) return null
+      const oldest = records[0]?.event.seq
+      if (typeof oldest !== 'number' || !Number.isSafeInteger(oldest) || oldest <= 0) return null
+      beforeSeq = oldest
+    }
+    return null
   }
 
   // 0.2.1: the phone Workspace is ensured lazily once per gateway instance.
@@ -579,7 +698,7 @@ export function createDispatcher(deps: DispatcherDeps): MobileDispatcher {
       throw new GatewayError('internal', 'phone workspace is unavailable')
     }
     if (phoneWorkspacePromise === undefined) {
-      const pending = ensurePhoneWorkspace(registry, config.cwd)
+      const pending = ensurePhoneWorkspace(registry, config.cwd, readMainDirectoryReader(registry))
       phoneWorkspacePromise = pending
       pending.catch(() => {
         if (phoneWorkspacePromise === pending) phoneWorkspacePromise = undefined
@@ -775,10 +894,11 @@ export function createDispatcher(deps: DispatcherDeps): MobileDispatcher {
   }
 
   const handleHistory = async (params: Readonly<Record<string, unknown>>): Promise<SessionHistoryResult> => {
-    assertAllowedKeys(params, ['sessionId', 'beforeSeq', 'limit'])
+    assertAllowedKeys(params, ['sessionId', 'beforeSeq', 'limit', 'includeSource'])
     const sessionId = requireSafeString(params, 'sessionId', 128, SESSION_ID_RE)
     const beforeSeq = readOptionalNonNegativeInt(params, 'beforeSeq')
     const limit = readOptionalPositiveInt(params, 'limit', HISTORY_MAX_ITEMS) ?? HISTORY_MAX_ITEMS
+    const includeSource = readIncludeSource(params)
     const request: SessionPageRequest = {
       address: { kind: 'session', sessionId: sessionId as SessionId },
       maxMessages: limit,
@@ -788,7 +908,10 @@ export function createDispatcher(deps: DispatcherDeps): MobileDispatcher {
     // `hasMore` meaning older events remain; `cursor` is the observation head.
     const page = await withSignal(READ_TIMEOUT_MS, signal => controller.events(request, signal))
     const records = [...page.records].sort((a, b) => a.event.seq - b.event.seq)
-    const projected = projectEvents(records)
+    const projected = projectEvents(records, {
+      ...(includeSource ? { includeSource: true } : {}),
+      ...(includeSource && sourceMap !== undefined ? { sourceMap } : {}),
+    })
     const dropped = projected.length > limit
     const items = dropped ? projected.slice(projected.length - limit) : projected
     const oldestItemSeq = items[0]?.seq

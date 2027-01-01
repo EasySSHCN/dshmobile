@@ -66,6 +66,35 @@ object MessageListLogic {
         else -> MESSAGE_SENDER_SYSTEM_TEXT
     }
 
+    // ------------------------------------------------------------------------
+    // 0.4.4 消息来源标记：图标状态映射 + session.history 旧网关降级判定
+    // （对齐 Harmony MessageListLogic.ets / PC Web UI dsh-source-indicator client.js）
+    // ------------------------------------------------------------------------
+
+    /** 来源小图标（对齐 PC Web UI dsh-source-indicator client.js iconFor：📱=手机发送，💻=电脑发送）。 */
+    const val MESSAGE_SOURCE_ICON_PHONE = "📱"
+    const val MESSAGE_SOURCE_ICON_PC = "💻"
+
+    /**
+     * 图标判据（写入测试 SourceIndicatorTest，与实现同源）：
+     * - 用户消息且 source=phone → 手机图标；source=pc → 电脑图标；
+     * - source 缺失（旧网关降级/合成注入/系统消息）或非 user 角色 → 空串（无图标，静默降级为硬规则）。
+     */
+    fun messageSourceIcon(role: String, source: String?): String = when {
+        role != "user" -> ""
+        source == "phone" -> MESSAGE_SOURCE_ICON_PHONE
+        source == "pc" -> MESSAGE_SOURCE_ICON_PC
+        else -> ""
+    }
+
+    /**
+     * session.history includeSource 旧网关降级判定（对齐 SessionListLogic 旧网关降级先例）：
+     * 仅当本次请求确实带了 includeSource、且尚未降级时，invalid_argument（旧网关白名单拒收未知参数）
+     * 才允许单次降级——重试一次旧参数请求并记会话级标志，之后不再发送该参。
+     */
+    fun shouldFallbackHistorySource(code: String, sentIncludeSource: Boolean, disabled: Boolean): Boolean =
+        code == "invalid_argument" && sentIncludeSource && !disabled
+
     /** 助手消息头部状态标签（对齐 Harmony MessageBubble.stateLabel）。 */
     fun messageStateLabel(state: String): String = when (state) {
         MessageState.SENDING -> "发送中…"
@@ -162,6 +191,8 @@ object MessageListLogic {
             if (msg.optimistic) "1" else "0",
             if (msg.truncated) "1" else "0",
             if (msg.interrupted) "1" else "0",
+            // 0.4.4：source 变化（图标增减）触发气泡重绘；缺省空串与旧键形状兼容。
+            msg.source ?: "",
             msg.attachmentCount.toString(),
             "${msg.text.length}:${hashString32(msg.text)}",
             imageParts,

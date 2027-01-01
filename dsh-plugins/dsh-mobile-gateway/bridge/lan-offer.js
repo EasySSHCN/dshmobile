@@ -1,5 +1,5 @@
 /**
- * lan-offer.ts：`t:"lan"` 候选广播帧（D-3：relay 白名单 +1，relay 只透不解析）。
+ * lan-offer.ts：`t:"lan"` 候选广播帧（前期裁定：relay 白名单 +1，relay 只透不解析）。
  *
  * 帧契约与 M1 手机侧 `LanTransportLogic.parseLanOfferFrame` / `validateLanCandidate`
  * 逐字段对齐（bridge 单测锁定同形状）：
@@ -13,8 +13,15 @@ import os from 'node:os';
 import { isIP } from 'node:net';
 export const LAN_FRAME_TYPE = 'lan';
 export const LAN_STEP_OFFER = 'lan_offer';
-/** 候选 TTL（M1 LAN_OFFER_TTL_DEFAULT_MS 同值；上限 60000 同 M1 LAN_OFFER_TTL_MAX_MS）。 */
-export const LAN_OFFER_TTL_MS = 30_000;
+/**
+ * 候选 TTL。lan-flap 二轮根修（2027-01-01 live 反证）：取 M1 LAN_OFFER_TTL_MAX_MS
+ * 上限 60000。一轮取默认 30000 时，TTL==广告周期（30s），手机把直连生命期绑定
+ * offer TTL（实测 ~29.8-30.0s 拆链），每个 tick 边界链路恰处「刚到期被拆」态，
+ * 直连每周期必重建一次；提到 60000 后配合每 30s 重播，每次收帧都把到期线推远
+ * 60s，TTL 到期拆除永远不可达，链路不再被 TTL 杀死。手机侧校验上限即 60000
+ * （M1 LAN_OFFER_TTL_MAX_MS），该值在合法域内。
+ */
+export const LAN_OFFER_TTL_MS = 60_000;
 export const LAN_OFFER_TTL_MAX_MS = 60_000;
 /** RFC8445 语义显式优先级：host > srflx（relay 候选 M3 批次，本件不产）。 */
 export const LAN_PRIORITY_HOST = 1000;

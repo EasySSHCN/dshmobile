@@ -1,8 +1,10 @@
 import { b64urlDecode } from './e2e/keys.js'
+import type { SourceMapRecorder } from './source-map.js'
 import type {
   AttachmentId,
   ImageAttachmentRef,
   ImageMediaType,
+  MessageSource,
   NormalizedTurnEndReason,
   ProjectedImageRef,
   ProjectedItem,
@@ -222,9 +224,25 @@ function projectTurnEnd(seq: number, data: unknown): ProjectedItem | undefined {
  */
 export function projectEvents(
   records: readonly SessionHistoryRecord[],
-  options: { readonly assistantMaxTextBytes?: number } = {},
+  options: {
+    readonly assistantMaxTextBytes?: number
+    /**
+     * 0.3.0 opt-in : tag projected user messages with
+     * `source: 'phone' | 'pc'`. Without it items keep the exact legacy shape
+     * (old exact-key phone clients must never see the new field).
+     */
+    readonly includeSource?: boolean
+    /**
+     * requestId→deviceId map written ONLY by dispatcher.handlePrompt — the
+     * single mobile entry point (PC prompts go straight to the Host and never
+     * traverse the gateway), so any hit proves phone origin.
+     */
+    readonly sourceMap?: SourceMapRecorder
+  } = {},
 ): ProjectedItem[] {
   const maxBytes = options.assistantMaxTextBytes ?? ASSISTANT_TEXT_MAX_BYTES
+  const includeSource = options.includeSource === true
+  const sourceMap = options.sourceMap
   const items: ProjectedItem[] = []
   for (const record of records) {
     if (!isRecord(record) || record.type !== 'event') continue
@@ -237,7 +255,7 @@ export function projectEvents(
     switch (type) {
       case 'user/message': {
         const item = projectUser(seq, time, event.data, maxBytes)
-        if (item !== undefined) items.push(item)
+        if (item !== undefined) items.push(includeSource ? withMessageSource(item, sourceMap) : item)
         break
       }
       case 'assistant/message': {
@@ -256,4 +274,23 @@ export function projectEvents(
     }
   }
   return items
+}
+
+/**
+ * Attach the opt-in `source` tag to one projected user message. Decision rule
+ * : requestId hit in the source map → 'phone'; miss, absent
+ * rpcId, or a rpcId outside the 16B protocol shape → 'pc'. No DeviceStore
+ * reverse lookup: source-map entries are only ever written from the mobile
+ * prompt path, so a hit is by construction phone-origin (device ids are
+ * hashes; the projected tag is the coarse phone|pc enum only). Assistant and
+ * turn_end items never get the field.
+ */
+function withMessageSource(
+  item: ProjectedMessageItem,
+  sourceMap: SourceMapRecorder | undefined,
+): ProjectedMessageItem {
+  const source: MessageSource = item.requestId !== undefined && sourceMap?.has(item.requestId) === true
+    ? 'phone'
+    : 'pc'
+  return { ...item, source }
 }

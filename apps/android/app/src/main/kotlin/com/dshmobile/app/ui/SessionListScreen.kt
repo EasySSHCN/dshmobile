@@ -732,7 +732,8 @@ private fun SessionCard(s: SessionView, showActive: Boolean, unread: Boolean, cl
             Text(text = SessionListLogic.sessionStatusLabel(s.running), fontSize = 10.sp, color = if (s.running) UiColors.SUCCESS else UiColors.TEXT_SECONDARY)
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(text = SessionTexts.LAST_ACTIVE_PREFIX + SessionListLogic.formatTime(s.updatedAt, System.currentTimeMillis()), fontSize = 11.sp, color = UiColors.TEXT_SECONDARY)
+            // 0.4.4：显示时间 = 最新消息时间（lastMessageAt 优先），回退 updatedAt（与详情最新消息一致）。
+            Text(text = SessionTexts.LAST_ACTIVE_PREFIX + SessionListLogic.formatTime(SessionListLogic.sessionListDisplayTime(s), System.currentTimeMillis()), fontSize = 11.sp, color = UiColors.TEXT_SECONDARY)
             Box(modifier = Modifier.weight(1f))
             if (s.running) Text(text = SessionTexts.RUNNING_BADGE, fontSize = 10.sp, color = UiColors.SUCCESS)
         }

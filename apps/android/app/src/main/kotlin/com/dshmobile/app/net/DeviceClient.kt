@@ -1,5 +1,6 @@
 package com.dshmobile.app.net
 
+import com.dshmobile.app.model.MessageListLogic
 import com.dshmobile.core.ProtocolException
 import com.dshmobile.core.common.UserMessages
 import com.dshmobile.core.crypto.B64Url
@@ -135,6 +136,15 @@ class DeviceClient(
 
     @Volatile
     private var srflxEnabled: Boolean = true
+
+    /**
+     * 0.4.4 消息来源标记：session.history includeSource 旧网关降级标志。
+     * 首次 invalid_argument（旧网关白名单拒收该参数）即置位——本 APP 运行期不再发送该参
+     * （单次降级，沿用 workspaceScope legacySessionList 先例）；置位后响应无 source，
+     * UI 由 source 缺省驱动不显示来源图标。判定函数见 MessageListLogic.shouldFallbackHistorySource。
+     */
+    @Volatile
+    private var historyIncludeSourceDisabled: Boolean = false
 
     @Volatile
     private var record: PairedDeviceRecord? = null
@@ -786,6 +796,12 @@ class DeviceClient(
         timeoutMs: Long = 20_000L,
         /** Optional event-cursor opt-in (additive; never sent when the local P2 switch is off). */
         eventCursor: Boolean = false,
+        /**
+         * 0.4.4 列表「最后活动」opt-in：请求带 lastMessageAt 时新网关在行上追加
+         * lastMessageAt（该会话最新消息时间）；缺省不发送（旧行形状逐字节不变）。
+         * 旧网关 invalid_argument 降级由 AppController 持有（不重发该参），本方法只做参数构造。
+         */
+        lastMessageAt: Boolean = false,
     ): CompletableFuture<JsonObject> {
         val params = jsonObject {
             if (cursor != null) put("cursor", cursor)
@@ -793,6 +809,7 @@ class DeviceClient(
             if (!query.isNullOrEmpty()) put("query", query)
             if (workspaceScope != null) put("workspaceScope", workspaceScope)
             if (eventCursor) put("eventCursor", true)
+            if (lastMessageAt) put("lastMessageAt", true)
         }
         return request("session.list", params, timeoutMs)
     }
@@ -833,12 +850,52 @@ class DeviceClient(
     fun createSession(requestId: String): CompletableFuture<JsonObject> =
         request("session.create", jsonObject { put("requestId", requestId) }, 20_000L)
 
-    fun history(sessionId: String, beforeSeq: Long? = null, limit: Int? = null): CompletableFuture<JsonObject> =
-        request("session.history", jsonObject {
+    /**
+     * 0.4.4 消息来源标记：默认 opt-in 发送 includeSource:true（新网关为
+     * role=user 投影项附 source:'phone'|'pc'）。旧网关对未知参数回 invalid_argument →
+     * MessageListLogic.shouldFallbackHistorySource 单次降级：置会话级标志不再发送该参并按
+     * 旧参数重试一次；非降级错误原样上抛。标志对本类全部 history 调用点生效
+     * （详情页刷新/分页/恢复/itemSync 均经本方法）。
+     */
+    fun history(sessionId: String, beforeSeq: Long? = null, limit: Int? = null): CompletableFuture<JsonObject> {
+        if (historyIncludeSourceDisabled) {
+            return request("session.history", historyParams(sessionId, beforeSeq, limit), 20_000L)
+        }
+        val withSource = jsonObject {
             put("sessionId", sessionId)
             if (beforeSeq != null) put("beforeSeq", beforeSeq)
             if (limit != null) put("limit", limit)
-        }, 20_000L)
+            put("includeSource", true)
+        }
+        val out = CompletableFuture<JsonObject>()
+        request("session.history", withSource, 20_000L).whenComplete { result, err ->
+            if (err == null) {
+                out.complete(result)
+                return@whenComplete
+            }
+            val cause = (err as? java.util.concurrent.CompletionException)?.cause ?: err
+            val code = (cause as? RemoteError)?.code
+            if (MessageListLogic.shouldFallbackHistorySource(code ?: "", sentIncludeSource = true, disabled = historyIncludeSourceDisabled)) {
+                // 旧网关不认识 includeSource：进入降级并按旧参数重试一次（此后所有调用直接走旧形状）。
+                historyIncludeSourceDisabled = true
+                callbacks.onDiag("history_source", "downgrade_legacy_gateway", 0)
+                request("session.history", historyParams(sessionId, beforeSeq, limit), 20_000L)
+                    .whenComplete { r2, e2 ->
+                        if (e2 == null) out.complete(r2) else out.completeExceptionally(e2)
+                    }
+            } else {
+                out.completeExceptionally(err)
+            }
+        }
+        return out
+    }
+
+    /** session.history 旧形状参数（降级后/重试一次用；不含 includeSource）。 */
+    private fun historyParams(sessionId: String, beforeSeq: Long?, limit: Int?): JsonObject = jsonObject {
+        put("sessionId", sessionId)
+        if (beforeSeq != null) put("beforeSeq", beforeSeq)
+        if (limit != null) put("limit", limit)
+    }
 
     fun prompt(sessionId: String, requestId: String, content: JsonArray): CompletableFuture<JsonObject> =
         request("session.prompt", jsonObject {

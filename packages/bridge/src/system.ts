@@ -123,7 +123,13 @@ async function probeWindowsWithPowerShell(pid: number): Promise<ProcessProbeResu
 async function probeWindows(pid: number): Promise<ProcessProbeResult> {
   // wmic is fast when present; PowerShell is the fallback for hosts where WMIC was removed.
   const processResult = (await probeWindowsWithWmic(pid)) ?? (await probeWindowsWithPowerShell(pid));
-  if (processResult === null) return { exists: false, commandLine: null, listeningPorts: [] };
+  if (processResult === null) {
+    // lan-flap 根修（2027-01-01）：wmic 与 PowerShell 都失败（高负载下 spawn/超时）
+    // 只说明探测手段本轮不可用，不能断言进程死亡。旧实现返回 exists:false，会被
+    // discovery 判成 gateway_invalid 并首击拆除健康中继会话（本机 2027-01-01
+    // 17:50/18:11/18:20 三次实测误拆均由此而来，Host PID 全程未变）。
+    return { exists: true, commandLine: null, listeningPorts: [], probeFailed: true };
+  }
   if (!processResult.exists) return processResult;
   let ports: number[] = [];
   try {
@@ -134,7 +140,9 @@ async function probeWindows(pid: number): Promise<ProcessProbeResult> {
     );
     ports = parseNetstatListeningPorts(stdout, pid);
   } catch {
-    ports = [];
+    // netstat 失败（超时/被杀）时端口面不可知：标记 probeFailed 交 discovery 按
+    // probe_unavailable 容忍，而不是把端口误判为未监听（首击强断）。
+    return { exists: true, commandLine: processResult.commandLine, listeningPorts: [], probeFailed: true };
   }
   return { exists: true, commandLine: processResult.commandLine, listeningPorts: ports };
 }

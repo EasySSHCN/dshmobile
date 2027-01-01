@@ -102,6 +102,51 @@ function parseJsonObject(text: string): Record<string, unknown> | null {
   }
 }
 
+/**
+ * TEMP observability helper（在役 0.3.0 hot-patch 回源，2027-01-01 lan-flap 根修）：
+ * 粗粒度 peer 归类，只输出枚举、绝不输出原始 IP（私网 IPv4 → 'private'）。
+ * 2027-01-01 实测：loopback 探针噪声（supervisor probeTcp）与手机真连的区分
+ * 全靠此字段（peer:loopback vs peer:private）。
+ */
+function privatePeerTag(remoteAddress: string | undefined): string {
+  if (typeof remoteAddress !== 'string' || remoteAddress.length === 0) return 'unknown';
+  let addr = remoteAddress;
+  if (addr.startsWith('::ffff:')) addr = addr.slice(7);
+  if (addr === '127.0.0.1' || addr === '::1') return 'loopback';
+  if (/^10\./.test(addr) || /^192\.168\./.test(addr) || /^172\.(1[6-9]|2\d|3[01])\./.test(addr)) {
+    return 'private';
+  }
+  if (addr.includes(':')) return 'ipv6';
+  return 'other';
+}
+
+/**
+ * TEMP observability helper（在役 0.3.0 hot-patch 回源）：TLS 握手失败固定枚举
+ * 归因，绝不输出原始错误文本/错误码。
+ */
+function tlsFailureReason(err: unknown): string {
+  const code = (typeof err === 'object' && err !== null && typeof (err as { code?: unknown }).code === 'string')
+    ? (err as { code: string }).code
+    : '';
+  switch (code) {
+    case 'ERR_SSL_TLSV1_ALERT_UNKNOWN_CA': return 'alert_unknown_ca';
+    case 'ERR_SSL_TLSV1_ALERT_BAD_CERTIFICATE': return 'alert_bad_certificate';
+    case 'ERR_SSL_TLSV1_ALERT_CERTIFICATE_UNKNOWN': return 'alert_certificate_unknown';
+    case 'ERR_SSL_SSLV3_ALERT_HANDSHAKE_FAILURE': return 'alert_handshake_failure';
+    case 'ERR_SSL_TLSV1_ALERT_DECRYPT_ERROR': return 'alert_decrypt_error';
+    case 'ERR_SSL_TLSV1_ALERT_PROTOCOL_VERSION': return 'alert_protocol_version';
+    case 'ERR_SSL_TLSV1_ALERT_INTERNAL_ERROR': return 'alert_internal_error';
+    case 'ERR_SSL_WRONG_VERSION_NUMBER': return 'wrong_version_number';
+    case 'ERR_SSL_NO_SHARED_CIPHER': return 'no_shared_cipher';
+    case 'ERR_SSL_HTTP_REQUEST': return 'plaintext_http_or_non_tls';
+    case 'ERR_SSL_UNKNOWN_PROTOCOL': return 'unknown_protocol';
+    case 'ECONNRESET': return 'econnreset';
+    case 'ETIMEDOUT': return 'etimedout';
+    case 'EPIPE': return 'epipe';
+    default: return 'other';
+  }
+}
+
 /** design-approved: bridge-local copy of the relay device registry (deviceId -> tokenHash). */
 export class LanDeviceRegistry {
   private readonly devices = new Map<string, string>();
@@ -206,6 +251,10 @@ export class LanListener {
   private idleTimer?: NodeJS.Timeout;
   private stopping = false;
   private boundPort = 0;
+  // TEMP observability counters（在役 0.3.0 hot-patch 回源；不改协议/认证语义）
+  private tcpAcceptCount = 0;
+  private tlsHandshakeOkCount = 0;
+  private tlsHandshakeFailCount = 0;
 
   constructor(options: LanListenerOptions, deps: LanListenerDeps) {
     this.cert = options.cert;
@@ -257,6 +306,35 @@ export class LanListener {
       perMessageDeflate: false,
     });
     wss.on('connection', (ws) => this.onConnection(ws));
+    // TEMP observability（在役 0.3.0 hot-patch 回源）：TCP accept / TLS 握手 /
+    // WS upgrade 三层结果分事件记录（固定事件+枚举 reason，不含原始 IP）。
+    httpsServer.on('connection', (socket) => {
+      this.tcpAcceptCount += 1;
+      this.log({
+        event: 'lan_tcp',
+        result: 'accept',
+        routeId: `peer:${privatePeerTag(socket.remoteAddress)}#n${String(this.tcpAcceptCount)}`,
+      });
+    });
+    httpsServer.on('secureConnection', () => {
+      this.tlsHandshakeOkCount += 1;
+      this.log({ event: 'lan_tls', result: 'handshake_ok', routeId: `n${String(this.tlsHandshakeOkCount)}` });
+    });
+    httpsServer.on('tlsClientError', (err) => {
+      this.tlsHandshakeFailCount += 1;
+      this.log({
+        event: 'lan_tls',
+        result: 'handshake_failed',
+        reason: tlsFailureReason(err),
+        routeId: `n${String(this.tlsHandshakeFailCount)}`,
+      });
+    });
+    wss.on('wsClientError', () => {
+      this.log({ event: 'lan_ws', result: 'upgrade_failed' });
+    });
+    wss.on('connection', () => {
+      this.log({ event: 'lan_ws', result: 'upgraded' });
+    });
     await new Promise<void>((resolve, reject) => {
       httpsServer.once('error', reject);
       httpsServer.listen(this.bindPort, this.bindHost, () => {

@@ -100,6 +100,8 @@ export type ProjectedMessage = {
   time: number
   text: string
   requestId?: string
+  /** 0.3.0 opt-in (session.history includeSource); user messages only. */
+  source?: 'phone' | 'pc'
   truncated?: boolean
   interrupted?: boolean
   attachments?: number
@@ -567,7 +569,7 @@ export function validateRequestParams(
       return { requestId: expectId(obj.requestId, `${path}.requestId`) }
     }
     case 'session.history': {
-      expectKeys(obj, path, ['sessionId'], ['beforeSeq', 'limit'])
+      expectKeys(obj, path, ['sessionId'], ['beforeSeq', 'limit', 'includeSource'])
       const sessionId = expectString(obj.sessionId, `${path}.sessionId`, {
         minBytes: 1,
         maxBytes: LIMITS.MAX_SESSION_ID_BYTES,
@@ -580,6 +582,12 @@ export function validateRequestParams(
           min: 1,
           max: RATE_AND_DEDUPE.MAX_HISTORY_MESSAGES,
         })
+      }
+      // 0.3.0 opt-in : boolean true or the string "1";
+      // normalized to boolean before dispatch. Any other value fails closed.
+      if (obj.includeSource !== undefined) {
+        if (obj.includeSource === true || obj.includeSource === '1') params.includeSource = true
+        else throw new E2EError('schema_invalid', { field: `${path}.includeSource`, rule: 'enum' })
       }
       return params
     }
@@ -758,6 +766,7 @@ export function validateProjectedItem(value: unknown, field = 'item'): Projected
   if (type === 'message') {
     expectKeys(obj, field, ['type', 'seq', 'role', 'time', 'text'], [
       'requestId',
+      'source',
       'truncated',
       'interrupted',
       'attachments',
@@ -772,6 +781,12 @@ export function validateProjectedItem(value: unknown, field = 'item'): Projected
     })
     const message: ProjectedMessage = { type: 'message', seq, role, time, text }
     if (obj.requestId !== undefined) message.requestId = expectId(obj.requestId, `${field}.requestId`)
+    if (obj.source !== undefined) {
+      if (role !== 'user') {
+        throw new E2EError('schema_invalid', { field: `${field}.source`, rule: 'source_user_only' })
+      }
+      message.source = expectEnum(obj.source, `${field}.source`, ['phone', 'pc'] as const)
+    }
     if (obj.truncated !== undefined) message.truncated = expectBoolean(obj.truncated, `${field}.truncated`)
     if (obj.interrupted !== undefined) message.interrupted = expectBoolean(obj.interrupted, `${field}.interrupted`)
     if (obj.attachments !== undefined) {
@@ -1125,5 +1140,4 @@ export function open(ciphertext: Uint8Array, params: AeadParams): Buffer {
     throw new E2EError('aead_auth_failed', { field: 'ciphertext', rule: 'auth' })
   }
 }
-
 

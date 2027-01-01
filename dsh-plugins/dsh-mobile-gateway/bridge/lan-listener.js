@@ -1,11 +1,11 @@
 /**
- * lan-listener.ts：bridge LAN 直连监听器（D-1/D-2/D-4 口径，方案 §5）。
+ * lan-listener.ts：bridge LAN 直连监听器（前期裁定/前期裁定/前期裁定 口径，方案 §5）。
  *
- * - D-1：WebSocket（wss）监听 0.0.0.0:lanListenPort（F1 固定端口：缺省 62308，
+ * - 前期裁定：WebSocket（wss）监听 0.0.0.0:lanListenPort（F1 固定端口：缺省 62308，
  *   config.json lanPort/lanListenPort 或 env DSH_MOBILE_LAN_PORT 可覆盖；显式 0 = 系统分配）；
- * - D-2：TLS 用 bridge 自签证书（lan-cert.ts）；token 永不出 TLS；
+ * - 前期裁定：TLS 用 bridge 自签证书（lan-cert.ts）；token 永不出 TLS；
  *   手机侧以配对记录 hostFp pin 校验证书指纹（本文件只暴露指纹原料）；
- * - D-4：bridge 本地持有 device 注册哈希副本（从 gateway 下发的
+ * - 前期裁定：bridge 本地持有 device 注册哈希副本（从 gateway 下发的
  *   device.register/device.revoke 命令同步），本地完成 device.hello 校验，
  *   复用 relay device 分支校验语义（hashRelayToken + safeEqualStrings，
  *   失败序列同 relay：error 帧 + 1008 关闭；10s 无首帧同 handshakeTimeout）；
@@ -52,7 +52,7 @@ function lanErrorFrame(code) {
 /**
  * Relay token hash — byte-for-byte aligned with relay/src/crypto.ts
  * hashRelayToken (base64url(SHA-256("dsh-mobile/v1|relay-token|" || raw))).
- * D-4 minimal copy (no SQLite, no relay imports).
+ * design-approved minimal copy (no SQLite, no relay imports).
  */
 export function hashRelayToken(token) {
     if (!BASE64URL_RE.test(token))
@@ -93,7 +93,12 @@ function parseJsonObject(text) {
         return null;
     }
 }
-/** TEMP observability helper: coarse peer class only; never raw IP (private IPv4 -> 'private'). */
+/**
+ * TEMP observability helper（在役 0.3.0 hot-patch 回源，2027-01-01 lan-flap 根修）：
+ * 粗粒度 peer 归类，只输出枚举、绝不输出原始 IP（私网 IPv4 → 'private'）。
+ * 2027-01-01 实测：loopback 探针噪声（supervisor probeTcp）与手机真连的区分
+ * 全靠此字段（peer:loopback vs peer:private）。
+ */
 function privatePeerTag(remoteAddress) {
     if (typeof remoteAddress !== 'string' || remoteAddress.length === 0)
         return 'unknown';
@@ -102,13 +107,17 @@ function privatePeerTag(remoteAddress) {
         addr = addr.slice(7);
     if (addr === '127.0.0.1' || addr === '::1')
         return 'loopback';
-    if (/^10\./.test(addr) || /^192\.168\./.test(addr) || /^172\.(1[6-9]|2\d|3[01])\./.test(addr))
+    if (/^10\./.test(addr) || /^192\.168\./.test(addr) || /^172\.(1[6-9]|2\d|3[01])\./.test(addr)) {
         return 'private';
+    }
     if (addr.includes(':'))
         return 'ipv6';
     return 'other';
 }
-/** TEMP observability helper: fixed enum only; never log raw error text/codes. */
+/**
+ * TEMP observability helper（在役 0.3.0 hot-patch 回源）：TLS 握手失败固定枚举
+ * 归因，绝不输出原始错误文本/错误码。
+ */
 function tlsFailureReason(err) {
     const code = (typeof err === 'object' && err !== null && typeof err.code === 'string')
         ? err.code
@@ -131,7 +140,7 @@ function tlsFailureReason(err) {
         default: return 'other';
     }
 }
-/** D-4: bridge-local copy of the relay device registry (deviceId -> tokenHash). */
+/** design-approved: bridge-local copy of the relay device registry (deviceId -> tokenHash). */
 export class LanDeviceRegistry {
     devices = new Map();
     register(deviceId, tokenHash) {
@@ -160,7 +169,7 @@ export class LanDeviceRegistry {
 }
 /**
  * LAN direct-connection listener. Owns one HTTPS+WebSocketServer; after
- * D-4 local authentication each connection is treated as "a device connection
+ * design-approved local authentication each connection is treated as "a device connection
  * from the relay" and forwarded byte-for-byte to the loopback gateway.
  */
 export class LanListener {
@@ -184,7 +193,7 @@ export class LanListener {
     idleTimer;
     stopping = false;
     boundPort = 0;
-    // TEMP observability counters (staging patch; no protocol/auth change)
+    // TEMP observability counters（在役 0.3.0 hot-patch 回源；不改协议/认证语义）
     tcpAcceptCount = 0;
     tlsHandshakeOkCount = 0;
     tlsHandshakeFailCount = 0;
@@ -205,7 +214,7 @@ export class LanListener {
     get port() {
         return this.boundPort;
     }
-    /** Number of devices in the D-4 registry copy (advertise guard input). */
+    /** Number of devices in the design-approved registry copy (advertise guard input). */
     get deviceRegistrySize() {
         return this.registry.size;
     }
@@ -235,7 +244,8 @@ export class LanListener {
             perMessageDeflate: false,
         });
         wss.on('connection', (ws) => this.onConnection(ws));
-        // TEMP observability: TCP accept / TLS handshake / WS upgrade outcomes (fixed events only)
+        // TEMP observability（在役 0.3.0 hot-patch 回源）：TCP accept / TLS 握手 /
+        // WS upgrade 三层结果分事件记录（固定事件+枚举 reason，不含原始 IP）。
         httpsServer.on('connection', (socket) => {
             this.tcpAcceptCount += 1;
             this.log({
@@ -313,7 +323,7 @@ export class LanListener {
         });
         this.log({ event: 'lan_listener', result: 'stopped' });
     }
-    /** Drop the whole D-4 registry copy (gateway instance changed). */
+    /** Drop the whole design-approved registry copy (gateway instance changed). */
     clearRegistry() {
         this.registry.clear();
     }
@@ -335,7 +345,7 @@ export class LanListener {
         }
         return count;
     }
-    /** Sync the D-4 registry copy from gateway-issued device commands. */
+    /** Sync the design-approved registry copy from gateway-issued device commands. */
     applyCommand(command) {
         if (command.type === 'device.register' && safeId(command.deviceId) && typeof command.relayTokenHash === 'string') {
             this.registry.register(command.deviceId, command.relayTokenHash);
@@ -503,7 +513,7 @@ export class LanListener {
         }
         this.onApplicationFrame(conn, obj, raw);
     }
-    /** D-4: relay device-branch hello validation, local against the hash copy. */
+    /** design-approved: relay device-branch hello validation, local against the hash copy. */
     authenticate(conn, obj) {
         if (obj.v !== 1 || obj.t !== 'device.hello' || !safeId(obj.deviceId) || !safeToken(obj.token)) {
             this.log({ event: 'lan_auth', result: 'unauthenticated', connectionId: conn.id, reason: 'invalid_hello' });

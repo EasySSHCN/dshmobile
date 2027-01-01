@@ -11,6 +11,11 @@ export interface SessionView {
   sessionId: string;
   title: string;
   updatedAt: number;
+  /**
+   * 0.4.4：列表行最新消息时间（网关 lastMessageAt opt-in 下发；
+   * 缺失/非正数 = 回退 updatedAt 显示，与详情页最新消息时间口径一致）。
+   */
+  lastMessageAt?: number;
   running: boolean;
   agentAvailable: boolean;
   /** 服务端下发的归档态；旧服务端/无归档能力时恒为 false（不猜测）。 */
@@ -31,6 +36,8 @@ export function toSessionView(s: SessionSummary): SessionView {
     agentAvailable: s.agentAvailable,
     archived: s.archived === true
   };
+  // 0.4.4：仅在网关下发合法正值时携带（缺失/非正数 → 显示回退 updatedAt）。
+  if (s.lastMessageAt !== undefined && s.lastMessageAt > 0) { view.lastMessageAt = s.lastMessageAt; }
   if (s.workspaceId !== undefined) { view.workspaceId = s.workspaceId; }
   if (s.workspaceTitle !== undefined) { view.workspaceTitle = s.workspaceTitle; }
   if (s.workspacePath !== undefined) { view.workspacePath = s.workspacePath; }

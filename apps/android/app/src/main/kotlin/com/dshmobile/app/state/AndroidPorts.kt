@@ -92,6 +92,10 @@ class DeviceClientPort(private val client: DeviceClient) : DevicePort {
         if (client.hasP2Channel()) client else null
     override fun listSessionsWithEventCursor(cursor: String?, archived: String?, query: String?, workspaceScope: String?): CompletableFuture<JsonObject> =
         client.listSessions(cursor, archived, query, workspaceScope, eventCursor = true)
+    override fun listSessionsWithLastMessage(cursor: String?, archived: String?, query: String?, workspaceScope: String?): CompletableFuture<JsonObject> =
+        client.listSessions(cursor, archived, query, workspaceScope, lastMessageAt = true)
+    override fun listSessionsWithEventCursorAndLastMessage(cursor: String?, archived: String?, query: String?, workspaceScope: String?): CompletableFuture<JsonObject> =
+        client.listSessions(cursor, archived, query, workspaceScope, eventCursor = true, lastMessageAt = true)
     override fun setKeepaliveMode(mode: String) = client.setKeepaliveMode(mode)
     override fun resetKeepaliveWindow() = client.resetKeepaliveWindow()
     override fun setLanDirectEnabled(value: Boolean) = client.setLanDirectEnabled(value)

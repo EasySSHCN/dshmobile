@@ -57,6 +57,8 @@ import {
   SessionSectionOptions,
   // 0.3.3 diff 局部刷新（扁平 items + 行级 key + 行级失效触发；共享契约 v1；运行时开关 sessionListDiffEnabled）
   buildSessionListItems,
+  // 0.4.4：列表「最后活动」显示时间（lastMessageAt 优先，回退 updatedAt）
+  sessionListDisplayTime,
   SessionListItem,
   SessionListBuildInput
 } from '../model/SessionListLogic';
@@ -918,7 +920,7 @@ struct SessionListPage {
       }
       .width('100%')
       Row() {
-        Text(this.tr().lastActivePrefix + formatTime(s.updatedAt, this.nowMs, this.snap.uiLang))
+        Text(this.tr().lastActivePrefix + formatTime(sessionListDisplayTime(s), this.nowMs, this.snap.uiLang))
           .fontSize(12)
           .fontColor(this.c('textSecondary'))
         Blank()
@@ -1371,5 +1373,6 @@ struct SessionListPage {
 
 // 0.3.0 四语言全界面：旧源码判据锚点词保留（现经 transportStatusLabel(this.snap.lanTransport, this.snap.uiLang)）：transportStatusLabel(this.snap.lanTransport)
 
-// 0.3.0 四语言全界面：旧源码判据锚点词保留（formatTime 增加可选 lang 参数；现调用 formatTime(s.updatedAt, this.nowMs, this.snap.uiLang)）：
-//   function formatTime(ts: number, nowMs: number) / formatTime(s.updatedAt, this.nowMs)
+// 0.3.0 四语言全界面：旧源码判据锚点词保留（formatTime 增加可选 lang 参数；0.4.4 起显示时间改为
+//   formatTime(sessionListDisplayTime(s), this.nowMs, this.snap.uiLang)：lastMessageAt 优先、回退 updatedAt）：
+//   function formatTime(ts: number, nowMs: number) / formatTime(sessionListDisplayTime(s), this.nowMs)

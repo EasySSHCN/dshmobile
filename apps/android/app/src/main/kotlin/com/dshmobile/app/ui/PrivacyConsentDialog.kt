@@ -17,7 +17,7 @@ import com.dshmobile.app.model.PrivacyConsentLogic
 import com.dshmobile.app.state.AppViewModel
 
 /**
- * 0.4.0 首启隐私政策弹窗（LEAD 裁定②）：摘要 + 隐私政策全文链接（可点击）+
+ * 0.4.0 首启隐私政策弹窗（前期裁定）：摘要 + 隐私政策全文链接（可点击）+
  * 「同意并继续」/「不同意退出」。同意后写入标记不再弹；不同意直接退出应用。
  * zh-CN 文案（Android 现状仅 zh-Hans 冻结文案表，见 UiTexts 口径）。
  */

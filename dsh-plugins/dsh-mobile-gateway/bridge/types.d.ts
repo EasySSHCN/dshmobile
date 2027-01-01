@@ -20,12 +20,19 @@ export interface ProcessProbeResult {
     readonly exists: boolean;
     readonly commandLine: string | null;
     readonly listeningPorts: readonly number[];
+    /**
+     * lan-flap 根修（2027-01-01）：探测手段本身失败（wmic+PowerShell 双超时、netstat
+     * 失败）时置位——「本轮探测不到」不等于「进程已死」。discovery 将其映射为
+     * probe_unavailable，由桥侧按连续失败容忍（与 health_unreachable 同策略），
+     * 避免高负载下健康中继会话被首击误拆。
+     */
+    readonly probeFailed?: boolean;
 }
 /** Injectable OS probe; the real implementation reads the Windows process table. */
 export interface SystemProbe {
     probeProcess(pid: number): Promise<ProcessProbeResult>;
 }
-export type DiscoveryFailure = 'instance_file_missing' | 'instance_file_invalid' | 'profile_mismatch' | 'pid_not_found' | 'gateway_invalid' | 'port_not_listening' | 'command_not_dsh_host' | 'health_unreachable' | 'health_mismatch';
+export type DiscoveryFailure = 'instance_file_missing' | 'instance_file_invalid' | 'profile_mismatch' | 'pid_not_found' | 'gateway_invalid' | 'probe_unavailable' | 'port_not_listening' | 'command_not_dsh_host' | 'health_unreachable' | 'health_mismatch';
 export interface DiscoveredInstance {
     readonly ok: true;
     readonly instance: InstanceFile;

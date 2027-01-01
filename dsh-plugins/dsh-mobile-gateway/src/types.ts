@@ -98,6 +98,17 @@ export interface SessionCreateRequest {
 
 // --- dsh-workspace/src/{index,types,entity}.ts (0.2.1 gateway additions) ------
 
+/**
+ * Subset of the 0.4.0-rc.2 registry `environments` store the gateway reads:
+ * `mainDirectory(defaultEnvironmentId)` returns the workspace's main directory
+ * (dsh-workspace lib/index.js:386 -> mainDirectoryOf lib/index.js:303, the
+ * physical absolute path of the environment's first resource). It throws
+ * synchronously for an unknown environment id; callers must degrade.
+ */
+export interface MobileWorkspaceEnvironmentsApi {
+  mainDirectory(environmentId: string): string
+}
+
 /** The subset of a `Workspace` entity the gateway reads. */
 export interface MobileWorkspace {
   readonly id: WorkspaceId
@@ -108,6 +119,11 @@ export interface MobileWorkspace {
    * Consumers must degrade when the field is absent.
    */
   readonly path?: string
+  /**
+   * 0.4.0-rc.2 v3 records name the environment that owns the main directory;
+   * the path is derived via the registry's environments store when reachable.
+   */
+  readonly defaultEnvironmentId?: string
   readonly sessionIds: readonly SessionId[]
 }
 
@@ -128,6 +144,13 @@ export interface MobileWorkspaceRegistryApi {
   ): Promise<void>
   unarchiveSession(sessionId: SessionId): Promise<void>
   readonly archivedSessionIds?: readonly SessionId[]
+  /**
+   * 0.4.0-rc.2 : the registry exposes its `environments`
+   * store; the gateway uses it to resolve the workspace main directory behind
+   * v3 records (`defaultEnvironmentId` -> `mainDirectory`). Optional so older
+   * or partial registries degrade to no path resolution.
+   */
+  readonly environments?: MobileWorkspaceEnvironmentsApi
   /**
    * 置顶联动（Host `dsh-workspace` 现有方法，不新增 Host API）：
    *   pinSession(id)            prepends; duplicate is a no-op; unknown → WorkspaceUnknownSessionError;
@@ -725,6 +748,13 @@ export interface ProjectedImageRef {
   readonly size?: number
 }
 
+/**
+ * Message origin tag (0.3.0). Coarse two-value enum: the
+ * gateway cannot see PC prompts at all (they go straight to the Host), so the
+ * only discrimination needed is phone vs everything else.
+ */
+export type MessageSource = 'phone' | 'pc'
+
 export interface ProjectedMessageItem {
   readonly type: 'message'
   readonly seq: number
@@ -732,6 +762,13 @@ export interface ProjectedMessageItem {
   readonly time: number
   readonly text: string
   readonly requestId?: string
+  /**
+   * Present ONLY when the session.history request explicitly carried
+   * `includeSource` (workspaceScope precedent: absent request keeps the exact
+   * legacy item shape so old exact-key clients stay compatible). User messages
+   * only; assistant/turn_end items never carry it.
+   */
+  readonly source?: MessageSource
   readonly truncated?: boolean
   /** Host assistant/message data.interrupted === true, passed through. */
   readonly interrupted?: boolean
@@ -768,6 +805,15 @@ export interface SessionListItem {
   readonly workspaceId?: string
   readonly workspaceTitle?: string
   readonly workspacePath?: string
+  /**
+   * 0.3.0 opt-in (session-list last-time): epoch ms of the
+   * newest message the phone detail projection would show (human user/message
+   * or non-empty assistant/message). Present only when the request carried
+   * `lastMessageAt` AND a projectable message exists in the bounded scan
+   * window; absent otherwise (no opt-in, blank session, scan miss) so old
+   * exact-key clients keep the legacy row shape byte-for-byte.
+   */
+  readonly lastMessageAt?: number
 }
 
 /** Protocol `session.archive` result. */

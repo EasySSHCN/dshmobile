@@ -22,6 +22,11 @@ data class SessionView(
     val workspaceId: String? = null,
     val workspaceTitle: String? = null,
     val workspacePath: String? = null,
+    /**
+     * 0.4.4：列表行最新消息时间（session.list lastMessageAt opt-in 下发；
+     * null = 旧网关降级/空白会话/扫描未命中 → 显示回退 updatedAt）。
+     */
+    val lastMessageAt: Long? = null,
 )
 
 object MessageState {
@@ -54,6 +59,11 @@ data class ChatMessage(
     val time: Long,
     val state: String,
     val requestId: String,
+    /**
+     * 0.4.4 消息来源标记：'phone'|'pc'（仅 user 投影项；session.history 请求带
+     * includeSource 时由网关下发）。缺失 = 旧网关降级/合成注入/系统消息 → UI 无来源图标（静默降级）。
+     */
+    val source: String? = null,
     val truncated: Boolean,
     val interrupted: Boolean,
     val attachmentCount: Int,
@@ -129,6 +139,8 @@ object GatewayResults {
             workspaceId = o.str("workspaceId", "session.workspaceId", required = false),
             workspaceTitle = o.str("workspaceTitle", "session.workspaceTitle", required = false),
             workspacePath = o.str("workspacePath", "session.workspacePath", required = false),
+            // 0.4.4：可选行字段（请求带 lastMessageAt 且有消息才下发）。
+            lastMessageAt = o.lng("lastMessageAt", "session.lastMessageAt", required = false),
         )
     }
 
@@ -148,6 +160,13 @@ object GatewayResults {
         val role = o.str("role", "item.role")!!
         if (role != "user" && role != "assistant") bad("item.role")
         val time = o.lng("time", "item.time")!!
+        // 0.4.4 fail-closed：source 仅允许出现在 role=user 项（assistant 带即拒）；枚举 phone|pc；
+        // 不带参请求网关绝不下发本键（响应形状逐字节不变）；turn_end 项携带即拒（见 parseProjectedItem）。
+        val rawSource = o.str("source", "item.source", required = false)
+        if (rawSource != null) {
+            if (role != "user") bad("item.source")
+            if (rawSource != "phone" && rawSource != "pc") bad("item.source")
+        }
         var images: List<ChatImageRef> = emptyList()
         if (o.has("images")) {
             if (role != "assistant") bad("item.images")
@@ -162,6 +181,7 @@ object GatewayResults {
             time = time,
             state = if (role == "assistant") MessageState.REPLIED else MessageState.SUBMITTED,
             requestId = o.str("requestId", "item.requestId", required = false) ?: "",
+            source = rawSource,
             truncated = o.bool("truncated", "item.truncated", required = false) ?: false,
             interrupted = o.bool("interrupted", "item.interrupted", required = false) ?: false,
             attachmentCount = o.lng("attachments", "item.attachments", required = false)?.toInt() ?: 0,
@@ -176,6 +196,7 @@ object GatewayResults {
         val seq = o.lng("seq", "item.seq")!!
         if (type == "message") return ProjectedItem.Message(parseProjectedMessage(o, seq))
         if (type == "turn_end") {
+            if (o.has("source")) bad("item.source")
             val turn = o.lng("turn", "item.turn")!!
             val reason = o.str("reason", "item.reason")!!
             return ProjectedItem.TurnEnd(seq, turn, reason)

@@ -92,6 +92,8 @@ export interface SessionListParams {
   workspaceScope?: string;
   /** P2 opt-in（默认不发送）：请求追加可选事件游标字段，旧客户端/开关关路径形状不变。 */
   eventCursor?: boolean;
+  /** 0.3.0 列表最后活动 opt-in（缺省不发送，行形状与旧版完全一致）。 */
+  lastMessageAt?: boolean;
 }
 
 export interface SessionListQuery {
@@ -99,6 +101,8 @@ export interface SessionListQuery {
   query?: string;
   workspaceScope?: string;
   eventCursor?: boolean;
+  /** 0.3.0 列表最后活动 opt-in（缺省不发送，行形状与旧版完全一致）。 */
+  lastMessageAt?: boolean;
 }
 export interface SessionCreateParams {
   requestId: string;
@@ -107,7 +111,16 @@ export interface SessionHistoryParams {
   sessionId: string;
   beforeSeq?: number;
   limit?: number;
+  /**
+   * 0.4.4 消息来源标记：opt-in 请求来源标注；仅接受 boolean true 或字符串 "1"
+   * （网关线缆层统一归一化为 true，其余任何值 fail-closed 拒收）。默认由 SessionService.history
+   * 发送 true；旧网关白名单拒收回 invalid_argument 时 APP 单次降级并不再发送该参。
+   */
+  includeSource?: boolean | string;
 }
+
+/** 0.4.4 消息来源枚举：仅 role=user 的 message 项可带 source；assistant/turn_end 永不携带。 */
+export const MESSAGE_SOURCES: string[] = ['phone', 'pc'];
 export interface SessionPromptParams {
   sessionId: string;
   requestId: string;
@@ -212,6 +225,11 @@ export interface ProjectedMessage {
   time: number;
   text: string;
   requestId?: string;
+  /**
+   * 0.4.4：仅当请求带 includeSource 时由网关下发（'phone'|'pc'，仅 user 项；
+   * 不带参请求响应形状逐字节不变——本键不存在）。
+   */
+  source?: string;
   truncated?: boolean;
   interrupted?: boolean;
   attachments?: number;
@@ -231,6 +249,11 @@ export interface SessionSummary {
   sessionId: string;
   title?: string;
   updatedAt: number;
+  /**
+   * 0.3.0 列表时间增量：仅当请求带 lastMessageAt 且会话有消息时由网关下发
+   * （该会话最新可投影消息的 event.time，ms）；缺失回退 updatedAt 显示。
+   */
+  lastMessageAt?: number;
   running: boolean;
   agentAvailable: boolean;
   /** 仅当请求带 archived 时由网关下发。 */
@@ -348,6 +371,8 @@ export interface PairDeviceHello {
   deviceEphPub: string;
   deviceName: string;
   clientNonce: string;
+  /** 0.4.2：手机权威快速配对标志（FastPairingAutoConfirm 设置开启时携带 true；旧 APP 不带）。 */
+  fastPairing?: boolean;
 }
 
 export interface PairHostHello {
@@ -373,6 +398,8 @@ export interface PairDeviceConfirm {
   deviceProof: string;
   /** gateway 0.2.5 顺序无关契约（DSMP1-03）：收到 pair.confirm_policy(order=any) 后置 'any'。 */
   confirmOrder?: string;
+  /** 0.4.2：手机权威快速配对标志（设置开启时携带 true；旧 APP 不带）。 */
+  fastPairing?: boolean;
 }
 
 /** pair.confirm_policy 帧（gateway 0.2.5，DSMP1-03 顺序无关契约）。 */
@@ -919,7 +946,7 @@ export function validateInnerMessage(value: InnerMessage): InnerMessage {
 export function validateRequestParams(method: string, value: Object): Object {
   const obj: Object = needObject(value, 'params');
   if (method === 'session.list') {
-    assertExactKeys(obj, [], ['cursor', 'archived', 'query', 'workspaceScope', 'eventCursor'], 'session.list.params');
+    assertExactKeys(obj, [], ['cursor', 'archived', 'query', 'workspaceScope', 'eventCursor', 'lastMessageAt'], 'session.list.params');
     const p: SessionListParams = obj as SessionListParams;
     if (p.cursor !== undefined) {
       const cur: string = needText(p.cursor, 'session.list.cursor', 1, Limits.MAX_CURSOR_BYTES);
@@ -944,6 +971,9 @@ export function validateRequestParams(method: string, value: Object): Object {
     if (p.eventCursor !== undefined && typeof p.eventCursor !== 'boolean') {
       throw new AppError('schema_invalid', 'session.list.eventCursor');
     }
+    if (p.lastMessageAt !== undefined && p.lastMessageAt !== true) {
+      throw new AppError('schema_invalid', 'session.list.lastMessageAt');
+    }
   } else if (method === 'session.archive') {
     assertExactKeys(obj, ['sessionId'], ['archived'], 'session.archive.params');
     const pa: SessionArchiveParams = obj as SessionArchiveParams;
@@ -958,7 +988,7 @@ export function validateRequestParams(method: string, value: Object): Object {
     const p2: SessionCreateParams = obj as SessionCreateParams;
     if (!isSafeId(p2.requestId)) { throw new AppError('schema_invalid', 'session.create.requestId'); }
   } else if (method === 'session.history') {
-    assertExactKeys(obj, ['sessionId'], ['beforeSeq', 'limit'], 'session.history.params');
+    assertExactKeys(obj, ['sessionId'], ['beforeSeq', 'limit', 'includeSource'], 'session.history.params');
     const p3: SessionHistoryParams = obj as SessionHistoryParams;
     if (typeof p3.sessionId !== 'string' || !isSessionIdString(p3.sessionId)) {
       throw new AppError('schema_invalid', 'session.history.sessionId');
@@ -968,6 +998,12 @@ export function validateRequestParams(method: string, value: Object): Object {
     }
     if (p3.limit !== undefined && (!Number.isSafeInteger(p3.limit) || p3.limit < 1 || p3.limit > 50)) {
       throw new AppError('schema_invalid', 'session.history.limit');
+    }
+    if (p3.includeSource !== undefined) {
+      // 0.4.4：仅 boolean true / 字符串 "1" 合法（与网关线缆层归一化规则一致；其余值 fail-closed）。
+      const includeOk: boolean = (typeof p3.includeSource === 'boolean' && p3.includeSource === true)
+        || p3.includeSource === '1';
+      if (!includeOk) { throw new AppError('schema_invalid', 'session.history.includeSource'); }
     }
   } else if (method === 'session.prompt') {
     assertExactKeys(obj, ['sessionId', 'requestId', 'mode', 'content'], [], 'session.prompt.params');
@@ -1105,7 +1141,7 @@ export function validateProjectedItem(value: Object): ProjectedItem {
   const type: string = needEnum((obj as ProjectedMessage).type, 'item.type', ['message', 'turn_end']);
   if (type === 'message') {
     assertExactKeys(obj, ['type', 'seq', 'role', 'time', 'text'],
-      ['requestId', 'truncated', 'interrupted', 'attachments', 'images'], 'item');
+      ['requestId', 'source', 'truncated', 'interrupted', 'attachments', 'images'], 'item');
     const raw: ProjectedMessage = obj as ProjectedMessage;
     const seq: number = needInt(raw.seq, 'item.seq', 0, Limits.MAX_FRAME_SEQ);
     const role: string = needEnum(raw.role, 'item.role', ['user', 'assistant']);
@@ -1117,6 +1153,12 @@ export function validateProjectedItem(value: Object): ProjectedItem {
         throw new AppError('schema_invalid', 'item.requestId');
       }
       msg.requestId = raw.requestId;
+    }
+    if (raw.source !== undefined) {
+      // 0.4.4 fail-closed：source 仅允许出现在 role=user 项（assistant 带即拒）；枚举 phone|pc。
+      // turn_end 项严格键集不含 source（携带即 schema_invalid）；不带参请求网关绝不下发本键。
+      if (role !== 'user') { throw new AppError('schema_invalid', 'item.source'); }
+      msg.source = needEnum(raw.source, 'item.source', MESSAGE_SOURCES);
     }
     if (raw.truncated !== undefined) { msg.truncated = needBool(raw.truncated, 'item.truncated'); }
     if (raw.interrupted !== undefined) { msg.interrupted = needBool(raw.interrupted, 'item.interrupted'); }
@@ -1151,7 +1193,7 @@ function validateProjectedItems(value: Object, path: string): ProjectedItem[] {
 export function validateSessionSummary(value: Object): SessionSummary {
   const obj: SessionSummary = needObject(value, 'session') as SessionSummary;
   assertExactKeys(obj, ['sessionId', 'updatedAt', 'running', 'agentAvailable'],
-    ['title', 'archived', 'workspaceId', 'workspaceTitle', 'workspacePath'], 'session');
+    ['title', 'archived', 'workspaceId', 'workspaceTitle', 'workspacePath', 'lastMessageAt'], 'session');
   if (typeof obj.sessionId !== 'string' || !isSessionIdString(obj.sessionId)) {
     throw new AppError('schema_invalid', 'session.sessionId');
   }
@@ -1176,6 +1218,9 @@ export function validateSessionSummary(value: Object): SessionSummary {
     const wpath: string = needText(obj.workspacePath, 'session.workspacePath', 1, Limits.MAX_WORKSPACE_PATH_BYTES);
     if (wpath.indexOf('\u0000') >= 0) { throw new AppError('schema_invalid', 'session.workspacePath'); }
     out.workspacePath = wpath;
+  }
+  if (obj.lastMessageAt !== undefined) {
+    out.lastMessageAt = needInt(obj.lastMessageAt, 'session.lastMessageAt', 0, Limits.MAX_FRAME_SEQ);
   }
   return out;
 }
@@ -2007,14 +2052,18 @@ export class PairingDevice {
   private transcript?: Uint8Array;
   private keys?: PairingKeySchedule;
   private sasValue: string = '';
+  /** 0.4.2：手机权威快速配对标志（设置开启 → device_hello/device_confirm 携带 fastPairing:true）。 */
+  private fastPairing: boolean = false;
   /** 最近一次 device_confirm 帧（同 proof 幂等重发用；DSMP1-03 顺序无关会合）。 */
   private lastConfirm?: PairDeviceConfirm;
 
-  constructor(qr: QrPayload, identity: DeviceIdentity, crypto: CryptoPrimitives, now?: () => number) {
+  constructor(qr: QrPayload, identity: DeviceIdentity, crypto: CryptoPrimitives, now?: () => number,
+    fastPairing?: boolean) {
     this.qr = qr;
     this.identity = identity;
     this.crypto = crypto;
     this.now = now !== undefined ? now : () => Date.now();
+    this.fastPairing = fastPairing === true;
   }
 
   getState(): string { return this.state; }
@@ -2031,6 +2080,7 @@ export class PairingDevice {
       deviceEphPub: base64UrlEncode(this.ephemeral.publicKey),
       deviceName: this.identity.name, clientNonce: clientNonce
     };
+    if (this.fastPairing) { msg.fastPairing = true; }
     this.deviceHello = msg;
     this.state = 'hello_sent';
     return msg;
@@ -2118,6 +2168,7 @@ export class PairingDevice {
     if (confirmOrder !== undefined && confirmOrder === 'any') {
       msg.confirmOrder = 'any';
     }
+    if (this.fastPairing) { msg.fastPairing = true; }
     this.state = 'sas_confirmed';
     this.lastConfirm = msg;
     return msg;

@@ -1,5 +1,5 @@
 /**
- * 首启隐私政策同意门（0.4.0 LEAD 裁定②）：首次启动展示隐私政策摘要覆盖层弹窗，
+ * 首启隐私政策同意门（0.4.0 前期裁定）：首次启动展示隐私政策摘要覆盖层弹窗，
  * 「同意并继续」写 Preferences 标记（键 privacyPolicyAccepted）后不再弹；「不同意退出」terminate。
  * 纯逻辑层：不依赖 ArkUI/Kit，主机单测直接复算；URL 常量 dshplug.cn/privacy.html。
  */

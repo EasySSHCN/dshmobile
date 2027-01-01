@@ -76,6 +76,16 @@ export type BridgeCommandQueueOptions = {
   readonly ttlMs: number
   readonly maxCommands?: number
   readonly now?: () => number
+  /**
+   * LAN 直连修复（landirect-20270101）：gateway 进程生命周期内首次被 bridge 拉取
+   * 命令（list()）时触发一次。gateway 重启换 instanceId 后，bridge 侧注册表快照
+   * 按设计跨实例不回载（bridge/registry-store.ts），而已配对设备的 device.register
+   * 只在配对完成时 enqueue 一次 → bridge LAN 注册表永久空表 → lan_offer 永久跳
+   * 广播（手机只能走 relay）。回调把持久化 DeviceStore 的 active 设备重灌为
+   * device.register（与 relay 校验同源，不伪造数据）。回调异常必须吞掉：不得
+   * 影响 bridge 命令拉取主链。
+   */
+  readonly onFirstList?: () => void
 }
 
 /**
@@ -87,12 +97,15 @@ export class BridgeCommandQueue {
   private readonly maxCommands: number
   private readonly now: () => number
   private readonly commands: BridgeCommand[] = []
+  private readonly onFirstList: (() => void) | undefined
+  private firstListSeen = false
   private nextSeq = 1
 
   constructor(options: BridgeCommandQueueOptions) {
     this.ttlMs = options.ttlMs
     this.maxCommands = options.maxCommands ?? 256
     this.now = options.now ?? Date.now
+    this.onFirstList = options.onFirstList
   }
 
   enqueue(type: BridgeCommandType, data: Record<string, unknown>, expiresAt?: number): BridgeCommandView {
@@ -112,6 +125,14 @@ export class BridgeCommandQueue {
   }
 
   list(): BridgeCommandView[] {
+    if (!this.firstListSeen) {
+      this.firstListSeen = true
+      try {
+        this.onFirstList?.()
+      } catch {
+        // 重灌失败不影响 bridge 命令拉取主链；同 gateway 进程内不重试。
+      }
+    }
     this.prune()
     return this.commands.map(command => this.view(command))
   }
@@ -130,6 +151,17 @@ export class BridgeCommandQueue {
       }
     }
     return { v: 1, acked, unknown }
+  }
+
+  /** 队列内 device.register 覆盖的 deviceId 视图（重灌去重输入；不改变队列语义）。 */
+  queuedRegisterDeviceIds(): Set<string> {
+    const ids = new Set<string>()
+    for (const command of this.commands) {
+      if (command.type === 'device.register' && typeof command.data.deviceId === 'string') {
+        ids.add(command.data.deviceId)
+      }
+    }
+    return ids
   }
 
   prune(): void {
@@ -153,6 +185,37 @@ export class BridgeCommandQueue {
       expiresAt: command.expiresAt,
     }
   }
+}
+
+/**
+ * LAN 直连修复（landirect-20270101）：把持久化 DeviceStore 里的 active 设备重灌为
+ * bridge device.register 命令。gateway 重启换 instanceId 后 bridge 跨实例不回载快照
+ * （bridge/registry-store.ts 语义），而 device.register 原本只在配对完成时 enqueue
+ * 一次——已配对设备从此无人重发，bridge LAN 注册表永久空表 → lan_offer 永久跳广播
+ * （B 热修空表守卫），手机只能走 relay。数据源是 gateway 自身持久化设备表
+ * （relayTokenHash 与 relay 校验同源），不伪造内容。吊销设备不重灌；队列里已有
+ * 同设备 device.register（如同 gateway 进程内刚完成的配对）也不重复 enqueue——
+ * 首次 poll 与新配对同帧时保持"每设备一条 register"的原有契约。
+ */
+export function replayActiveDeviceRegistrations(
+  queue: BridgeCommandQueue,
+  devices: Pick<DeviceStore, 'list'>,
+  log?: (message: string) => void,
+): number {
+  let count = 0
+  const queued = queue.queuedRegisterDeviceIds()
+  for (const record of devices.list()) {
+    if (record.status !== 'active') continue
+    if (queued.has(record.deviceId)) continue
+    queue.enqueue('device.register', {
+      deviceId: record.deviceId,
+      relayTokenHash: record.relayTokenHash,
+      deviceName: record.deviceName,
+    })
+    count += 1
+  }
+  if (count > 0) log?.(`bridge registry replayed devices=${String(count)}`)
+  return count
 }
 
 export type TransportError = {
@@ -302,6 +365,9 @@ export class E2EService {
       ttlMs: options.config.bridgeCommandTtlMs,
       maxCommands: 256,
       now: this.now,
+      onFirstList: () => {
+        replayActiveDeviceRegistrations(this.bridgeCommands, this.devices, message => this.logger?.info(message))
+      },
     })
     this.pairingHost = new PairingHost(this.identity, this.devices, {
       now: this.now,

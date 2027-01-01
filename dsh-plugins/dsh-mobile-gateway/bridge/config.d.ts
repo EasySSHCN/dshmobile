@@ -38,7 +38,7 @@ export interface BridgeConfig {
     readonly lanAdvertiseIntervalMs?: number;
     readonly lanIdleTimeoutMs?: number;
     readonly lanCertDir?: string;
-    /** A 根修（2026-12-23 裁定）：D-4 注册表快照落盘路径；缺省 = lanCertDir/device-registry.json。 */
+    /** A 根修（2026-12-23 裁定）：前期裁定 注册表快照落盘路径；缺省 = lanCertDir/device-registry.json。 */
     readonly registryStatePath?: string;
     /** STUN 服务器主机（空 = 不探测、不发 srflx 候选；env DSH_MOBILE_STUN_HOST）。 */
     readonly stunHost?: string;

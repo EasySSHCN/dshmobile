@@ -10,12 +10,12 @@
 | `session.list` | 参数 `{cursor?,archived?,query?,workspaceScope?}`；结果 `{items:[{...,archived?,workspaceId?,workspaceTitle?,workspacePath?}],nextCursor,archiveSupported?}`；`cursor` ≤512 安全字符；标题截断到 256 UTF-8 字节；`archived` 缺省 `all`，`query` ≤128 UTF-8 字节，`workspaceScope` ∈ `all`/`phone`/`pc` 缺省 `all`；`archived`/`archiveSupported` 仅当请求带 `archived` 时下发；`workspace*` 仅当请求带 `workspaceScope` 且会话有 workspace 归属时下发（旧客户端形状不变）；网关先剔除 `origin:"subagent"`/无 `cwd` 的不可读会话，再做 workspace scope、归档与标题过滤、排序、分页；游标绑定归档模式、规范化 query 哈希与 scope（`s` 仅非 `all` 时出现） |
 | `session.create` | 参数 `{requestId}`（16B 无填充 base64url，22 字符）；结果 `{sessionId,agentPreset?}`；`(deviceId,requestId)` 5 分钟幂等；0.2.1 起网关先确保手机端 Workspace（title=`手机端`，path=`<config.cwd>/DshMobile/phone-sessions`），再 `create({workspaceId})`（不传 `cwd`） |
 | `session.archive` | 参数 `{sessionId,archived?}`（`archived` 缺省 `true`）；结果 `{sessionId,archived:boolean}`；网关校验会话可见性（不存在/无 cwd → `not_found`，`subagent` → `forbidden`），调用 `workspaceRegistry.archiveSession(sessionId)`（不传 `stopActivity`，活跃会话写入前抛 `WorkspaceActiveSessionError` → `conflict`，无副作用）/`unarchiveSession(sessionId)`，并返回 `archivedSessionIds` 中的最新状态；`WorkspaceUnknownSessionError` → `not_found`，registry 缺失/异常 → `internal`；审计只含哈希 id 与结果码 |
-| `session.history` | 参数 `{sessionId,beforeSeq?,limit?}`（limit 1..50，缺省 50）；结果 `{items,hasMore,nextCursor?}`：按 seq 升序、≤limit 项、不传图片字节；`nextCursor` 为下一页 `beforeSeq`（最旧返回项 seq），无更多为 `null` |
+| `session.history` | 参数 `{sessionId,beforeSeq?,limit?,includeSource?}`（limit 1..50，缺省 50；0.3.0 新增 `includeSource`，见 §3.1）；结果 `{items,hasMore,nextCursor?}`：按 seq 升序、≤limit 项、不传图片字节；`nextCursor` 为下一页 `beforeSeq`（最旧返回项 seq），无更多为 `null` |
 | `session.prompt` | 参数 `{sessionId,requestId,mode:"queue",content:[...]}`；**至少一段非空白文本或一张图片**；文本 ≤32KiB，图片 ≤4 张/单张 ≤4MiB/合计 ≤8MiB；结果 `{accepted:true,requestId,sessionId}` |
 | `session.await` | 参数 `{sessionId,afterSeq?,timeoutMs?}`（1..60000）；结果 `{status:"idle"\|"input-required"\|"timeout",state,items,truncated?}`；`state` 为不透明安全字符串；`truncated` 取 Host `output.truncated`（或条目裁剪） |
 | `voice.transcribe` | 参数 `{mediaType:"audio/wav",data,durationMs?}`；校验 RIFF/WAVE、PCM(1)、单声道、16kHz、16-bit、≤60s；结果 `{text,language?}` |
 | `attachments.get` | 参数 `{sessionId,attachmentRef,maxBytes?}`（**sessionId 必填**）；结果 `{attachmentRef,mediaType,data,size}`；网关仅在该 sessionId 内扫描助手消息引用（`attachmentScanMaxPages` 默认 40 页上限）后调用 `attachment({sessionId,attachment})`；`size`=base64 解码字节数，magic 必须匹配 |
-| 投影项 | message `{type,seq,role,time,text,requestId?,truncated?,interrupted?,attachments?,images?}`；`requestId` 仅在 Host rpcId 为 16B base64url 时保留；`interrupted` 取 assistant `data.interrupted === true` 直通；attachments/images 上限 4；单图 size >4MiB 时省略 size；turn_end reason 仅 `completed/failed/cancelled/interrupted` |
+| 投影项 | message `{type,seq,role,time,text,requestId?,source?,truncated?,interrupted?,attachments?,images?}`；`requestId` 仅在 Host rpcId 为 16B base64url 时保留；`source` 仅用户消息、仅当请求带 `includeSource` 时下发（见 §3.1）；`interrupted` 取 assistant `data.interrupted === true` 直通；attachments/images 上限 4；单图 size >4MiB 时省略 size；turn_end reason 仅 `completed/failed/cancelled/interrupted` |
 | 错误对象 | `{code,message,retryable,retryAfterMs?}`；`message` 取协议固定目录；`retryable` 除 `conflict` 外取目录默认；`conflict` 允许按实例为 true（`session/agent-busy`/`writer-held`/在途 prompt）；`retryAfterMs` 为合法正整数（1..24h）时透传 |
 | 响应封装 | E2E 传输层包装为协议内层 `{v:1,id,kind:"res",ok,result\|error,ts}`；错误 `message` 强制取协议固定目录 |
 
@@ -64,6 +64,32 @@
 - `session.create`：首次调用懒 ensure 手机端 Workspace（目录 `mkdir -p`；优先复用同 canonical path，其次复用 title=`手机端`，否则 `create(path, title)`；每网关实例缓存一个 Promise，失败不缓存）；成功后 `sessionController.create({workspaceId})`，不传 `cwd`。`workspaceRegistry` 缺失/ensure 失败返回 `internal`，不影响 PC 会话。
 - `session.archive`：新业务方法。`{sessionId,archived?}` → `{sessionId,archived}`；调用 `workspaceRegistry.archiveSession/unarchiveSession`，不传 `stopActivity`（不停止会话，活跃时 DSH 写入前拒绝）；错误映射见上表；审计沿用固定字段（`action:"session.archive"`，`sessionId` 哈希，result=ok/错误码）。
 - 本轮验证（2026-12-19）：网关 `npm run typecheck` exit 0、`npm test` **67/67**（基线 58，+9）、`npm run build` exit 0；protocol test **75/75**（基线 73，+2）、typecheck/build exit 0（借用网关 devDependencies 与 `--typeRoots`）。本轮未重启/未发布。
+
+## 3.1 消息来源标记增量（0.3.0，2027-01-01，向后兼容）
+
+- `session.history` 请求新增可选 `includeSource?: true \| "1"`（workspaceScope 先例的 opt-in 口径）：接受布尔 `true` 或字符串 `"1"`（线缆层统一归一化为 `true`），其余任何值（含 `false` 在线缆层、数字/其它字符串）fail-closed 拒绝（E2E 层 `schema_invalid` → 线缆 `invalid_argument`；dispatcher 直连层同规则）。
+- **仅当请求显式带 `includeSource` 时**，投影的用户消息项追加 `source: "phone" \| "pc"`；不带参的请求（旧 0.4.3 APP 严格键集）响应形状逐字节不变——用户/助手/turn_end 项都绝不含 `source`。
+- `source` 判定规则：该用户消息的 Host `data.source.rpcId` 投影为 `requestId`（16B base64url 形状）后命中 sourceMap（requestId→deviceId，仅由手机链路 dispatcher.handlePrompt 写入并持久化）→ `phone`；未命中、无 rpcId 或 rpcId 非 16B 形状（合成注入/外部客户端）→ `pc`。**不做 DeviceStore 反查**：sourceMap 命中即手机来源（构造性证明），标签只是粗粒度 phone\|pc。
+- `source` 只出现在 `role:"user"` 的 message 项上；assistant/turn_end 项永远不带（线缆层校验 `source_user_only`/enum fail-closed）。`session.await`/`session.events` 推送路径不解析该参数，其条目不受影响（旧形状）。
+- 兼容性矩阵：旧 APP + 新网关（不带参）= 旧形状 ✓；0.4.4 APP + 新网关（带参）= 用户项带 `source` ✓；旧网关 + 0.4.4 APP = 网关 `assertAllowedKeys`/E2E 白名单拒收 `includeSource`（`invalid_argument`/`schema_invalid`），APP 需按版本探测降级为不带参（APP 侧职责，0.4.4 批次处理）。
+
+## 3.2 workspace v3 path 解析恢复（0.3.0 内增量，2027-01-01，向后兼容）
+
+- **背景**：Host `dsh-workspace` 0.4.0-rc.2 工作区记录 v3 删除 `path` 字段，主目录改由 `defaultEnvironmentId → environments.mainDirectory()` 派生（权威注册表 `registry.environments`，dsh-workspace `lib/index.js:386` → `mainDirectoryOf` `lib/index.js:303`；PC Web UI feed 的 `workspaceView` 同源投影，dsh-api-workspace-controller `lib/index.js:20-30`）。0.2.9 rev3 只做了 title-only 降级，导致 `session.list` wire 行 **从不携带 workspaceId/Title/Path**（旧下发条件要求非空 `workspace.path`）→ 手机 APP 会话全部落「未分组」。
+- **修复口径**（会话→workspace 归属照旧以 `workspaceRegistry.list()` 各项 `sessionIds` 为准；v3 实体 `sessionIds` getter 只依赖 header 索引，不依赖 path，手机 `create({workspaceId})` 即 attach，映射不受 v3 影响）：
+  1. 网关在构建 workspace 快照时经 `registry.environments.mainDirectory(defaultEnvironmentId)` 解析真实主目录（同步读取；字段缺失/store 不可达/抛错/非字符串一律降级为空，**不伪造路径**）；0.2.x 直接带 `path` 的视图仍优先使用原字段。
+  2. `isPhoneWorkspace` 与 `ensurePhoneWorkspace` 的路径复用恢复精确判定：优先 canonical path 比较（解析值），title=`手机端` 规则保持不变（与 ensure 同名复用一致）。
+  3. wire 下发规则放宽：请求显式带 `workspaceScope` 且会话有 workspace 归属时，**只要 workspaceId 合法即下发 `workspaceId` + `workspaceTitle`**（title 照旧 ≤256 UTF-8B 截断）；`workspacePath` 仅在解析出真实路径时下发（≤1024 UTF-8B、不含 NUL）。无归属/registry 不可用/超限仍整体省略。
+- **兼容性**：三个 workspace* 字段在 protocol schema（`packages/protocol` `validateSessionSummary`）与两端 APP（Harmony `Protocol.ets`、Android 同构）中各自独立可选，`workspaceId+Title` 无 `Path` 形状合法；旧 APP（不带 `workspaceScope`）形状逐字节不变；未带路径时 APP 分组退化为 id/title key（与 0.2.1 语义一致）。
+- **验证**：单测覆盖 v3 无 path（id+Title 下发、Path 省略）、v3 经 environments 解析（Path 恢复 + 改名手机端组按 path 判定）、environments 抛错降级、reader 提取/解析 helper 边界、ensure 路径复用（无 reader 回退 title/create）。
+
+## 3.3 会话列表最后活动时间增量（0.3.0，2027-01-01，向后兼容）
+
+- **背景/口径裁定（基线缺陷：列表「最后活动」与详情最新消息时间不一致）**：Host `updatedAt = max(header.createdAt, sessionListMetadata.lastPromptAt)`（dsh-api-session-controller `src/list.ts:279-281`），而 `lastPromptAt` 只折叠人工 `user/message`（dsh-session-query `src/list-metadata.ts:19-21`），**不含 assistant 消息时间**；详情页消息时间取消息事件 `event.time`。当会话最新一条是助手回复（时间晚于触发它的 prompt）时列表显示偏早。裁定：列表时间以「该会话最新消息」为准。
+- **修复形状**：`session.list` 请求新增可选 `lastMessageAt?: true \| "1"`（`includeSource` 同款 fail-closed opt-in 口径：布尔 `true` 或字符串 `"1"`，其余值一律 `invalid_argument`）。**仅当请求显式带参时**，行对象可追加 `lastMessageAt?: number`（epoch ms）= 该会话最新可投影消息（人工 user/message 或非空 assistant/message）的 `event.time`，取值经网关同源投影 `projectEvents` 计算（与 `session.history` 详情口径逐字段一致，空文本助手消息/合成注入不计入）。
+- **取值实现**：按会话从日志尾读消息对齐窗口（Host `events` `maxMessages=4`，窗口内无投影消息且有更早事件时以窗口最旧 `seq` 为 `beforeSeq` 最多回翻 3 页），单页扫描有软时间预算（2.5s/页请求）；扫描未命中（空白会话/窗口内只有合成或空消息）或单行读失败（列表与扫描间会话被删）→ 该行省略字段（APP 回退 `updatedAt`），绝不使整个列表失败。排序/分页口径不变（仍按 `summary.updatedAt`）。
+- **兼容性矩阵**：旧 APP + 新网关（不带参）= 行形状逐字节不变（`assertExactKeys` 通过）✓；0.4.4 APP + 新网关（带参）= 有消息的行带 `lastMessageAt`，APP 显示优先该字段、缺失回退 `updatedAt` ✓；旧网关 + 0.4.4 APP = 网关白名单拒收该参（`invalid_argument`），APP 单次降级去掉该参重试（其余参数保留），运行期记住不再发送 ✓。P2 通道行（`session.upsert`/StreamSessionSummary）本批不带该字段 → 回退 `updatedAt`（后续批次再对齐）。
+- **验证**：网关单测（`test/list-lastmessage.test.ts`）覆盖带参/不带参行形状、assistant 晚于 prompt 时取 assistant 时间、空白/合成消息省略、fail-closed 参数校验、回翻窗口、单行 events 失败降级。
 
 ## 4. 网关侧新增的协议外接口（供 relay/bridge 联调）
 

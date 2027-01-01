@@ -39,8 +39,9 @@ android {
         applicationId = "com.dshmobile.app"
         minSdk = 28
         targetSdk = 35
-        versionCode = 18
-        versionName = "0.4.3"
+        // 0.4.4 消息来源标记：vc18/0.4.3 → vc19/0.4.4（双端同批）；0.4.5 转版：vc19/0.4.4 → vc20/0.4.5
+        versionCode = 20
+        versionName = "0.4.5"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

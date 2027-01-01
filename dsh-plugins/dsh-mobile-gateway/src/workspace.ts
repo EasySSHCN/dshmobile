@@ -1,6 +1,10 @@
 import { mkdirSync, realpathSync } from 'node:fs'
 import path from 'node:path'
-import type { MobileWorkspace, MobileWorkspaceRegistryApi } from './types.js'
+import type {
+  MobileWorkspace,
+  MobileWorkspaceEnvironmentsApi,
+  MobileWorkspaceRegistryApi,
+} from './types.js'
 
 /** Display title of the Workspace that owns sessions created from the phone. */
 export const PHONE_WORKSPACE_TITLE = '手机端'
@@ -36,11 +40,59 @@ export function canonicalizeWorkspacePath(value: string | undefined): string {
   return process.platform === 'win32' ? resolved.toLowerCase() : resolved
 }
 
+/** Reads a workspace main directory from its environment id. Never throws. */
+export type WorkspaceMainDirectoryReader = (environmentId: string) => string
+
+/**
+ * Extracts the `environments.mainDirectory` reader from a registry without
+ * guessing: any absence/malformation yields `undefined` and callers degrade to
+ * no path resolution. The returned reader is bound to the store instance.
+ */
+export function readMainDirectoryReader(
+  registry: MobileWorkspaceRegistryApi | undefined | null,
+): WorkspaceMainDirectoryReader | undefined {
+  if (registry === undefined || registry === null) return undefined
+  const environments: unknown = (registry as { readonly environments?: unknown }).environments
+  if (typeof environments !== 'object' || environments === null) return undefined
+  const store = environments as Partial<MobileWorkspaceEnvironmentsApi>
+  const mainDirectory: unknown = store.mainDirectory
+  if (typeof mainDirectory !== 'function') return undefined
+  const bound = mainDirectory as (this: unknown, environmentId: string) => string
+  return (environmentId: string): string => bound.call(store, environmentId)
+}
+
+/**
+ * Resolves a workspace's main-directory path for comparison/wire use:
+ *  - 0.2.x views carry `path` directly (returned as-is);
+ *  - 0.4.0-rc.2 v3 records carry only `defaultEnvironmentId`, resolved through
+ *    the registry environments store (`environments.mainDirectory`), which is
+ *    the same projection the PC Web UI feed uses (dsh-api-workspace-controller
+ *    `workspaceView`). Absent field, unreachable store, thrown lookup, or a
+ *    non-string result degrades to `''` — the path is never fabricated.
+ */
+export function resolveWorkspacePath(
+  workspace: Pick<MobileWorkspace, 'path' | 'defaultEnvironmentId'>,
+  readMainDirectory?: WorkspaceMainDirectoryReader,
+): string {
+  if (typeof workspace.path === 'string' && workspace.path.length > 0) return workspace.path
+  const environmentId = workspace.defaultEnvironmentId
+  if (typeof environmentId !== 'string' || environmentId.length === 0 || readMainDirectory === undefined) return ''
+  try {
+    const resolved: unknown = readMainDirectory(environmentId)
+    return typeof resolved === 'string' && resolved.length > 0 ? resolved : ''
+  } catch {
+    return ''
+  }
+}
+
 /**
  * Whether a workspace is the phone Workspace. The canonical path of
  * `<cwd>/DshMobile/phone-sessions` is authoritative; a pre-existing workspace
  * already titled `手机端` is also treated as phone so `ensurePhoneWorkspace`
  * reuse and scope filtering never disagree about the same record.
+ *
+ * Callers feeding v3 records (no `path` field) resolve the path first via
+ * `resolveWorkspacePath` and pass it here, so path detection stays precise.
  */
 export function isPhoneWorkspace(
   workspace: Pick<MobileWorkspace, 'title' | 'path'>,
@@ -69,17 +121,20 @@ export function isPhoneWorkspace(
 export async function ensurePhoneWorkspace(
   registry: MobileWorkspaceRegistryApi,
   cwd: string,
+  readMainDirectory?: WorkspaceMainDirectoryReader,
 ): Promise<MobileWorkspace> {
   const target = phoneWorkspacePath(cwd)
   mkdirSync(target, { recursive: true })
   const canonicalTarget = canonicalizeWorkspacePath(target)
   const workspaces = registry.list()
-  // 0.4.0-rc.2: entities expose no path; path-based reuse only applies when
-  // a string path is present (0.2.x views), otherwise fall through to the
-  // title reuse and create fallback below.
+  // 0.4.0-rc.2: entities expose no path; reuse resolves it via the registry
+  // environments store when reachable (readMainDirectory), otherwise falls
+  // through to the title reuse and create fallback below.
   const byPath = workspaces.find(
-    workspace => typeof workspace.path === 'string'
-      && canonicalizeWorkspacePath(workspace.path) === canonicalTarget,
+    workspace => {
+      const resolved = resolveWorkspacePath(workspace, readMainDirectory)
+      return resolved.length > 0 && canonicalizeWorkspacePath(resolved) === canonicalTarget
+    },
   )
   if (byPath !== undefined) return byPath
   const byTitle = workspaces.find(workspace => workspace.title === PHONE_WORKSPACE_TITLE)

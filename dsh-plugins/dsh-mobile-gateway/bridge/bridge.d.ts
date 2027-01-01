@@ -46,6 +46,13 @@ export declare class Bridge {
     private lanListener?;
     private lanAdvertiseTimer?;
     private lanGeneration;
+    /**
+     * lan-flap 根修（2027-01-01）：当前已广播 lan_offer 材料签名（排序后的候选集 +
+     * 证书指纹）。gen 只在签名变化或无已认证直连时轮换；签名稳定期间重复广播同代
+     * offer 对手机幂等（同 gen 非更新、不触发直连重建），把「每 30s 一次重建」收敛
+     * 为「仅广播材料变化/直连丢失时重建」。
+     */
+    private lanAdvertiseSignature;
     private readonly iceAuthority;
     private readonly registryPersistence;
     /** 已按当前 gateway 实例回载过快照（同实例不重复水合；实例变更重置）。 */
@@ -64,7 +71,7 @@ export declare class Bridge {
     start(): Promise<void>;
     stop(): Promise<void>;
     /**
-     * Start the LAN direct-connection listener (design doc §5). The D-4 device
+     * Start the LAN direct-connection listener (design doc §5). The design-approved device
      * registry copy is fed from gateway device.register/revoke commands; the
      * gateway client provider rides the current authenticated relay session so
      * loopback forwarding is only possible while a gateway session exists.
@@ -72,8 +79,15 @@ export declare class Bridge {
     private startLanListener;
     /**
      * Broadcast one `t:"lan"` lan_offer frame per candidate IP over the relay
-     * signalling channel (D-3: relay whitelist +1; relay does not parse the
-     * payload). gen increments per tick; phone accepts only the newest gen.
+     * signalling channel (design-approved: relay whitelist +1; relay does not parse the
+     * payload). Phone accepts only the newest gen.
+     *
+     * lan-flap 根修（2027-01-01）：gen 不再随 tick 无条件递增。旧实现每 30s ++gen，
+     * 手机按「只认最新 gen」逐 tick 重建直连：任何一次 offer 未送达/手机侧刷新即出现
+     * ≤60s 无直连空窗（设备侧表现为「电脑端离线」），且 ICE 凭据随 gen 30s 轮换、
+     * 打洞映射面频繁作废。现仅当 ①广播材料变化（候选集/端口/证书指纹）或 ②当前无
+     * 已认证直连（连接丢失后的重拨触发）时轮换 gen；稳定期间重复广播同代 offer
+     * （同 gen/同 tokenHint/同凭据）对手机幂等。
      */
     private advertiseLanCandidates;
     /**
