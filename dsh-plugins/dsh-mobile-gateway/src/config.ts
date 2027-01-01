@@ -70,6 +70,8 @@ export interface ResolvedGatewayConfig {
   readonly maxAudioBytes: number
   readonly attachmentScanMaxPages: number
   readonly devicesFile: string
+  readonly sourceMapFile: string
+  readonly epochFile: string
   readonly hostKeyFile: string
   readonly adminTokenFile: string
   readonly pairingMaxAttempts: number
@@ -296,6 +298,14 @@ export function resolveConfig(config: GatewayConfig | undefined): ResolvedGatewa
   const devicesFile = typeof rawDevices === 'string' && rawDevices.trim() !== ''
     ? path.resolve(rawDevices)
     : path.join(dataDir, 'devices', `${safeFilePart(profileId)}.json`)
+  const rawSourceMap = config?.sourceMapFile
+  const sourceMapFile = typeof rawSourceMap === 'string' && rawSourceMap.trim() !== ''
+    ? path.resolve(rawSourceMap)
+    : path.join(dataDir, 'source-map', `${safeFilePart(profileId)}.json`)
+  const rawEpoch = config?.epochFile
+  const epochFile = typeof rawEpoch === 'string' && rawEpoch.trim() !== ''
+    ? path.resolve(rawEpoch)
+    : path.join(dataDir, 'epochs', `${safeFilePart(profileId)}.json`)
   const rawHostKey = config?.hostKeyFile
   const hostKeyFile = typeof rawHostKey === 'string' && rawHostKey.trim() !== ''
     ? path.resolve(rawHostKey)
@@ -366,6 +376,8 @@ export function resolveConfig(config: GatewayConfig | undefined): ResolvedGatewa
     maxAudioBytes,
     attachmentScanMaxPages,
     devicesFile,
+    sourceMapFile,
+    epochFile,
     hostKeyFile,
     adminTokenFile,
     pairingMaxAttempts,

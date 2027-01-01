@@ -60,9 +60,16 @@ export interface LanOfferPayload {
     relatedAddr?: string;
     ice_ufrag?: string;
     ice_pwd?: string;
+    /** P1 LAN-PIN：LAN 监听自签证书 DER 的 SHA-256 小写 hex 64（手机侧 TOFU + TLS pin 信任锚）。 */
+    lanCertFp?: string;
 }
+/**
+ * 规范化/校验 lanCertFp：去冒号/空格、转小写，必须恰为 64 hex；非法返回 ''。
+ * 与手机侧 LanTransportLogic.isValidLanCertFp / normalizeHostFingerprint 同语义。
+ */
+export declare function normalizeLanCertFp(value: unknown): string;
 /** Build one `t:"lan"` lan_offer signalling frame (JSON object; caller stringifies). */
-export declare function buildLanOfferFrame(base: Omit<LanCandidate, 'gen' | 'tokenHint' | 'ttlMs'>, gen: number, tokenHint: string): LanOfferFrame;
+export declare function buildLanOfferFrame(base: Omit<LanCandidate, 'gen' | 'tokenHint' | 'ttlMs'>, gen: number, tokenHint: string, lanCertFp?: string): LanOfferFrame;
 /**
  * R9-04 方案 D：校验 relay 在 bridge.welcome 中回传的 observedPublicIp。
  * 只接受合法 IP 字面量；拒绝未指定/回环/链路本地/组播地址（这些不可能是公网可达候选）。

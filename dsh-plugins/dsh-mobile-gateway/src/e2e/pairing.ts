@@ -496,6 +496,8 @@ export type PairDeviceHello = {
   deviceEphPub: string
   deviceName: string
   clientNonce: string
+  /** Optional phone-authoritative fast-pairing flag (reserved for phone 0.4.2+; older senders omit it). */
+  fastPairing?: boolean
 }
 
 export type PairHostHello = {
@@ -520,6 +522,8 @@ export type PairDeviceConfirm = {
   pairingId: string
   deviceProof: string
   confirmOrder?: 'any'
+  /** Optional phone-authoritative fast-pairing flag (reserved for phone 0.4.2+). */
+  fastPairing?: boolean
 }
 
 export type PairConfirmPolicy = {
@@ -609,7 +613,7 @@ export type HsHostFinish = {
 
 function parsePairDeviceHello(value: unknown): PairDeviceHello {
   const obj = expectObject(value, 'pair.device_hello')
-  expectKeys(obj, 'pair.device_hello', ['v', 't', 'step', 'suite', 'pairingId', 'deviceStaticPub', 'deviceEphPub', 'deviceName', 'clientNonce'])
+  expectKeys(obj, 'pair.device_hello', ['v', 't', 'step', 'suite', 'pairingId', 'deviceStaticPub', 'deviceEphPub', 'deviceName', 'clientNonce'], ['fastPairing'])
   expectVersionOne(obj.v, 'pair.device_hello.v')
   expectLiteral(obj.t, 'pair.device_hello.t', 'pair')
   expectLiteral(obj.step, 'pair.device_hello.step', 'device_hello')
@@ -649,7 +653,7 @@ function parsePairHostHello(value: unknown): PairHostHello {
 
 function parsePairDeviceConfirm(value: unknown): PairDeviceConfirm {
   const obj = expectObject(value, 'pair.device_confirm')
-  expectKeys(obj, 'pair.device_confirm', ['v', 't', 'step', 'suite', 'pairingId', 'deviceProof'], ['confirmOrder'])
+  expectKeys(obj, 'pair.device_confirm', ['v', 't', 'step', 'suite', 'pairingId', 'deviceProof'], ['confirmOrder', 'fastPairing'])
   expectVersionOne(obj.v, 'pair.device_confirm.v')
   expectLiteral(obj.t, 'pair.device_confirm.t', 'pair')
   expectLiteral(obj.step, 'pair.device_confirm.step', 'device_confirm')
@@ -825,6 +829,13 @@ type HostOfferState = {
   /** A1 local confirmation gate: SAS stays in memory until the PC operator confirms. */
   requireLocalSasConfirm?: boolean
   localSasConfirmed?: boolean
+  /**
+   * Fast-pairing branch (0.2.6): the invite was created with fastPairing=true.
+   * The PC confirmation wait is skipped entirely: the phone's device_confirm
+   * finalizes the pairing (legacy auto-confirm chain). A display-only card may
+   * still be issued (status page, never a confirm gate).
+   */
+  fastPairing?: boolean
   /** Order-agnostic confirmation state (DSMP1-03). */
   phoneConfirmed?: boolean
   peerOrderAgnostic?: boolean
@@ -839,6 +850,8 @@ export type PairingOfferStatus = {
   readonly state: HostPairingPhase
   readonly expiresAtMs: number
   readonly requireLocalSasConfirm: boolean
+  /** 0.2.6: invite created with fastPairing=true (display-only card, no PC confirm gate). */
+  readonly fastPairing: boolean
   readonly localSasConfirmed: boolean
   readonly phoneConfirmed: boolean
   readonly peerOrderAgnostic: boolean
@@ -1000,7 +1013,7 @@ export class PairingHost {
     this.pakePendingTimeoutMs = options.pakePendingTimeoutMs ?? 30_000
   }
 
-  createQrOffer(input: { relay: string; requireLocalSasConfirm?: boolean }): PairingHostCreateResult {
+  createQrOffer(input: { relay: string; requireLocalSasConfirm?: boolean; fastPairing?: boolean }): PairingHostCreateResult {
     this.prune()
     const nowMs = this.now()
     const expiresAtMs = nowMs + this.ttlMs
@@ -1024,6 +1037,7 @@ export class PairingHost {
     }
     const offerSecret = Buffer.from(offerRaw)
     const requireLocalSasConfirm = input.requireLocalSasConfirm === true
+    const fastPairing = input.fastPairing === true
     const qr: QrPayload = {
       v: 1,
       relay: input.relay,
@@ -1044,6 +1058,7 @@ export class PairingHost {
       state: 'offered',
       attempts: 0,
       requireLocalSasConfirm,
+      fastPairing,
       localSasConfirmed: false,
     })
     return { qr, qrText, expiresAtMs }
@@ -1059,6 +1074,7 @@ export class PairingHost {
     replace?: boolean
     ttlMs?: number
     requireLocalSasConfirm?: boolean
+    fastPairing?: boolean
   }): PairingPinCreateResult {
     this.prune()
     const replace = input.replace !== false
@@ -1120,6 +1136,7 @@ export class PairingHost {
       mhf: { name: 'scrypt', N: 16384, r: 8, p: 1, dkLen: 80 },
     }
     const requireLocalSasConfirm = input.requireLocalSasConfirm === true
+    const fastPairing = input.fastPairing === true
     const qr: PakeQrPayloadV2 = {
       v: 2,
       mode: 'pake',
@@ -1152,6 +1169,7 @@ export class PairingHost {
       attempts: 0,
       pake: { salt, idP, idV, w0, L, context },
       requireLocalSasConfirm,
+      fastPairing,
       localSasConfirmed: false,
     })
     return { qr, qrText, expiresAtMs, code, embedCode, pairingId }
@@ -1180,13 +1198,16 @@ export class PairingHost {
       state: offer.state,
       expiresAtMs: offer.expiresAtMs,
       requireLocalSasConfirm,
+      fastPairing: offer.fastPairing === true,
       localSasConfirmed: offer.localSasConfirmed === true,
       phoneConfirmed: offer.phoneConfirmed === true,
       peerOrderAgnostic: offer.peerOrderAgnostic === true,
       legacyPhoneBlocked: offer.legacyPhoneBlocked === true,
       confirmDeadlineAtMs: offer.confirmDeadlineAtMs ?? null,
       cancelReason: offer.cancelReason ?? null,
-      sas: requireLocalSasConfirm && sasReady && offer.sas !== undefined ? offer.sas : null,
+      // Fast-pairing display cards read the SAS too (display-only; the card
+      // page never confirms and cardStatus masks it back to null).
+      sas: (requireLocalSasConfirm || offer.fastPairing === true) && sasReady && offer.sas !== undefined ? offer.sas : null,
     }
   }
 
@@ -1197,6 +1218,7 @@ export class PairingHost {
     if (!this.isTerminal(offer.state)) {
       if (this.now() >= offer.expiresAtMs
         || (offer.requireLocalSasConfirm === true
+          && offer.fastPairing !== true
           && offer.confirmDeadlineAtMs !== undefined
           && this.now() >= offer.confirmDeadlineAtMs
           && !(offer.phoneConfirmed === true && offer.localSasConfirmed === true))) {
@@ -1327,6 +1349,7 @@ export class PairingHost {
     if (offer.state === 'canceled') throw new E2EError('pairing_state', { field: 'pairingId', rule: 'canceled' })
     if (offer.state === 'expired' || this.now() >= offer.expiresAtMs
       || (offer.requireLocalSasConfirm === true
+        && offer.fastPairing !== true
         && offer.confirmDeadlineAtMs !== undefined
         && this.now() >= offer.confirmDeadlineAtMs
         && !(offer.phoneConfirmed === true && offer.localSasConfirmed === true))) {
@@ -1512,6 +1535,9 @@ export class PairingHost {
     offer.hostHello = message
     offer.transcript = transcript
     offer.keys = keys
+    // 0.2.6: the phone-authoritative fastPairing flag (phone 0.4.2+) switches
+    // the offer to the zero-click branch regardless of the PC-side pre-marker.
+    if (msg.fastPairing === true) offer.fastPairing = true
     // A1: expose the derived SAS to the local PC card before device_confirm.
     offer.sas = keys.sas
     offer.phoneConfirmed = false
@@ -1536,8 +1562,11 @@ export class PairingHost {
       && offer.state !== 'sas_confirmed') {
       throw new E2EError('pairing_state', { field: 'step', rule: 'expected_device_confirm' })
     }
+    // 0.2.6: phone-authoritative fastPairing flag switches to the zero-click branch.
+    if (msg.fastPairing === true) offer.fastPairing = true
     if (offer.requireLocalSasConfirm === true
       && offer.localSasConfirmed !== true
+      && offer.fastPairing !== true
       && msg.confirmOrder !== 'any') {
       offer.legacyPhoneBlocked = true
       throw new E2EError('pairing_sas_not_confirmed', { field: 'pairingId', rule: 'local_confirm' })
@@ -1629,6 +1658,7 @@ export class PairingHost {
   finish(pairingId: string): PairingHostFinishResult {
     const offer = this.liveOffer(pairingId)
     if (offer.requireLocalSasConfirm === true
+      && offer.fastPairing !== true
       && !(offer.phoneConfirmed === true && offer.localSasConfirmed === true)) {
       throw new E2EError('pairing_sas_not_confirmed', { field: 'state', rule: 'both_sides' })
     }

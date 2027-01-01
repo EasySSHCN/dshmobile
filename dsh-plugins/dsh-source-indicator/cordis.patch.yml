@@ -1,0 +1,5 @@
+- insert:
+    - id: dsh-source-indicator
+      name: 'dsh-source-indicator'
+      config:
+        enabled: true

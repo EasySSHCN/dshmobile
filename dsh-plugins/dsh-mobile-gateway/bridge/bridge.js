@@ -5,12 +5,13 @@ import { createBridgeLogger, stdoutLogSink } from './logger.js';
 import { discoverGateway } from './discovery.js';
 import { GatewayHttpClient } from './gateway.js';
 import { loadOrGenerateLanCertificate } from './lan-cert.js';
-import { buildLanOfferFrame, buildObservedSrflxCandidate, buildSrflxLanCandidate, enumerateLanCandidates, parseObservedPublicIp, } from './lan-offer.js';
+import { buildLanOfferFrame, buildObservedSrflxCandidate, buildSrflxLanCandidate, enumerateLanCandidates, normalizeLanCertFp, parseObservedPublicIp, } from './lan-offer.js';
 import { IceCredentialAuthority } from './holepunch.js';
 import { HolepunchProbeServer } from './holepunch-probe.js';
 import {} from './stun-client.js';
 import { LanListener } from './lan-listener.js';
 import { RegistryPersistence } from './registry-store.js';
+import { buildDeviceSessionErrorFrame, firstMappedSessionError, } from './session-errors.js';
 import { BoundedFrameQueue } from './queue.js';
 import { NativeSystemProbe } from './system.js';
 import { parseJsonObject, safeId, safeToken, } from './types.js';
@@ -101,10 +102,14 @@ export class Bridge {
     lanAdvertiseTimer;
     lanGeneration = 0;
     iceAuthority;
-    // --- A 根修（2026-12-23 裁定）：注册表落盘持久化 ---
+    // --- A 根修（2026-12-23 裁定）：D-4 注册表落盘持久化 ---
     registryPersistence;
     /** 已按当前 gateway 实例回载过快照（同实例不重复水合；实例变更重置）。 */
     registryHydratedFor = '';
+    /** I-01：本 gateway 变更周期是否已向已认证 LAN 连接发过 gateway_restarted（401 与 identity change 并发时幂等）。 */
+    gatewayRestartNotified = false;
+    /** I-01 M-1：gateway_restarted 通知周期号；连接按 epoch 去重，新认证连接在下一周期/当前周期补发。 */
+    gatewayRestartEpoch = 0;
     constructor(config = {}, deps = {}) {
         this.config = resolveBridgeConfig(config);
         this.log = createBridgeLogger(deps.log ?? stdoutLogSink);
@@ -176,7 +181,7 @@ export class Bridge {
             await this.holepunchProbe.stop();
     }
     /**
-     * Start the LAN direct-connection listener (design doc §5). The device
+     * Start the LAN direct-connection listener (design doc §5). The D-4 device
      * registry copy is fed from gateway device.register/revoke commands; the
      * gateway client provider rides the current authenticated relay session so
      * loopback forwarding is only possible while a gateway session exists.
@@ -190,10 +195,21 @@ export class Bridge {
             idleTimeoutMs: this.config.lanIdleTimeoutMs,
             log: (entry) => this.log(entry),
             now: this.now,
+            sessionErrorCodesEnable: this.config.sessionErrorCodesEnable,
         }, {
             gatewayProvider: () => (this.activeSession?.authenticated === true && !this.activeSession.ended
                 ? this.activeSession.gateway
                 : undefined),
+            onGatewayUnauthorized: () => {
+                const session = this.activeSession;
+                if (session !== undefined && !session.ended) {
+                    void this.handleGatewayUnauthorized(session);
+                }
+                else if (this.lastGatewayIdentity !== undefined) {
+                    this.notifyGatewayRestarted();
+                }
+            },
+            currentGatewayRestartEpoch: () => this.gatewayRestartEpoch,
         });
         await listener.start();
         this.lanListener = listener;
@@ -203,7 +219,7 @@ export class Bridge {
     }
     /**
      * Broadcast one `t:"lan"` lan_offer frame per candidate IP over the relay
-     * signalling channel (relay whitelist +1; relay does not parse the
+     * signalling channel (D-3: relay whitelist +1; relay does not parse the
      * payload). gen increments per tick; phone accepts only the newest gen.
      */
     advertiseLanCandidates() {
@@ -211,7 +227,7 @@ export class Bridge {
         const lan = this.lanListener;
         if (!this.online || session === undefined || lan === undefined || session.ended)
             return;
-        // B 热修（2026-12-22 裁定）：注册表为空（bridge 重启后 gateway 未
+        // B 热修（2026-12-22 裁决）：LAN 注册表为空（bridge 重启后 gateway 未
         // 下发 device.register）时不下发 lan_offer——手机收到 offer 去连一个注定
         // 1008 拒绝的监听器，直连反而劣化 RELAY 态。空表期间手机自然走 RELAY；
         // registry 一旦水合（device.register 命令同步），下一个 tick 恢复广播。
@@ -229,8 +245,14 @@ export class Bridge {
             this.log({ event: 'lan', result: 'no_candidates' });
             return;
         }
+        // P1 LAN-PIN：lan_offer 必须携带 LAN 证书指纹；缺失/非法时不下发候选（手机侧无法 pin → fail-closed）。
+        const lanCertFp = normalizeLanCertFp(lan.certificateFingerprint);
+        if (lanCertFp.length === 0) {
+            this.log({ event: 'lan', result: 'lan_cert_fp_invalid', reason: 'lan_offer_skipped' });
+            return;
+        }
         for (const base of candidates) {
-            const frame = JSON.stringify(buildLanOfferFrame(base, gen, tokenHint));
+            const frame = JSON.stringify(buildLanOfferFrame(base, gen, tokenHint, lanCertFp));
             this.sendRawRelayFrame(session, frame, `lan:${base.addr}`);
         }
         this.log({ event: 'lan', result: 'advertised', routeId: `lan:gen${String(gen)}:n${String(candidates.length)}` });
@@ -238,12 +260,12 @@ export class Bridge {
         // 并行广播（host 候选并存，LAN 直连零回归）。缺 observedPublicIp / 未开映射开关
         // → 不广告 srflx，静默回退 RELAY 如实呈现。
         if (this.config.portMappingEnable) {
-            this.advertiseObservedSrflxCandidate(session, gen, tokenHint, iceCredentials, candidates[0].addr);
+            this.advertiseObservedSrflxCandidate(session, gen, tokenHint, iceCredentials, candidates[0].addr, lanCertFp);
         }
         else if (this.config.holepunchEnable && this.config.stunHost !== '') {
             // 旧 UDP STUN 探测面（方案 D 未启用映射开关时保留原行为；测试/兼容用）。
             // 探测异步且不阻塞 host 广播；失败静默落 relay（仅诊断日志）。
-            void this.advertiseSrflxCandidate(session, gen, tokenHint, iceCredentials, candidates[0].addr);
+            void this.advertiseSrflxCandidate(session, gen, tokenHint, iceCredentials, candidates[0].addr, lanCertFp);
         }
     }
     /**
@@ -251,7 +273,7 @@ export class Bridge {
      * 候选（公网 IP + 62308，priority 低于 host）并广播进 lan_offer。
      * 守卫：只在当前已认证会话/generation 上广告；缺观测值或未开端口映射开关时不广告。
      */
-    advertiseObservedSrflxCandidate(session, gen, tokenHint, iceCredentials, baseAddr) {
+    advertiseObservedSrflxCandidate(session, gen, tokenHint, iceCredentials, baseAddr, lanCertFp) {
         const observed = session.observedPublicIp;
         if (observed === undefined) {
             this.log({ event: 'srflx', result: 'no_observed_public_ip', reason: 'srflx_skipped' });
@@ -266,11 +288,11 @@ export class Bridge {
             this.log({ event: 'srflx', result: 'candidate_rejected' });
             return;
         }
-        const frame = JSON.stringify(buildLanOfferFrame(base, gen, tokenHint));
+        const frame = JSON.stringify(buildLanOfferFrame(base, gen, tokenHint, lanCertFp));
         this.sendRawRelayFrame(session, frame, `lan:srflx:gen${String(gen)}`);
         this.log({ event: 'srflx', result: 'srflx_advertised', routeId: `lan:gen${String(gen)}:srflx` });
     }
-    async advertiseSrflxCandidate(session, gen, tokenHint, iceCredentials, baseAddr) {
+    async advertiseSrflxCandidate(session, gen, tokenHint, iceCredentials, baseAddr, lanCertFp) {
         if (this.holepunchProbe === undefined)
             return;
         // 探测面幂等启动；常驻 socket 每 tick 复探测 = NAT 映射 keepalive，
@@ -291,7 +313,7 @@ export class Bridge {
             this.log({ event: 'stun', result: 'candidate_rejected' });
             return;
         }
-        const frame = JSON.stringify(buildLanOfferFrame(base, gen, tokenHint));
+        const frame = JSON.stringify(buildLanOfferFrame(base, gen, tokenHint, lanCertFp));
         this.sendRawRelayFrame(session, frame, `lan:srflx:${probe.mapped.addr}`);
         this.log({ event: 'stun', result: 'srflx_advertised', routeId: `lan:gen${String(gen)}:srflx` });
     }
@@ -359,13 +381,14 @@ export class Bridge {
                 || previous.bridgeToken !== next.bridgeToken)) {
             this.pendingControls.clear();
             this.completedCommands.clear();
-            // The LAN registry copy is per-gateway-instance state too.
+            // The D-4 LAN registry copy is per-gateway-instance state too.
             this.lanListener?.clearRegistry();
             // A 根修：gateway 实例变更 → 注册表快照作废（跨实例不回载——新实例的注册表
             // 语义不同源；gateway 重启本身即全量重配对场景）。
             this.registryPersistence?.clear();
             this.registryHydratedFor = '';
             this.log({ event: 'control', result: 'gateway_changed_reset' });
+            this.notifyGatewayRestarted();
         }
         this.lastGatewayIdentity = next;
         // A 根修：同 gateway 实例首次发现时回载注册表快照（bridge 重启自动恢复——
@@ -378,6 +401,148 @@ export class Bridge {
                 this.log({ event: 'control', result: 'registry_hydrated', routeId: `gw:${shortHash(next.instanceId)}` });
             }
         }
+    }
+    /**
+     * I-01：同一次 gateway 变更周期只向已认证 LAN 连接通知一次 gateway_restarted。
+     * 401/403 与 discovery identity change 并发到达时共享该布尔闸门；新会话
+     * online 后清零，供下一次真实重建再通知。通知之后新认证的 LAN 连接不补发
+     * （其首次设备域帧由 gateway 的 session_absent/rekey_required 显式码覆盖）。
+     */
+    notifyGatewayRestarted() {
+        if (!this.config.sessionErrorCodesEnable)
+            return;
+        if (this.gatewayRestartNotified)
+            return;
+        this.gatewayRestartNotified = true;
+        const epoch = ++this.gatewayRestartEpoch;
+        const sent = this.lanListener?.notifyGatewayRestarted(epoch) ?? 0;
+        if (sent > 0) {
+            this.log({ event: 'lan', result: 'gateway_restarted_notified', routeId: `n${String(sent)}` });
+        }
+    }
+    /** I-01：gateway HTTP unauthorized → 通知已认证 LAN 连接、显式处理在途/排队帧并发起会话重建。 */
+    async handleGatewayUnauthorized(session, inFlight) {
+        if (!this.config.sessionErrorCodesEnable) {
+            // 开关关闭：保持旧行为（同步 endSession；不挂起等待写回调）。
+            this.endSession(session, 'gateway_restarted');
+            return;
+        }
+        this.notifyGatewayRestarted();
+        await this.failQueuedFramesOnGatewayRestart(session, inFlight);
+        this.endSession(session, 'gateway_restarted');
+    }
+    /**
+     * I-01/F-2：401/403 时在途帧与队列中的设备域帧不静默丢失：逐设备一次性显式
+     * 发送 gateway_restarted（仅 d: 且非 pairing），随后清空队列。旧 E2E 密文不
+     * 跨 gateway 重启重放（重握手后由设备重新发起）；pair/无路由帧不获三码。
+     */
+    async failQueuedFramesOnGatewayRestart(session, inFlight) {
+        if (!this.config.sessionErrorCodesEnable)
+            return;
+        const routes = new Set();
+        const collect = (item) => {
+            if (item.pairingId !== undefined)
+                return;
+            const routeId = item.routeId;
+            if (routeId === undefined || !routeId.startsWith('d:'))
+                return;
+            if (!safeId(routeId.slice(2)))
+                return;
+            routes.add(routeId);
+        };
+        // F-2 并发：发送错误期间 session 尚未 ended，新 relay 帧可能到达；期间新 d: 帧
+        // 被 onRelayMessage 记入 restartLateRoutes，且 loop 在每次 await 发送后继续排空
+        // 队列/inFlight，直到稳定为空，避免“发错误期间新入队帧”被 endSession 后静默丢弃。
+        session.gatewayRestartDraining = true;
+        let pendingInFlight = inFlight;
+        for (;;) {
+            // ack/poll/discovery 先触发 unauthorized 时没有 queueWorker 的 item 参数，
+            // 必须共享读取 session.inFlight，才能把在途设备帧一并显式失败。
+            const live = session.inFlight;
+            if (live !== undefined)
+                collect(live);
+            session.inFlight = undefined;
+            if (pendingInFlight !== undefined) {
+                collect(pendingInFlight);
+                pendingInFlight = undefined;
+            }
+            for (const late of session.restartLateRoutes) {
+                if (late.startsWith('d:') && safeId(late.slice(2)))
+                    routes.add(late);
+            }
+            session.restartLateRoutes.clear();
+            for (;;) {
+                const next = session.queue.dequeue(this.now());
+                if (next === undefined)
+                    break;
+                collect(next);
+            }
+            for (const routeId of routes) {
+                if (session.restartErrorRoutes.has(routeId))
+                    continue;
+                session.restartErrorRoutes.add(routeId);
+                await this.sendRelayDeviceSessionError(session, routeId, 'gateway_restarted');
+            }
+            if (session.queue.size === 0
+                && session.restartLateRoutes.size === 0
+                && session.inFlight === undefined) {
+                break;
+            }
+        }
+    }
+    /**
+     * I-01：发送 bridge.route(d:) 内层固定三码 error，并等待写回调后再终结会话。
+     * 日志使用固定 routeId:'session_error'，不输出 deviceId/routeId 明文。
+     */
+    sendRelayDeviceSessionError(session, routeId, code) {
+        const ws = session.ws;
+        if (ws === undefined || ws.readyState !== WebSocket.OPEN)
+            return Promise.resolve();
+        const inner = JSON.stringify(buildDeviceSessionErrorFrame(code));
+        const wrapper = JSON.stringify({ v: 1, t: 'bridge.route', to: routeId, frame: inner });
+        const bytes = Buffer.byteLength(wrapper, 'utf8');
+        if (bytes > this.config.maxFrameBytes)
+            return Promise.resolve();
+        return new Promise((resolve) => {
+            let settled = false;
+            const finish = () => {
+                if (settled)
+                    return;
+                settled = true;
+                resolve();
+            };
+            try {
+                ws.send(wrapper, (error) => {
+                    if (!error) {
+                        this.log({ event: 'forward', result: 'error_frame', connectionId: session.connectionId, routeId: 'session_error', bytes });
+                    }
+                    finish();
+                });
+            }
+            catch {
+                finish();
+                return;
+            }
+            const timer = setTimeout(finish, 100);
+            timer.unref();
+        });
+    }
+    /** I-01：把该排队帧对应的 gateway 三码错误通过 relay（bridge.route → 内层 t:"error"）发回设备。 */
+    async sendQueuedSessionError(session, item, errors) {
+        if (!this.config.sessionErrorCodesEnable)
+            return;
+        if (item.pairingId !== undefined)
+            return;
+        const routeId = item.routeId;
+        if (routeId === undefined || !routeId.startsWith('d:'))
+            return;
+        if (!safeId(routeId.slice(2)))
+            return;
+        const code = firstMappedSessionError(errors);
+        if (code === undefined)
+            return;
+        // 使用统一 error 发送器：日志固定 session_error，不把 deviceId 写入 forward 日志。
+        await this.sendRelayDeviceSessionError(session, routeId, code);
     }
     /** A 根修：device.register/revoke 水合后原子落盘快照（失败仅日志，不影响信令主链）。 */
     persistRegistrySnapshot() {
@@ -436,6 +601,10 @@ export class Bridge {
             watchdogBusy: false,
             polling: false,
             controlBusy: false,
+            restartErrorRoutes: new Set(),
+            inFlight: undefined,
+            gatewayRestartDraining: false,
+            restartLateRoutes: new Set(),
         };
     }
     async runSession(discovered) {
@@ -451,6 +620,7 @@ export class Bridge {
         }
         this.startSessionTimers(session);
         this.log({ event: 'session', result: 'online', connectionId: session.connectionId });
+        this.gatewayRestartNotified = false;
         void this.queueWorker(session).catch(() => {
             this.log({ event: 'worker', result: 'error', connectionId: session.connectionId });
             this.endSession(session, 'worker_error');
@@ -651,6 +821,15 @@ export class Bridge {
         }
         if (obj.t === 'e2e' || obj.t === 'pair' || obj.t === 'hs' || obj.t === 'ctrl') {
             const meta = routeInfoFromObject(obj);
+            if (session.gatewayRestartDraining) {
+                // I-01 F-2 并发窗口：错误发送期间新到的设备域帧不直接进（可能随后被丢弃的）队列；
+                // 记录路由交由 failQueuedFramesOnGatewayRestart 的排空循环统一补发一次 gateway_restarted。
+                if (meta.routingId !== undefined && meta.routingId.startsWith('d:') && safeId(meta.routingId.slice(2))) {
+                    session.restartLateRoutes.add(meta.routingId);
+                }
+                this.log({ event: 'relay_frame', result: 'gateway_restart_draining', connectionId: session.connectionId, bytes: raw.length });
+                return;
+            }
             const enqueued = session.queue.enqueue(raw, {
                 ...(meta.pairingId === undefined ? {} : { pairingId: meta.pairingId }),
                 ...(meta.routingId === undefined ? {} : { routeId: meta.routingId }),
@@ -861,7 +1040,7 @@ export class Bridge {
             }
             else if (result.reason === 'unauthorized') {
                 pending.nextAckAttemptAt = this.now() + this.config.controlRetryMs;
-                this.endSession(session, 'gateway_restarted');
+                await this.handleGatewayUnauthorized(session);
             }
             else {
                 pending.nextAckAttemptAt = this.now() + this.config.controlRetryMs;
@@ -887,7 +1066,7 @@ export class Bridge {
                 return;
             if (!result.ok) {
                 if (result.reason === 'unauthorized') {
-                    this.endSession(session, 'gateway_restarted');
+                    await this.handleGatewayUnauthorized(session);
                 }
                 else {
                     this.log({ event: 'commands', result: result.reason ?? 'error', connectionId: session.connectionId });
@@ -898,7 +1077,7 @@ export class Bridge {
                 if (this.completedCommands.has(command.seq) || this.pendingControls.has(command.seq))
                     continue;
                 this.addPending(command);
-                // keep the LAN device registry hash copy in sync from the same
+                // D-4: keep the LAN device registry hash copy in sync from the same
                 // gateway-issued commands that drive relay device.register/revoke.
                 const applied = this.lanListener?.applyCommand(command);
                 // A 根修：注册表变化即落盘（bridge 重启后可回载；pair.offer 等命令不触发）。
@@ -947,7 +1126,7 @@ export class Bridge {
                 || result.instance.pid !== current.pid
                 || result.instance.bridgeToken !== current.bridgeToken) {
                 this.log({ event: 'discovery', result: 'changed', connectionId: session.connectionId });
-                this.endSession(session, 'gateway_restarted');
+                await this.handleGatewayUnauthorized(session);
             }
         }
         finally {
@@ -1039,16 +1218,24 @@ export class Bridge {
         this.sendRawRelayFrame(session, wrapper, logRouteId);
     }
     async queueWorker(session) {
-        while (!session.ended) {
+        while (!session.ended && !session.gatewayRestartDraining) {
             const item = session.queue.dequeue(this.now());
             if (item === undefined) {
                 await this.waitForQueue(session, 50);
                 continue;
             }
-            const result = await session.gateway.transport(item.raw, {
-                connectionId: session.connectionId,
-            });
-            if (session.ended)
+            session.inFlight = item;
+            let result;
+            try {
+                result = await session.gateway.transport(item.raw, {
+                    connectionId: session.connectionId,
+                });
+            }
+            finally {
+                if (session.inFlight === item)
+                    session.inFlight = undefined;
+            }
+            if (session.ended || session.gatewayRestartDraining)
                 break;
             if (result.ok) {
                 this.log({
@@ -1060,11 +1247,12 @@ export class Bridge {
                 });
                 for (const frame of result.frames)
                     this.sendGatewayFrame(session, frame, item);
+                await this.sendQueuedSessionError(session, item, result.errorDetails);
                 continue;
             }
             if (result.reason === 'unauthorized') {
                 this.log({ event: 'transport', result: 'unauthorized', connectionId: session.connectionId });
-                this.endSession(session, 'gateway_restarted');
+                await this.handleGatewayUnauthorized(session, item);
                 break;
             }
             if (result.reason === 'unavailable' || result.reason === 'invalid_response') {

@@ -11,7 +11,7 @@ export declare const LAN_HEARTBEAT_MISS_LIMIT = 2;
 /**
  * Relay token hash — byte-for-byte aligned with relay/src/crypto.ts
  * hashRelayToken (base64url(SHA-256("dsh-mobile/v1|relay-token|" || raw))).
- * Minimal registry copy (no SQLite, no relay imports).
+ * D-4 minimal copy (no SQLite, no relay imports).
  */
 export declare function hashRelayToken(token: string): {
     readonly ok: true;
@@ -20,7 +20,7 @@ export declare function hashRelayToken(token: string): {
     readonly ok: false;
 };
 export declare function safeEqualStrings(a: string, b: string): boolean;
-/** bridge-local copy of the relay device registry (deviceId -> tokenHash). */
+/** D-4: bridge-local copy of the relay device registry (deviceId -> tokenHash). */
 export declare class LanDeviceRegistry {
     private readonly devices;
     register(deviceId: string, tokenHash: string): void;
@@ -42,16 +42,22 @@ export interface LanListenerOptions {
     readonly heartbeatMissLimit?: number;
     readonly log?: BridgeLogSink;
     readonly now?: () => number;
+    /** I-01 显式三码开关（默认 false；关闭时保持旧行为）。 */
+    readonly sessionErrorCodesEnable?: boolean;
 }
 export interface LanListenerDeps {
     /** Current authenticated relay-session gateway client (loopback). */
     readonly gatewayProvider: () => GatewayHttpClient | undefined;
     /** Called when a device connection reaches the authenticated state. */
     readonly onDeviceAuthenticated?: (deviceId: string, connectionId: string) => void;
+    /** I-01: gateway HTTP unauthorized while forwarding an authenticated connection. */
+    readonly onGatewayUnauthorized?: () => void;
+    /** I-01 M-1：桥侧 gateway_restarted 通知周期号（新认证连接据此补发一次，不被全局闸门吞掉）。 */
+    readonly currentGatewayRestartEpoch?: () => number;
 }
 /**
  * LAN direct-connection listener. Owns one HTTPS+WebSocketServer; after
- * local authentication each connection is treated as "a device connection
+ * D-4 local authentication each connection is treated as "a device connection
  * from the relay" and forwarded byte-for-byte to the loopback gateway.
  */
 export declare class LanListener {
@@ -66,6 +72,7 @@ export declare class LanListener {
     private readonly log;
     private readonly now;
     private readonly deps;
+    private readonly sessionErrorCodesEnable;
     private readonly registry;
     private readonly connections;
     private httpsServer?;
@@ -74,22 +81,25 @@ export declare class LanListener {
     private idleTimer?;
     private stopping;
     private boundPort;
+    private tcpAcceptCount;
+    private tlsHandshakeOkCount;
+    private tlsHandshakeFailCount;
     constructor(options: LanListenerOptions, deps: LanListenerDeps);
     get port(): number;
-    /** Number of devices in the registry copy (advertise guard input). */
+    /** Number of devices in the D-4 registry copy (advertise guard input). */
     get deviceRegistrySize(): number;
     /** SHA-256 hex of the serving certificate DER (phone-side hostFp pin input). */
     get certificateFingerprint(): string;
     get authenticatedDeviceCount(): number;
     start(): Promise<void>;
     stop(): Promise<void>;
-    /** Drop the whole registry copy (gateway instance changed). */
+    /** Drop the whole D-4 registry copy (gateway instance changed). */
     clearRegistry(): void;
     /** A 根修（2026-12-23 裁定）：注册表快照导出（落盘持久化输入）。 */
     registryEntries(): readonly RegistryEntry[];
     /** A 根修：注册表快照回载（bridge 启动发现同 gateway 实例时水合；条目已在落盘侧校验形状）。 */
     loadRegistryEntries(entries: readonly RegistryEntry[]): number;
-    /** Sync the registry copy from gateway-issued device commands. */
+    /** Sync the D-4 registry copy from gateway-issued device commands. */
     applyCommand(command: GatewayCommand): 'registered' | 'revoked' | 'ignored';
     private onConnection;
     private heartbeatAll;
@@ -97,7 +107,7 @@ export declare class LanListener {
     private closeConnection;
     private rejectAndClose;
     private onMessage;
-    /** relay device-branch hello validation, local against the hash copy. */
+    /** D-4: relay device-branch hello validation, local against the hash copy. */
     private authenticate;
     /**
      * M2 收口：hs/ctrl 逐连接串行队列（参照 relay BoundedFrameQueue 先例的
@@ -106,5 +116,9 @@ export declare class LanListener {
      */
     private onApplicationFrame;
     private forwardApplicationFrame;
+    /** I-01：仅向已认证（且 deviceId 合法）的 LAN 连接发固定 gateway_restarted；同连接同周期去重。 */
+    notifyGatewayRestarted(epoch?: number): number;
+    /** I-01：固定三码 error 帧，直接发到已认证 LAN 连接；不含任何会话/实例/标识信息。 */
+    private sendSessionError;
     private sendError;
 }

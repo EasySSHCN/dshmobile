@@ -22,7 +22,11 @@ export function phoneWorkspacePath(cwd: string): string {
  * when it does not (so comparisons still work for stale registrations).
  * Windows paths are compared case-insensitively.
  */
-export function canonicalizeWorkspacePath(value: string): string {
+export function canonicalizeWorkspacePath(value: string | undefined): string {
+  // 0.4.0-rc.2: workspace entities carry no path field (v3 records); callers
+  // may pass undefined. An empty canonical value never equals a real path.
+  if (typeof value !== 'string' || value.length === 0)
+    return ''
   let resolved = path.resolve(value)
   try {
     resolved = realpathSync.native(resolved)
@@ -43,6 +47,10 @@ export function isPhoneWorkspace(
   cwd: string,
 ): boolean {
   if (workspace.title === PHONE_WORKSPACE_TITLE) return true
+  // 0.4.0-rc.2: without a string path (path lives behind
+  // defaultEnvironmentId -> environments.mainDirectory), fall back to the
+  // title check above only.
+  if (typeof workspace.path !== 'string' || workspace.path.length === 0) return false
   return canonicalizeWorkspacePath(workspace.path) === canonicalizeWorkspacePath(phoneWorkspacePath(cwd))
 }
 
@@ -66,8 +74,12 @@ export async function ensurePhoneWorkspace(
   mkdirSync(target, { recursive: true })
   const canonicalTarget = canonicalizeWorkspacePath(target)
   const workspaces = registry.list()
+  // 0.4.0-rc.2: entities expose no path; path-based reuse only applies when
+  // a string path is present (0.2.x views), otherwise fall through to the
+  // title reuse and create fallback below.
   const byPath = workspaces.find(
-    workspace => canonicalizeWorkspacePath(workspace.path) === canonicalTarget,
+    workspace => typeof workspace.path === 'string'
+      && canonicalizeWorkspacePath(workspace.path) === canonicalTarget,
   )
   if (byPath !== undefined) return byPath
   const byTitle = workspaces.find(workspace => workspace.title === PHONE_WORKSPACE_TITLE)

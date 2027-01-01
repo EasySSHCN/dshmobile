@@ -1,5 +1,5 @@
 /**
- * lan-offer.ts：`t:"lan"` 候选广播帧（relay 白名单 +1，relay 只透不解析）。
+ * lan-offer.ts：`t:"lan"` 候选广播帧（D-3：relay 白名单 +1，relay 只透不解析）。
  *
  * 帧契约与 M1 手机侧 `LanTransportLogic.parseLanOfferFrame` / `validateLanCandidate`
  * 逐字段对齐（bridge 单测锁定同形状）：
@@ -99,8 +99,18 @@ export function enumerateLanCandidates(port, options = {}) {
     }
     return out;
 }
+/**
+ * 规范化/校验 lanCertFp：去冒号/空格、转小写，必须恰为 64 hex；非法返回 ''。
+ * 与手机侧 LanTransportLogic.isValidLanCertFp / normalizeHostFingerprint 同语义。
+ */
+export function normalizeLanCertFp(value) {
+    if (typeof value !== 'string')
+        return '';
+    const normalized = value.replace(/[:\s]/g, '').toLowerCase();
+    return /^[0-9a-f]{64}$/.test(normalized) ? normalized : '';
+}
 /** Build one `t:"lan"` lan_offer signalling frame (JSON object; caller stringifies). */
-export function buildLanOfferFrame(base, gen, tokenHint) {
+export function buildLanOfferFrame(base, gen, tokenHint, lanCertFp) {
     const payload = {
         addr: base.addr,
         port: base.port,
@@ -120,6 +130,11 @@ export function buildLanOfferFrame(base, gen, tokenHint) {
     else if (base.priority !== undefined) {
         payload.priority = base.priority;
     }
+    // P1：携带 LAN 证书指纹（host/srflx 同 gen 同一指纹）。缺省不写字段（旧调用/测试零回归）；
+    // bridge 真实广播路径必传 lanCertificateFingerprint，缺失即跳过广播（手机侧 fail-closed）。
+    const certFp = normalizeLanCertFp(lanCertFp);
+    if (certFp.length > 0)
+        payload.lanCertFp = certFp;
     return {
         v: 1,
         t: LAN_FRAME_TYPE,

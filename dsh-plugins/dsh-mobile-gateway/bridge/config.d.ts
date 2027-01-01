@@ -38,7 +38,7 @@ export interface BridgeConfig {
     readonly lanAdvertiseIntervalMs?: number;
     readonly lanIdleTimeoutMs?: number;
     readonly lanCertDir?: string;
-    /** A 根修（2026-12-23 裁定）：注册表快照落盘路径；缺省 = lanCertDir/device-registry.json。 */
+    /** A 根修（2026-12-23 裁定）：D-4 注册表快照落盘路径；缺省 = lanCertDir/device-registry.json。 */
     readonly registryStatePath?: string;
     /** STUN 服务器主机（空 = 不探测、不发 srflx 候选；env DSH_MOBILE_STUN_HOST）。 */
     readonly stunHost?: string;
@@ -52,6 +52,8 @@ export interface BridgeConfig {
      * 缺省 false = 不广告 srflx、回退 RELAY。env DSH_MOBILE_PORT_MAPPING_ENABLE=1 开启。
      */
     readonly portMappingEnable?: boolean;
+    /** I-01 显式三码下发开关（默认 false；env DSH_MOBILE_SESSION_ERROR_CODES_ENABLE 显式开启）。 */
+    readonly sessionErrorCodesEnable?: boolean;
 }
 export interface ResolvedBridgeConfig {
     readonly profileId: string;
@@ -90,6 +92,7 @@ export interface ResolvedBridgeConfig {
     readonly holepunchEnable: boolean;
     readonly stunProbeTimeoutMs: number;
     readonly portMappingEnable: boolean;
+    readonly sessionErrorCodesEnable: boolean;
 }
 export declare function defaultInstanceFile(profileId: string, env?: NodeJS.ProcessEnv): string;
 /**

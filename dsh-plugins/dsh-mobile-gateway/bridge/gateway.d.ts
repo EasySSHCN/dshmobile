@@ -1,3 +1,4 @@
+import type { GatewayTransportError } from './session-errors.js';
 import { type GatewayCommand } from './types.js';
 export type GatewayFailureReason = 'unauthorized' | 'unavailable' | 'http_error' | 'network_error' | 'invalid_response';
 export interface CommandsResult {
@@ -17,6 +18,8 @@ export interface TransportResult {
     readonly ok: boolean;
     readonly frames: readonly string[];
     readonly errors: number;
+    /** Validated gateway error entries for this single-frame transport call (never logged raw). */
+    readonly errorDetails: readonly GatewayTransportError[];
     readonly status?: number;
     readonly reason?: GatewayFailureReason;
 }

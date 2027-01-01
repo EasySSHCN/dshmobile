@@ -82,6 +82,13 @@ function readPortMappingEnable(value, env) {
     const raw = readString(value) ?? readString(env.DSH_MOBILE_PORT_MAPPING_ENABLE);
     return raw === '1' || raw === 'true' || raw === 'yes';
 }
+/** I-01 显式三码开关：缺省 false（关闭时保持旧行为；env 须显式 1/true/yes 开启）。 */
+function readSessionErrorCodesEnable(value, env) {
+    if (typeof value === 'boolean')
+        return value;
+    const raw = readString(value) ?? readString(env.DSH_MOBILE_SESSION_ERROR_CODES_ENABLE);
+    return raw === '1' || raw === 'true' || raw === 'yes';
+}
 function readPortFromEnv(raw) {
     if (typeof raw !== 'string' || raw.trim() === '')
         return undefined;
@@ -169,6 +176,7 @@ export function resolveBridgeConfig(config = {}, env = process.env) {
         holepunchEnable,
         stunProbeTimeoutMs: positive(config.stunProbeTimeoutMs, 3_000, 30_000),
         portMappingEnable: readPortMappingEnable(config.portMappingEnable, env),
+        sessionErrorCodesEnable: readSessionErrorCodesEnable(config.sessionErrorCodesEnable, env),
     };
 }
 /** Load JSON config (if provided) and apply environment overrides. */

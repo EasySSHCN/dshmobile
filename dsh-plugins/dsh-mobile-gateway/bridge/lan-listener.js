@@ -1,11 +1,11 @@
 /**
- * lan-listener.ts：bridge LAN 直连监听器（方案 §5）。
+ * lan-listener.ts：bridge LAN 直连监听器（D-1/D-2/D-4 口径，方案 §5）。
  *
- * - WebSocket（wss）监听 0.0.0.0:lanListenPort（F1 固定端口：缺省 62308，
+ * - D-1：WebSocket（wss）监听 0.0.0.0:lanListenPort（F1 固定端口：缺省 62308，
  *   config.json lanPort/lanListenPort 或 env DSH_MOBILE_LAN_PORT 可覆盖；显式 0 = 系统分配）；
- * - TLS 用 bridge 自签证书（lan-cert.ts）；token 永不出 TLS；
+ * - D-2：TLS 用 bridge 自签证书（lan-cert.ts）；token 永不出 TLS；
  *   手机侧以配对记录 hostFp pin 校验证书指纹（本文件只暴露指纹原料）；
- * - bridge 本地持有 device 注册哈希副本（从 gateway 下发的
+ * - D-4：bridge 本地持有 device 注册哈希副本（从 gateway 下发的
  *   device.register/device.revoke 命令同步），本地完成 device.hello 校验，
  *   复用 relay device 分支校验语义（hashRelayToken + safeEqualStrings，
  *   失败序列同 relay：error 帧 + 1008 关闭；10s 无首帧同 handshakeTimeout）；
@@ -19,6 +19,7 @@ import https from 'node:https';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { WebSocketServer, WebSocket } from 'ws';
 import { GatewayHttpClient } from './gateway.js';
+import { buildDeviceSessionErrorFrame, firstMappedSessionError, } from './session-errors.js';
 import { safeId, safeToken } from './types.js';
 import { createBridgeLogger } from './logger.js';
 export const LAN_DIRECT_ALLOWED_FRAME_TYPES = ['e2e', 'ctrl', 'hs'];
@@ -51,7 +52,7 @@ function lanErrorFrame(code) {
 /**
  * Relay token hash — byte-for-byte aligned with relay/src/crypto.ts
  * hashRelayToken (base64url(SHA-256("dsh-mobile/v1|relay-token|" || raw))).
- * Minimal registry copy (no SQLite, no relay imports).
+ * D-4 minimal copy (no SQLite, no relay imports).
  */
 export function hashRelayToken(token) {
     if (!BASE64URL_RE.test(token))
@@ -92,7 +93,45 @@ function parseJsonObject(text) {
         return null;
     }
 }
-/** bridge-local copy of the relay device registry (deviceId -> tokenHash). */
+/** TEMP observability helper: coarse peer class only; never raw IP (private IPv4 -> 'private'). */
+function privatePeerTag(remoteAddress) {
+    if (typeof remoteAddress !== 'string' || remoteAddress.length === 0)
+        return 'unknown';
+    let addr = remoteAddress;
+    if (addr.startsWith('::ffff:'))
+        addr = addr.slice(7);
+    if (addr === '127.0.0.1' || addr === '::1')
+        return 'loopback';
+    if (/^10\./.test(addr) || /^192\.168\./.test(addr) || /^172\.(1[6-9]|2\d|3[01])\./.test(addr))
+        return 'private';
+    if (addr.includes(':'))
+        return 'ipv6';
+    return 'other';
+}
+/** TEMP observability helper: fixed enum only; never log raw error text/codes. */
+function tlsFailureReason(err) {
+    const code = (typeof err === 'object' && err !== null && typeof err.code === 'string')
+        ? err.code
+        : '';
+    switch (code) {
+        case 'ERR_SSL_TLSV1_ALERT_UNKNOWN_CA': return 'alert_unknown_ca';
+        case 'ERR_SSL_TLSV1_ALERT_BAD_CERTIFICATE': return 'alert_bad_certificate';
+        case 'ERR_SSL_TLSV1_ALERT_CERTIFICATE_UNKNOWN': return 'alert_certificate_unknown';
+        case 'ERR_SSL_SSLV3_ALERT_HANDSHAKE_FAILURE': return 'alert_handshake_failure';
+        case 'ERR_SSL_TLSV1_ALERT_DECRYPT_ERROR': return 'alert_decrypt_error';
+        case 'ERR_SSL_TLSV1_ALERT_PROTOCOL_VERSION': return 'alert_protocol_version';
+        case 'ERR_SSL_TLSV1_ALERT_INTERNAL_ERROR': return 'alert_internal_error';
+        case 'ERR_SSL_WRONG_VERSION_NUMBER': return 'wrong_version_number';
+        case 'ERR_SSL_NO_SHARED_CIPHER': return 'no_shared_cipher';
+        case 'ERR_SSL_HTTP_REQUEST': return 'plaintext_http_or_non_tls';
+        case 'ERR_SSL_UNKNOWN_PROTOCOL': return 'unknown_protocol';
+        case 'ECONNRESET': return 'econnreset';
+        case 'ETIMEDOUT': return 'etimedout';
+        case 'EPIPE': return 'epipe';
+        default: return 'other';
+    }
+}
+/** D-4: bridge-local copy of the relay device registry (deviceId -> tokenHash). */
 export class LanDeviceRegistry {
     devices = new Map();
     register(deviceId, tokenHash) {
@@ -121,7 +160,7 @@ export class LanDeviceRegistry {
 }
 /**
  * LAN direct-connection listener. Owns one HTTPS+WebSocketServer; after
- * local authentication each connection is treated as "a device connection
+ * D-4 local authentication each connection is treated as "a device connection
  * from the relay" and forwarded byte-for-byte to the loopback gateway.
  */
 export class LanListener {
@@ -136,6 +175,7 @@ export class LanListener {
     log;
     now;
     deps;
+    sessionErrorCodesEnable;
     registry = new LanDeviceRegistry();
     connections = new Map();
     httpsServer;
@@ -144,6 +184,10 @@ export class LanListener {
     idleTimer;
     stopping = false;
     boundPort = 0;
+    // TEMP observability counters (staging patch; no protocol/auth change)
+    tcpAcceptCount = 0;
+    tlsHandshakeOkCount = 0;
+    tlsHandshakeFailCount = 0;
     constructor(options, deps) {
         this.cert = options.cert;
         this.bindHost = options.bindHost ?? '0.0.0.0';
@@ -156,11 +200,12 @@ export class LanListener {
         this.log = createBridgeLogger(options.log ?? (() => undefined));
         this.now = options.now ?? Date.now;
         this.deps = deps;
+        this.sessionErrorCodesEnable = options.sessionErrorCodesEnable === true;
     }
     get port() {
         return this.boundPort;
     }
-    /** Number of devices in the registry copy (advertise guard input). */
+    /** Number of devices in the D-4 registry copy (advertise guard input). */
     get deviceRegistrySize() {
         return this.registry.size;
     }
@@ -190,6 +235,34 @@ export class LanListener {
             perMessageDeflate: false,
         });
         wss.on('connection', (ws) => this.onConnection(ws));
+        // TEMP observability: TCP accept / TLS handshake / WS upgrade outcomes (fixed events only)
+        httpsServer.on('connection', (socket) => {
+            this.tcpAcceptCount += 1;
+            this.log({
+                event: 'lan_tcp',
+                result: 'accept',
+                routeId: `peer:${privatePeerTag(socket.remoteAddress)}#n${String(this.tcpAcceptCount)}`,
+            });
+        });
+        httpsServer.on('secureConnection', () => {
+            this.tlsHandshakeOkCount += 1;
+            this.log({ event: 'lan_tls', result: 'handshake_ok', routeId: `n${String(this.tlsHandshakeOkCount)}` });
+        });
+        httpsServer.on('tlsClientError', (err) => {
+            this.tlsHandshakeFailCount += 1;
+            this.log({
+                event: 'lan_tls',
+                result: 'handshake_failed',
+                reason: tlsFailureReason(err),
+                routeId: `n${String(this.tlsHandshakeFailCount)}`,
+            });
+        });
+        wss.on('wsClientError', () => {
+            this.log({ event: 'lan_ws', result: 'upgrade_failed' });
+        });
+        wss.on('connection', () => {
+            this.log({ event: 'lan_ws', result: 'upgraded' });
+        });
         await new Promise((resolve, reject) => {
             httpsServer.once('error', reject);
             httpsServer.listen(this.bindPort, this.bindHost, () => {
@@ -240,7 +313,7 @@ export class LanListener {
         });
         this.log({ event: 'lan_listener', result: 'stopped' });
     }
-    /** Drop the whole registry copy (gateway instance changed). */
+    /** Drop the whole D-4 registry copy (gateway instance changed). */
     clearRegistry() {
         this.registry.clear();
     }
@@ -262,7 +335,7 @@ export class LanListener {
         }
         return count;
     }
-    /** Sync the registry copy from gateway-issued device commands. */
+    /** Sync the D-4 registry copy from gateway-issued device commands. */
     applyCommand(command) {
         if (command.type === 'device.register' && safeId(command.deviceId) && typeof command.relayTokenHash === 'string') {
             this.registry.register(command.deviceId, command.relayTokenHash);
@@ -430,7 +503,7 @@ export class LanListener {
         }
         this.onApplicationFrame(conn, obj, raw);
     }
-    /** relay device-branch hello validation, local against the hash copy. */
+    /** D-4: relay device-branch hello validation, local against the hash copy. */
     authenticate(conn, obj) {
         if (obj.v !== 1 || obj.t !== 'device.hello' || !safeId(obj.deviceId) || !safeToken(obj.token)) {
             this.log({ event: 'lan_auth', result: 'unauthenticated', connectionId: conn.id, reason: 'invalid_hello' });
@@ -526,13 +599,62 @@ export class LanListener {
                     return;
                 }
             }
+            if (this.sessionErrorCodesEnable) {
+                const code = firstMappedSessionError(result.errorDetails);
+                if (code !== undefined)
+                    this.sendSessionError(conn, code);
+            }
             return;
         }
         if (result.reason === 'unauthorized') {
+            if (this.sessionErrorCodesEnable
+                && conn.authenticated
+                && conn.deviceId !== undefined
+                && safeId(conn.deviceId)) {
+                // 桥侧全局通知负责已有连接；这里再按当前连接/周期补发，确保全局闸门已置位后
+                // 新认证的连接首次遇到 401/403 也一定收到固定 gateway_restarted（不被吞掉）。
+                if (this.deps.onGatewayUnauthorized !== undefined) {
+                    this.deps.onGatewayUnauthorized();
+                }
+                const epoch = this.deps.currentGatewayRestartEpoch?.() ?? 0;
+                this.sendSessionError(conn, 'gateway_restarted', epoch);
+                return;
+            }
             this.rejectAndClose(conn, 'unauthenticated', 1008);
             return;
         }
         this.sendError(conn, 'unavailable');
+    }
+    /** I-01：仅向已认证（且 deviceId 合法）的 LAN 连接发固定 gateway_restarted；同连接同周期去重。 */
+    notifyGatewayRestarted(epoch = 0) {
+        if (!this.sessionErrorCodesEnable)
+            return 0;
+        let sent = 0;
+        for (const conn of this.connections.values()) {
+            if (this.sendSessionError(conn, 'gateway_restarted', epoch))
+                sent += 1;
+        }
+        return sent;
+    }
+    /** I-01：固定三码 error 帧，直接发到已认证 LAN 连接；不含任何会话/实例/标识信息。 */
+    sendSessionError(conn, code, epoch) {
+        if (conn.closed || !conn.authenticated)
+            return false;
+        if (conn.deviceId === undefined || !safeId(conn.deviceId))
+            return false;
+        if (code === 'gateway_restarted' && epoch !== undefined && conn.restartNotifiedEpoch === epoch)
+            return false;
+        if (conn.ws.readyState !== WebSocket.OPEN)
+            return false;
+        try {
+            conn.ws.send(JSON.stringify(buildDeviceSessionErrorFrame(code)));
+            if (code === 'gateway_restarted' && epoch !== undefined)
+                conn.restartNotifiedEpoch = epoch;
+            return true;
+        }
+        catch {
+            return false;
+        }
     }
     sendError(conn, code) {
         if (conn.closed || conn.ws.readyState !== WebSocket.OPEN)

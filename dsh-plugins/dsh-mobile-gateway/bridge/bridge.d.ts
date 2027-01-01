@@ -50,6 +50,10 @@ export declare class Bridge {
     private readonly registryPersistence;
     /** 已按当前 gateway 实例回载过快照（同实例不重复水合；实例变更重置）。 */
     private registryHydratedFor;
+    /** I-01：本 gateway 变更周期是否已向已认证 LAN 连接发过 gateway_restarted（401 与 identity change 并发时幂等）。 */
+    private gatewayRestartNotified;
+    /** I-01 M-1：gateway_restarted 通知周期号；连接按 epoch 去重，新认证连接在下一周期/当前周期补发。 */
+    private gatewayRestartEpoch;
     constructor(config?: BridgeConfig, deps?: BridgeDeps);
     get online(): boolean;
     /** LAN direct listener port (0 = not listening). */
@@ -60,7 +64,7 @@ export declare class Bridge {
     start(): Promise<void>;
     stop(): Promise<void>;
     /**
-     * Start the LAN direct-connection listener (design doc §5). The device
+     * Start the LAN direct-connection listener (design doc §5). The D-4 device
      * registry copy is fed from gateway device.register/revoke commands; the
      * gateway client provider rides the current authenticated relay session so
      * loopback forwarding is only possible while a gateway session exists.
@@ -68,7 +72,7 @@ export declare class Bridge {
     private startLanListener;
     /**
      * Broadcast one `t:"lan"` lan_offer frame per candidate IP over the relay
-     * signalling channel (relay whitelist +1; relay does not parse the
+     * signalling channel (D-3: relay whitelist +1; relay does not parse the
      * payload). gen increments per tick; phone accepts only the newest gen.
      */
     private advertiseLanCandidates;
@@ -91,6 +95,28 @@ export declare class Bridge {
      * unacknowledged pending commands keep retrying.
      */
     private applyGatewayIdentity;
+    /**
+     * I-01：同一次 gateway 变更周期只向已认证 LAN 连接通知一次 gateway_restarted。
+     * 401/403 与 discovery identity change 并发到达时共享该布尔闸门；新会话
+     * online 后清零，供下一次真实重建再通知。通知之后新认证的 LAN 连接不补发
+     * （其首次设备域帧由 gateway 的 session_absent/rekey_required 显式码覆盖）。
+     */
+    private notifyGatewayRestarted;
+    /** I-01：gateway HTTP unauthorized → 通知已认证 LAN 连接、显式处理在途/排队帧并发起会话重建。 */
+    private handleGatewayUnauthorized;
+    /**
+     * I-01/F-2：401/403 时在途帧与队列中的设备域帧不静默丢失：逐设备一次性显式
+     * 发送 gateway_restarted（仅 d: 且非 pairing），随后清空队列。旧 E2E 密文不
+     * 跨 gateway 重启重放（重握手后由设备重新发起）；pair/无路由帧不获三码。
+     */
+    private failQueuedFramesOnGatewayRestart;
+    /**
+     * I-01：发送 bridge.route(d:) 内层固定三码 error，并等待写回调后再终结会话。
+     * 日志使用固定 routeId:'session_error'，不输出 deviceId/routeId 明文。
+     */
+    private sendRelayDeviceSessionError;
+    /** I-01：把该排队帧对应的 gateway 三码错误通过 relay（bridge.route → 内层 t:"error"）发回设备。 */
+    private sendQueuedSessionError;
     /** A 根修：device.register/revoke 水合后原子落盘快照（失败仅日志，不影响信令主链）。 */
     private persistRegistrySnapshot;
     private waitForDiscovery;

@@ -11,6 +11,7 @@ import type { AuditLogger } from '../audit.js'
 import type { ResolvedGatewayConfig } from '../config.js'
 import type { MobileDispatcher } from '../dispatcher.js'
 import type { GatewayLogger } from '../types.js'
+import type { GatewayEpochStore } from './epoch.js'
 import {
   E2EError,
   LIMITS,
@@ -190,6 +191,11 @@ export type E2EServiceOptions = {
   readonly logger?: GatewayLogger
   /** Optional audit sink for pairing metadata (never codes/keys); wired in production index. */
   readonly audit?: AuditLogger
+  /**
+   * Process epoch store (0.2.7): generation counter + retired session kids.
+   * Old-generation frames answer gateway_restarted instead of kid_mismatch.
+   */
+  readonly epochStore?: GatewayEpochStore
 }
 
 /** One-time local card: tickets/session tokens live in memory only (DSMP1-03: >=120s). */
@@ -217,6 +223,8 @@ export type PairingCardReadResponse =
     readonly hostFp: string
     readonly offerId: string
     readonly state: string
+    /** true → fast-pairing branch: display-only card, PC confirm is not required. */
+    readonly fastPairing: boolean
     readonly expiresAt: number
     readonly sessionToken: string
     readonly cardToken: string
@@ -274,6 +282,12 @@ export class E2EService {
   private readonly pendingByConnId = new Map<string, PendingReconnect>()
   private readonly pendingByDevice = new Map<string, PendingReconnect>()
   private readonly processed = new ProcessedMessageGuard({ ttlMs: 10 * 60 * 1000 })
+  private readonly epochStore: GatewayEpochStore | undefined
+
+  /** Process generation (0.2.7); 0 when no epoch store is wired (tests). */
+  get gatewayEpoch(): number {
+    return this.epochStore?.epoch ?? 0
+  }
 
   constructor(options: E2EServiceOptions) {
     this.identity = options.identity
@@ -283,6 +297,7 @@ export class E2EService {
     this.now = options.now ?? Date.now
     this.logger = options.logger
     this.audit = options.audit
+    this.epochStore = options.epochStore
     this.bridgeCommands = new BridgeCommandQueue({
       ttlMs: options.config.bridgeCommandTtlMs,
       maxCommands: 256,
@@ -316,7 +331,7 @@ export class E2EService {
   // Local management (called only after loopback + admin token auth)
   // -------------------------------------------------------------------------
 
-  createPairingOffer(input: { relay?: string; requireLocalSasConfirm?: boolean }): QrPayload {
+  createPairingOffer(input: { relay?: string; requireLocalSasConfirm?: boolean; fastPairing?: boolean }): QrPayload {
     const relay = input.relay ?? this.config.relayUrl
     if (typeof relay !== 'string' || relay.length === 0) {
       throw new E2EError('pairing_bad_qr', { field: 'relay', rule: 'required' })
@@ -324,6 +339,7 @@ export class E2EService {
     const offer = this.pairingHost.createQrOffer({
       relay,
       requireLocalSasConfirm: input.requireLocalSasConfirm === true,
+      fastPairing: input.fastPairing === true,
     })
     this.bridgeCommands.enqueue('pair.offer', {
       pairingId: offer.qr.pid,
@@ -346,6 +362,7 @@ export class E2EService {
     replace?: boolean
     embedCode?: boolean
     requireLocalSasConfirm?: boolean
+    fastPairing?: boolean
   } = {}): PakeInviteResponse {
     if (!this.config.pairingPinEnabled) {
       throw new E2EError('pake_unavailable', { field: 'method', rule: 'disabled' })
@@ -373,6 +390,7 @@ export class E2EService {
       embedCode,
       ttlMs: this.config.pairingPinTtlSec * 1000,
       requireLocalSasConfirm: input.requireLocalSasConfirm === true,
+      fastPairing: input.fastPairing === true,
     })
     this.lastPinCreatedAt = nowMs
     // Relay/bridge only see the routing fields; code and PAKE params stay local/QR.
@@ -428,7 +446,9 @@ export class E2EService {
   createDisplayTicket(pairingId: string): PairingDisplayTicketResponse {
     this.pruneCardState()
     const status = this.pairingHost.getOfferStatus(pairingId)
-    if (!status.requireLocalSasConfirm) {
+    // 0.2.6 fastPairing branch: zero card/URL/page — the offer auto-finishes on the
+    // phone's confirm; no PC card session state is ever created for it.
+    if (!status.requireLocalSasConfirm || status.fastPairing === true) {
       throw new E2EError('pairing_state', { field: 'requireLocalSasConfirm', rule: 'disabled' })
     }
     const ticket = b64urlEncode(randomBytes(32))
@@ -475,6 +495,7 @@ export class E2EService {
       hostFp: this.identity.hostFingerprint,
       offerId: state.pairingId,
       state: status.state,
+      fastPairing: status.fastPairing,
       expiresAt: Math.floor(status.expiresAtMs / 1000),
       sessionToken,
       cardToken,
@@ -538,6 +559,8 @@ export class E2EService {
   }
 
   private dropDeviceState(deviceId: string): void {
+    const dropped = this.sessions.get(deviceId)
+    if (dropped !== undefined) this.epochStore?.retireKid(deviceId, dropped.recvKID)
     this.sessions.delete(deviceId)
     const pending = this.pendingByDevice.get(deviceId)
     if (pending !== undefined) {
@@ -671,7 +694,7 @@ export class E2EService {
         if (confirmOrderAny) return [toPairConfirmStatus(before)]
         this.pairingHost.getOfferStatus(pairingId) // preserves legacy error semantics
       }
-      if (before.requireLocalSasConfirm === true && before.localSasConfirmed !== true) {
+      if (before.requireLocalSasConfirm === true && before.fastPairing !== true && before.localSasConfirmed !== true) {
         if (!confirmOrderAny) {
           // Old phone / old-order: keep A1 gate behavior and record a PC-visible hint.
           this.pairingHost.markLegacyPhoneBlocked(pairingId)
@@ -682,7 +705,7 @@ export class E2EService {
       }
       const { sas: _sas } = this.pairingHost.handleDeviceConfirm(obj)
       const after = this.pairingHost.getOfferDisplayStatus(pairingId)
-      if (after.requireLocalSasConfirm === true && after.localSasConfirmed !== true) {
+      if (after.requireLocalSasConfirm === true && after.fastPairing !== true && after.localSasConfirmed !== true) {
         return [toPairConfirmStatus(after)]
       }
       // Both sides have confirmed (or gate is off): finalize exactly once.
@@ -727,7 +750,10 @@ export class E2EService {
     this.pendingByConnId.delete(connId)
     this.pendingByDevice.delete(pending.deviceId)
     // Replace any previous channel for this device: new ephemeral keys, new kid.
+    const replaced = this.sessions.get(result.device.deviceId)
+    if (replaced !== undefined) this.epochStore?.retireKid(result.device.deviceId, replaced.recvKID)
     this.sessions.set(result.device.deviceId, result.channel)
+    this.epochStore?.noteKid(result.device.deviceId, result.channel.recvKID)
     this.logger?.info('reconnect handshake completed')
     return [result.message as HsHostFinish]
   }
@@ -772,6 +798,12 @@ export class E2EService {
       throw new TransportFailure('gateway_restarted', 'session_absent')
     }
     if (session.recvKID !== env.kid) {
+      // 0.2.7: a frame sealed under a retired (previous-generation) kid is a
+      // restart/stale-session artifact — answer the phone invalidation code
+      // (three-code guard resets) instead of kid_mismatch.
+      if (this.epochStore?.isRetired(deviceId, env.kid) === true) {
+        throw new TransportFailure('gateway_restarted', 'session_absent')
+      }
       throw new E2EError('kid_mismatch', { field: 'envelope.kid', rule: 'expected_kid' })
     }
     const inner = session.decryptEnvelope(env, { expectedTo: env.to })

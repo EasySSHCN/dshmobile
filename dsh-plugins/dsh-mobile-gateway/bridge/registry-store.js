@@ -1,5 +1,5 @@
 /**
- * registry-store.ts：注册表落盘持久化（A 根修主方案）。
+ * registry-store.ts：LAN 注册表落盘持久化（A 根修主方案，2026-12-23 裁定）。
  *
  * 根因（实证）：gateway `BridgeCommandQueue` 为纯内存队列（dist/e2e/service.js:79），
  * device.register 仅在配对完成时 enqueue 且 ack 即移除——bridge 重启（gateway 存活）

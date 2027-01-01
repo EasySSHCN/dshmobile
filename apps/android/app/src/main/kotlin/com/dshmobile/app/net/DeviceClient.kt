@@ -32,6 +32,19 @@ import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicLong
 
+/**
+ * 显式 gateway 会话失效码白名单（0.4.3 重放帧断连循环修复）：
+ * gateway_restarted/session_absent/rekey_required 之外加入 seq_replayed（重放守卫拒绝）与
+ * kid_mismatch（密钥代际不匹配）——语义与既有三码一致：清 channel/会话状态 + 强制重握手
+ * （双方序号视角归零），消除「重放帧→断开→重连→旧帧再发→再重放」自持循环。
+ */
+internal fun isSessionInvalidationCode(code: String): Boolean =
+    code == "gateway_restarted" ||
+        code == "session_absent" ||
+        code == "rekey_required" ||
+        code == "seq_replayed" ||
+        code == "kid_mismatch"
+
 /** 网关内层 res(error) 映射（code/message/retryable/retryAfterMs，与 Harmony AppError 对应）。 */
 class RemoteError(
     val code: String,
@@ -250,7 +263,7 @@ class DeviceClient(
                 override fun onTransportError(code: String, message: String, retryable: Boolean) {
                     // 选项 B：仅显式 gateway 会话失效码才强制复位/重握手（直连通道同样适用）；
                     // 其它直连错误只记诊断，不改 E2E。
-                    if (code == "gateway_restarted" || code == "session_absent" || code == "rekey_required") {
+                    if (isSessionInvalidationCode(code)) {
                         handleRelayError(code, message, retryable, 0L)
                     } else {
                         callbacks.onDiag("lan_direct", "error_$code", 0)
@@ -364,9 +377,9 @@ class DeviceClient(
     }
 
     private fun handleRelayError(code: String, message: String, retryable: Boolean, retryAfterMs: Long) {
-        // 选项 B：仅 bridge 显式 gateway_restarted/session_absent/rekey_required 才强制复位 E2E 并重握手；
+        // 选项 B：仅显式 gateway 会话失效码（白名单含 seq_replayed/kid_mismatch，0.4.3）才强制复位 E2E 并重握手；
         // 普通 relay 抖动/重连不触发（仅按策略恢复 relay keepalive）。
-        if (code == "gateway_restarted" || code == "session_absent" || code == "rekey_required") {
+        if (isSessionInvalidationCode(code)) {
             handleSessionInvalidation(code)
         }
         // 中继错误帧没有内层 id：帧未送达/被拒绝 → 立即失败在途请求，避免干等超时
@@ -390,8 +403,9 @@ class DeviceClient(
     }
 
     /**
-     * 选项 B（项目组 裁定）：显式 gateway 会话失效码（gateway_restarted/session_absent/rekey_required）
-     * 才强制复位 E2E 并重握手（relay 错误帧或直连通道错误帧均可触发）；经当前传输重发 ctrl device_connected。
+     * 选项 B（项目组 裁定）：显式 gateway 会话失效码（白名单：gateway_restarted/session_absent/rekey_required
+     * + 0.4.3 增补 seq_replayed/kid_mismatch）才强制复位 E2E 并重握手（relay 错误帧、直连通道错误帧、
+     * 本地接收守卫抛出均可触发）；经当前传输重发 ctrl device_connected。
      */
     private fun handleSessionInvalidation(code: String) {
         synchronized(this) {
@@ -513,8 +527,12 @@ class DeviceClient(
             }
             // 其它中继控制帧忽略
         } catch (e: RemoteError) {
+            // 0.4.3：本地接收守卫/解密抛出的会话失效码（seq_replayed/kid_mismatch 等）先走既有
+            // 复位+强制重握手路径（清 channel → 新 hs），再报错弹文案；非白名单码行为不变。
+            if (isSessionInvalidationCode(e.code)) handleSessionInvalidation(e.code)
             reportError(e.code)
         } catch (e: ProtocolException) {
+            if (isSessionInvalidationCode(e.code)) handleSessionInvalidation(e.code)
             reportError(e.code)
         } catch (e: Exception) {
             reportError("internal")

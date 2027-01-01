@@ -41,7 +41,7 @@ export const PAIRING_CARD_HTML: string = `<!doctype html>
   <div id="offer" class="row">配对 ID：—</div>
   <div id="exp" class="row"></div>
   <div id="deadline" class="row"></div>
-  <p class="warn">请核对两边 SAS 与 PC 指纹；两边都点“一致，确认配对”，先后不限。SAS 一致才成功。不一致请立即取消。</p>
+  <p class="warn" id="warn">请核对两边 SAS 与 PC 指纹；两边都点“一致，确认配对”，先后不限。SAS 一致才成功。不一致请立即取消。</p>
   <p class="hint">若手机端为旧版，请按手机端页面提示操作或升级手机端。</p>
   <button id="confirm" type="button" disabled>一致，确认配对</button>
   <button id="cancel" type="button" class="secondary" disabled>取消本次配对</button>
@@ -74,8 +74,32 @@ export const PAIRING_CARD_HTML: string = `<!doctype html>
     if (data.phoneConfirmed && data.localSasConfirmed) return '双方已确认，正在完成配对…';
     return '等待双方确认（可先点下方确认）';
   }
+  function applyFastPairingChrome(data) {
+    if (data.fastPairing !== true) return;
+    el('confirm').style.display = 'none';
+    el('warn').textContent = '快速配对：手机自动确认 SAS 后配对自动完成，电脑端无需任何点击。本卡片仅用于核对 SAS 与 PC 指纹。';
+  }
   function applyStatus(data) {
+    applyFastPairingChrome(data);
     el('state').textContent = fmtState(data);
+    if (data.fastPairing === true) {
+      if (!terminal(data.state)) {
+        el('state').textContent = data.phoneConfirmed
+          ? '手机已确认，正在自动完成配对…'
+          : '快速配对：等待手机自动确认…';
+        setMsg('快速配对已开启：无需点击，配对将自动完成。', false);
+      }
+      if (typeof data.expiresAtMs === 'number') {
+        el('exp').textContent = '有效期至：' + new Date(data.expiresAtMs).toLocaleTimeString();
+      }
+      var autoDone = terminal(data.state);
+      el('cancel').disabled = autoDone;
+      if (autoDone) {
+        stopped = true;
+        if (statusTimer) { clearTimeout(statusTimer); statusTimer = null; }
+      }
+      return;
+    }
     if (typeof data.expiresAtMs === 'number') {
       el('exp').textContent = '有效期至：' + new Date(data.expiresAtMs).toLocaleTimeString();
     }
@@ -131,10 +155,15 @@ export const PAIRING_CARD_HTML: string = `<!doctype html>
     el('sas').textContent = sas.slice(0, 3) + ' ' + sas.slice(3);
     el('fp').textContent = 'PC 指纹：' + data.hostFp;
     el('offer').textContent = '配对 ID：' + data.offerId;
-    el('state').textContent = '等待双方确认（可先点下方确认）';
     el('exp').textContent = '有效期至：' + new Date(data.expiresAt * 1000).toLocaleTimeString();
-    el('confirm').disabled = false;
     el('cancel').disabled = false;
+    if (data.fastPairing === true) {
+      applyStatus({ fastPairing: true, state: data.state, phoneConfirmed: false, expiresAtMs: data.expiresAt * 1000 });
+      startStatusPolling();
+      return;
+    }
+    el('state').textContent = '等待双方确认（可先点下方确认）';
+    el('confirm').disabled = false;
     setMsg('核对一致后点击“一致，确认配对”；顺序不限。', false);
     startStatusPolling();
   }

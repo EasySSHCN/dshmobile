@@ -8,6 +8,8 @@ import type {
   SessionCreateValue,
   SessionEventsPage,
   SessionId,
+  SessionListCompatFn,
+  SessionListProbeValue,
   SessionListValue,
   SessionPromptRequest,
   SessionPromptValue,
@@ -52,7 +54,7 @@ function summarizeEvents(page: SessionEventsPage): ProbeEventsValue {
 
 /**
  * Minimal real-API probe, in order:
- *   list({}, signal) -> create({cwd}) -> prompt({requestId, sessionId, mode:'queue', content:[text:'ping']}, signal)
+ *   list(signal | {}, signal; 0.4.0 returns the items array itself) -> create({cwd}) -> prompt({requestId, sessionId, mode:'queue', content:[text:'ping']}, signal)
  *   -> events({address:{kind:'session', sessionId}, maxMessages:10}, signal)
  *
  * `events` is a cold history-page read in DSH 0.2.2-rc.5 (not a stream), so it
@@ -68,14 +70,16 @@ export async function runSessionControllerProbe(
   timer.unref()
   const { signal } = controller
 
-  let list: ProbeStep<SessionListValue>
+  let list: ProbeStep<SessionListProbeValue>
   let create: ProbeStep<SessionCreateValue>
   let prompt: ProbeStep<SessionPromptValue>
   let events: ProbeStep<ProbeEventsValue>
 
   try {
     try {
-      list = { ok: true, value: await sessionController.list({}, signal) }
+      list = { ok: true, value: await ((sessionController.list as SessionListCompatFn).length <= 1
+        ? (sessionController.list as SessionListCompatFn)(signal)
+        : sessionController.list({}, signal)) }
     } catch (error) {
       list = { ok: false, error: toProbeError(error) }
     }

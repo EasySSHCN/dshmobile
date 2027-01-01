@@ -8,6 +8,7 @@ import { resolveConfig } from './config.js'
 import { createDispatcher, type MobileDispatcher } from './dispatcher.js'
 import { createSpeechServiceVoiceAdapter, type SpeechToTextService } from './voice/sensevoice.js'
 import { E2EService } from './e2e/service.js'
+import { GatewayEpochStore } from './e2e/epoch.js'
 import {
   DeviceStore,
   generateAdminToken,
@@ -18,6 +19,7 @@ import {
 import { removeInstanceFileIfOwned, writeInstanceFile } from './instance.js'
 import { createRequestHandler, ROUTE_PREFIX } from './routes.js'
 import { generateBridgeToken } from './security.js'
+import { SourceMapStore } from './source-map.js'
 import type {
   BridgeStatusSnapshot,
   GatewayConfig,
@@ -147,10 +149,15 @@ export function registerGateway(
     })
     : undefined)
   const audit = new AuditLogger({ file: resolved.auditFile, maxBytes: resolved.auditMaxBytes })
+  // Mobile-source map (0.2.7): persisted requestId→deviceId map for prompts
+  // accepted at the mobile transport; exposed read-only via GET /manage/source-map.
+  const sourceMap = new SourceMapStore(resolved.sourceMapFile)
+  sourceMap.load()
   const dispatcher = createDispatcher({
     sessionController: ctx.sessionController,
     resolvedConfig: resolved,
     audit,
+    sourceMap,
     ...(voiceAdapter === undefined ? {} : { voice: voiceAdapter }),
     getArchivedSessionIds: () => readArchivedSessionIds(ctx),
     getWorkspaceRegistry: () => readWorkspaceRegistry(ctx),
@@ -158,6 +165,10 @@ export function registerGateway(
   // Persistent host identity + device records (current-user data dir, mode 0600 best effort).
   const hostIdentity = loadOrCreateHostIdentity(resolved.hostKeyFile)
   const devices = new DeviceStore(resolved.devicesFile)
+  // Process epoch (0.2.7): increments once per start; retired kids map old
+  // generation frames to gateway_restarted for the phone invalidation guard.
+  const epochStore = new GatewayEpochStore(resolved.epochFile)
+  const gatewayEpoch = epochStore.nextEpoch()
   const e2e = new E2EService({
     identity: hostIdentity.identity,
     devices,
@@ -165,6 +176,7 @@ export function registerGateway(
     config: resolved,
     logger,
     audit,
+    epochStore,
   })
   try {
     writeAdminTokenFile(resolved.adminTokenFile, {
@@ -188,11 +200,15 @@ export function registerGateway(
     sessionController: ctx.sessionController,
     logger,
     e2e,
+    sourceMap,
+    gatewayEpoch,
     config: resolved,
     bridgeStatus: () => bridgeStatusProvider?.(),
     currentPort: () => ctx.webServer.port,
   })
-  const route: WebRoute = { kind: 'prefix', path: ROUTE_PREFIX, handler }
+  // auth 'anonymous': the 0.4.x Host skips its own token auth for this route;
+  // the gateway handler keeps its own admin/bridge token checks (0.2.9).
+  const route: WebRoute = { kind: 'prefix', path: ROUTE_PREFIX, handler, auth: 'anonymous' }
 
   // Register on the Host web server; the returned disposer removes the route.
   ctx.effect(() => ctx.webServer.register(route))

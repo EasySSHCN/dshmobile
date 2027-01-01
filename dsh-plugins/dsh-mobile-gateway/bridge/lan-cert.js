@@ -1,5 +1,5 @@
 /**
- * lan-cert.ts：bridge LAN 直连监听的自签证书材料（自签证书口径）。
+ * lan-cert.ts：bridge LAN 直连监听的自签证书材料（D-2 口径）。
  *
  * - 纯 Node crypto 生成 ECDSA P-256 自签 X.509 证书（零外部依赖，纯离线）；
  * - 证书指纹（SHA-256 hex 64 位）即手机侧配对记录的 hostFp pin 原料

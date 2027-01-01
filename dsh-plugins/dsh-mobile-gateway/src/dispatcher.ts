@@ -8,6 +8,7 @@ import { IdempotencyStore } from './idempotency.js'
 import { checkImage, decodeBase64Strict, detectImageMediaType } from './image.js'
 import { projectEvents, projectImageRef, readImageAttachmentRef, truncateUtf8 } from './project.js'
 import { DeviceRateLimiter } from './rate-limit.js'
+import type { SourceMapRecorder } from './source-map.js'
 import { ensurePhoneWorkspace, isPhoneWorkspace } from './workspace.js'
 import type {
   AttachmentGetResult,
@@ -29,6 +30,8 @@ import type {
   SessionCreateResult,
   SessionHistoryResult,
   SessionId,
+  SessionListCompatFn,
+  SessionListValue,
   SessionListResult,
   SessionPageRequest,
   SessionPinResult,
@@ -99,6 +102,12 @@ export interface DispatcherDeps {
    * Workspace before session.create. Absence degrades as documented.
    */
   readonly getWorkspaceRegistry?: () => MobileWorkspaceRegistryApi | undefined
+  /**
+   * Mobile-source map (0.2.7): records requestId→(sessionId, deviceId) for
+   * prompts accepted at the mobile transport so the PC side can tag messages.
+   * Absence degrades silently (no mapping recorded).
+   */
+  readonly sourceMap?: SourceMapRecorder
 }
 
 export interface MobileDispatcher {
@@ -285,6 +294,7 @@ export function createDispatcher(deps: DispatcherDeps): MobileDispatcher {
   const rateLimiter = new DeviceRateLimiter(config.rateLimit)
   const idempotency = new IdempotencyStore()
   const voice = deps.voice ?? config.voiceAdapter
+  const sourceMap = deps.sourceMap
   const inFlightSessions = new Set<string>()
 
   const withSignal = async <T>(timeoutMs: number, run: (signal: AbortSignal) => Promise<T>): Promise<T> => {
@@ -463,7 +473,9 @@ export function createDispatcher(deps: DispatcherDeps): MobileDispatcher {
       const info: SessionWorkspaceInfo = {
         id: String(workspace.id),
         title: String(workspace.title),
-        path: String(workspace.path),
+        // 0.4.0-rc.2: entities have no path field; keep '' so the
+        // workspace* wire fields degrade instead of leaking "undefined".
+        path: typeof workspace.path === 'string' ? workspace.path : '',
         phone: isPhoneWorkspace(workspace, config.cwd),
       }
       const sessionIds: unknown = workspace.sessionIds
@@ -473,14 +485,21 @@ export function createDispatcher(deps: DispatcherDeps): MobileDispatcher {
       }
     }
 
-    const value = await withSignal(READ_TIMEOUT_MS, signal => controller.list({}, signal))
+    // DSH 0.4.0-rc.2 sessionController.list(signal) single-arg; 0.2.x host
+    // kept list({}, signal).
+    const value = await withSignal(READ_TIMEOUT_MS, signal => (controller.list as SessionListCompatFn).length <= 1
+      ? (controller.list as SessionListCompatFn)(signal)
+      : controller.list({}, signal))
+    // rev2: 0.4.0-rc.2 list(signal) returns the items array itself
+    // (updatedAt-sorted); 0.2.x host wrapped it as {items}.
+    const arr = Array.isArray(value) ? value : ((value as SessionListValue | undefined)?.items ?? [])
     const rows: {
       summary: SessionSummary
       title: string
       archived: boolean
       workspace?: SessionWorkspaceInfo
     }[] = []
-    for (const summary of value.items) {
+    for (const summary of arr) {
       // Readability (DSH `events` address validation): subagent sessions report
       // session/agent-busy and sessions without a cwd report session/not-found.
       if (summary.origin === 'subagent' || summary.cwd === undefined) continue
@@ -530,6 +549,7 @@ export function createDispatcher(deps: DispatcherDeps): MobileDispatcher {
       if (workspaceRequested && workspace !== undefined
         && SAFE_REF_RE.test(workspace.id)
         && Buffer.byteLength(workspace.id, 'utf8') <= MAX_WORKSPACE_ID_BYTES
+        && typeof workspace.path === 'string'
         && workspace.path.length > 0
         && !workspace.path.includes('\u0000')
         && Buffer.byteLength(workspace.path, 'utf8') <= MAX_WORKSPACE_PATH_BYTES) {
@@ -720,8 +740,14 @@ export function createDispatcher(deps: DispatcherDeps): MobileDispatcher {
     }
     // Visibility gate mirrors session.list: subagent sessions and sessions
     // without a cwd are not exposed to the phone, so they cannot be archived.
-    const value = await withSignal(READ_TIMEOUT_MS, signal => controller.list({}, signal))
-    const summary = value.items.find(item => String(item.sessionId) === sessionId)
+    // DSH 0.4.0-rc.2 sessionController.list(signal) single-arg; 0.2.x host
+    // kept list({}, signal).
+    const value = await withSignal(READ_TIMEOUT_MS, signal => (controller.list as SessionListCompatFn).length <= 1
+      ? (controller.list as SessionListCompatFn)(signal)
+      : controller.list({}, signal))
+    // rev2: accept both the raw items array (0.4.0) and the {items} wrapper (0.2.x).
+    const arr = Array.isArray(value) ? value : ((value as SessionListValue | undefined)?.items ?? [])
+    const summary = arr.find(item => String(item.sessionId) === sessionId)
     if (summary === undefined) throw new GatewayError('not_found', 'session not found')
     if (summary.origin === 'subagent') throw new GatewayError('forbidden', 'session access denied')
     if (summary.cwd === undefined) throw new GatewayError('not_found', 'session not found')
@@ -855,6 +881,10 @@ export function createDispatcher(deps: DispatcherDeps): MobileDispatcher {
     if (!hasVisibleText && !hasImage) {
       throw invalidArgument('prompt requires non-whitespace text or an image')
     }
+    // Mobile-source tag (0.2.7): this requestId entered through the mobile
+    // transport (PC prompts never reach the gateway). Record it for the PC
+    // side (query route / logs); identifiers only, best effort.
+    sourceMap?.record(requestId, sessionId, deviceId)
     const fingerprint = fingerprintOf({
       v: 1,
       method: 'session.prompt',

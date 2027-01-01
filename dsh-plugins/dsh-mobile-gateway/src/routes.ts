@@ -5,6 +5,7 @@ import type { E2EService } from './e2e/service.js'
 import { PAIRING_CARD_HTML } from './pairing-card.js'
 import { runSessionControllerProbe } from './probe.js'
 import { authorizeRequest, isLoopbackAddress } from './security.js'
+import type { SourceMapRecorder } from './source-map.js'
 import type { BridgeStatusSnapshot, GatewayLogger, HealthResponse, SessionControllerApi } from './types.js'
 
 export const ROUTE_PREFIX = '/dsh-mobile/v1'
@@ -19,6 +20,10 @@ export interface GatewayRuntime {
   readonly sessionController: SessionControllerApi
   readonly logger: GatewayLogger
   readonly e2e: E2EService
+  /** Mobile-source map (0.2.7); absent degrades GET /manage/source-map to empty. */
+  readonly sourceMap?: SourceMapRecorder
+  /** Process generation (0.2.7); exposed in GET /health when present. */
+  readonly gatewayEpoch?: number
   readonly config: ResolvedGatewayConfig
   /** Optional live bridge supervisor snapshot for GET /manage/bridge. */
   readonly bridgeStatus?: () => BridgeStatusSnapshot | undefined
@@ -308,6 +313,7 @@ export function createRequestHandler(runtime: GatewayRuntime): (req: IncomingMes
           instanceId: runtime.instanceId,
           pid: process.pid,
           capabilities: { probeSessionController: true, e2eTransport: true, pairing: 'qr' },
+          ...(runtime.gatewayEpoch === undefined ? {} : { gatewayEpoch: runtime.gatewayEpoch }),
         }
         sendJson(res, 200, body)
         return
@@ -387,6 +393,39 @@ export function createRequestHandler(runtime: GatewayRuntime): (req: IncomingMes
         return
       }
 
+      // --- Mobile-source map (0.2.7, read-only) ------------------------------
+      // Local management plane: loopback + admin token. Consumers (PC-side
+      // plugin) join Host session-log `data.source.rpcId` with these requestIds
+      // to tag messages as mobile-originated. Identifiers only in responses.
+      if (pathname === `${ROUTE_PREFIX}/manage/source-map`) {
+        if (method !== 'GET') {
+          req.resume()
+          sendJson(res, 405, errorBody('method_not_allowed', 'GET required'), { allow: 'GET' })
+          return
+        }
+        let sessionId: string | undefined
+        try {
+          const url = new URL(req.url ?? '/', 'http://127.0.0.1')
+          const raw = url.searchParams.get('sessionId')
+          if (raw !== null) {
+            if (!/^[A-Za-z0-9_.:-]{1,128}$/.test(raw)) {
+              sendJson(res, 400, errorBody('invalid_argument', 'invalid request'))
+              return
+            }
+            sessionId = raw
+          }
+        } catch {
+          sendJson(res, 400, errorBody('invalid_argument', 'invalid request'))
+          return
+        }
+        req.resume()
+        const entries = sessionId === undefined
+          ? []
+          : runtime.sourceMap?.bySession(sessionId, 1000) ?? []
+        sendJson(res, 200, { v: 1, ...(sessionId === undefined ? {} : { sessionId }), entries })
+        return
+      }
+
       // --- E2E transport (§5.1) --------------------------------------------
       if (pathname === `${ROUTE_PREFIX}/transport`) {
         if (method !== 'POST') {
@@ -434,8 +473,10 @@ export function createRequestHandler(runtime: GatewayRuntime): (req: IncomingMes
         }
         let relay: string | undefined
         let requireLocalSasConfirm = false
+        let fastPairing = false
         if (body !== undefined) {
-          if (!isRecord(body) || Object.keys(body).some(key => key !== 'relay' && key !== 'requireLocalSasConfirm')) {
+          if (!isRecord(body) || Object.keys(body).some(key => key !== 'relay' && key !== 'requireLocalSasConfirm'
+            && key !== 'fastPairing')) {
             sendJson(res, 400, errorBody('invalid_argument', 'invalid request'))
             return
           }
@@ -453,11 +494,19 @@ export function createRequestHandler(runtime: GatewayRuntime): (req: IncomingMes
             }
             requireLocalSasConfirm = body.requireLocalSasConfirm
           }
+          if (body.fastPairing !== undefined) {
+            if (typeof body.fastPairing !== 'boolean') {
+              sendJson(res, 400, errorBody('invalid_argument', 'invalid request'))
+              return
+            }
+            fastPairing = body.fastPairing
+          }
         }
         try {
           const qr = runtime.e2e.createPairingOffer({
             ...(relay === undefined ? {} : { relay }),
             requireLocalSasConfirm,
+            fastPairing,
           })
           sendJson(res, 200, qr)
         } catch (error) {
@@ -488,9 +537,10 @@ export function createRequestHandler(runtime: GatewayRuntime): (req: IncomingMes
         let replace = true
         let embedCode: boolean | undefined
         let requireLocalSasConfirm = false
+        let fastPairing = false
         if (body !== undefined) {
           if (!isRecord(body) || Object.keys(body).some(key => key !== 'mode' && key !== 'replace'
-            && key !== 'embedCode' && key !== 'requireLocalSasConfirm')) {
+            && key !== 'embedCode' && key !== 'requireLocalSasConfirm' && key !== 'fastPairing')) {
             sendJson(res, 400, errorBody('invalid_argument', 'invalid request'))
             return
           }
@@ -500,6 +550,13 @@ export function createRequestHandler(runtime: GatewayRuntime): (req: IncomingMes
               return
             }
             requireLocalSasConfirm = body.requireLocalSasConfirm
+          }
+          if (body.fastPairing !== undefined) {
+            if (typeof body.fastPairing !== 'boolean') {
+              sendJson(res, 400, errorBody('invalid_argument', 'invalid request'))
+              return
+            }
+            fastPairing = body.fastPairing
           }
           if (body.mode !== undefined) {
             if (typeof body.mode !== 'string') {
@@ -534,6 +591,7 @@ export function createRequestHandler(runtime: GatewayRuntime): (req: IncomingMes
             replace,
             ...(embedCode === undefined ? {} : { embedCode }),
             requireLocalSasConfirm,
+            fastPairing,
           })
           sendJson(res, 200, result)
         } catch (error) {

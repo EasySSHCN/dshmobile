@@ -76,6 +76,18 @@ export interface SessionListValue {
   readonly items: readonly SessionSummary[]
 }
 
+/**
+ * 0.4.0-rc.2 compat (gateway 0.2.9): the Host `sessionController.list`
+ * accepts either the 0.2.x two-arg form `list(request, signal) -> {items}` or
+ * the single-arg `list(signal?) -> SessionSummary[]` (updatedAt-sorted array).
+ * Callers probe `list.length` at runtime and call the matching shape.
+ */
+export type SessionListCompatFn = ((request: SessionListRequest, signal: AbortSignal) => Promise<SessionListValue>)
+  & ((signal?: AbortSignal) => Promise<SessionListValue | readonly SessionSummary[]>)
+
+/** Probe step value for `list`: 0.2.x returns `{items}`; 0.4.0-rc.2 returns the array itself. */
+export type SessionListProbeValue = SessionListValue | readonly SessionSummary[]
+
 /** types.ts:268-277 */
 export interface SessionCreateRequest {
   readonly workspaceId?: WorkspaceId
@@ -90,7 +102,12 @@ export interface SessionCreateRequest {
 export interface MobileWorkspace {
   readonly id: WorkspaceId
   readonly title: string
-  readonly path: string
+  /**
+   * 0.2.x workspace views expose `path`; 0.4.0-rc.2 v3 records do not (the
+   * path lives behind defaultEnvironmentId -> environments.mainDirectory).
+   * Consumers must degrade when the field is absent.
+   */
+  readonly path?: string
   readonly sessionIds: readonly SessionId[]
 }
 
@@ -310,6 +327,12 @@ export interface WebRoute {
   kind: WebRouteKind
   path: string
   handler: (req: IncomingMessage, res: ServerResponse) => void | Promise<void>
+  /**
+   * 0.4.x Host webserver field: `auth: 'anonymous'` makes the Host skip its
+   * own token auth for the route; the gateway handler keeps its own
+   * admin/bridge token checks. 0.2.x Hosts ignore the field.
+   */
+  auth?: string
 }
 
 /** The subset of WebServer (`index.ts:357-452`) this plugin uses. */
@@ -540,6 +563,10 @@ export interface GatewayConfig {
   readonly attachmentScanMaxPages?: number
   /** Device record file (JSON, current-user data dir); default dataDir/devices/<profileId>.json. */
   readonly devicesFile?: string
+  /** Mobile-source map file (JSON, current-user data dir); default dataDir/source-map/<profileId>.json. */
+  readonly sourceMapFile?: string
+  /** Process-epoch store file (JSON, current-user data dir); default dataDir/epochs/<profileId>.json. */
+  readonly epochFile?: string
   /** Host static X25519 identity file; default dataDir/identities/<profileId>.json. */
   readonly hostKeyFile?: string
   /** Loopback admin token file (current-user only); default dataDir/admin/<profileId>.json. */
@@ -586,6 +613,8 @@ export interface HealthResponse {
   readonly instanceId: string
   readonly pid: number
   readonly capabilities: HealthCapabilities
+  /** Process generation (0.2.7); increments on every gateway start. */
+  readonly gatewayEpoch?: number
 }
 
 export interface ProbeError {
@@ -613,7 +642,7 @@ export interface ProbeEventsValue {
 }
 
 export interface SessionControllerProbeSteps {
-  readonly list: ProbeStep<SessionListValue>
+  readonly list: ProbeStep<SessionListProbeValue>
   readonly create: ProbeStep<SessionCreateValue>
   readonly prompt: ProbeStep<SessionPromptValue>
   readonly events: ProbeStep<ProbeEventsValue>

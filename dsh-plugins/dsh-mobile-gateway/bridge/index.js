@@ -2,12 +2,13 @@ export { Bridge, bridgeWsUrl, computeBackoffDelay, shortHash, } from './bridge.j
 export { defaultInstanceFile, loadBridgeConfig, resolveBridgeConfig, } from './config.js';
 export { BoundedFrameQueue } from './queue.js';
 export { GatewayHttpClient } from './gateway.js';
+export { DEVICE_SESSION_ERROR_MESSAGES, buildDeviceSessionErrorFrame, firstMappedSessionError, mapGatewayErrorToDeviceCode, } from './session-errors.js';
 export { discoverGateway, readInstanceFile, } from './discovery.js';
 export { NativeSystemProbe, isDshHostCommandLine } from './system.js';
 export { loopbackHttpRequest } from './http.js';
 export { createBridgeLogger, stdoutLogSink } from './logger.js';
 export { generateLanCertificate, loadOrGenerateLanCertificate, } from './lan-cert.js';
-export { LAN_FRAME_TYPE, LAN_OFFER_TTL_MS, LAN_PRIORITY_HOST, LAN_PRIORITY_SRFLX, LAN_STEP_OFFER, LAN_SRFLX_PUBLIC_PORT, buildLanOfferFrame, buildObservedSrflxCandidate, buildSrflxLanCandidate, enumerateLanCandidates, parseObservedPublicIp, } from './lan-offer.js';
+export { LAN_FRAME_TYPE, LAN_OFFER_TTL_MS, LAN_PRIORITY_HOST, LAN_PRIORITY_SRFLX, LAN_STEP_OFFER, LAN_SRFLX_PUBLIC_PORT, buildLanOfferFrame, buildObservedSrflxCandidate, buildSrflxLanCandidate, enumerateLanCandidates, normalizeLanCertFp, parseObservedPublicIp, } from './lan-offer.js';
 export { IceCredentialAuthority, computeProbeHmac, MESSAGE_INTEGRITY_BYTES, newIceCredentials, } from './holepunch.js';
 export { HolepunchProbeServer } from './holepunch-probe.js';
 export { RegistryPersistence, parseRegistrySnapshot, serializeRegistrySnapshot, } from './registry-store.js';

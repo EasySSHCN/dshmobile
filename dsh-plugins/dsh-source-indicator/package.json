@@ -1,0 +1,46 @@
+{
+  "name": "dsh-source-indicator",
+  "version": "0.1.1",
+  "type": "module",
+  "description": "Source indicator for DSH conversations: renders a small icon next to each user message showing where it was sent from (mobile or desktop web). Messages without source information stay untouched.",
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "cordis",
+    "conversation",
+    "source",
+    "indicator",
+    "ui"
+  ],
+  "license": "MIT",
+  "author": "DSH Plugins contributors",
+  "engines": {
+    "dsh": ">=0.2.1 <0.5"
+  },
+  "scripts": {
+    "test": "node --test test/"
+  },
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "mock/gateway-source-map.mjs",
+    "cordis.patch.yml",
+    "README.md",
+    "LICENSE"
+  ],
+  "dsh": {
+    "bundle": { "patch": "./cordis.patch.yml" },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-layout",
+        "@deepseek-ai/dsh-client-ui-conversation"
+      ]
+    }
+  }
+}

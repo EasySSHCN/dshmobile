@@ -55,15 +55,40 @@ function parseCommand(value) {
     }
     return null;
 }
+function parseTransportErrors(value) {
+    if (!Array.isArray(value))
+        return [];
+    const out = [];
+    for (const item of value) {
+        if (out.length >= 1024)
+            break;
+        if (!isRecord(item))
+            continue;
+        const index = item.index;
+        if (typeof index !== 'number' || !Number.isSafeInteger(index) || index < 0)
+            continue;
+        if (typeof item.code !== 'string' || !/^[a-z_]{1,32}$/.test(item.code))
+            continue;
+        let reason;
+        if (item.reason !== undefined) {
+            if (typeof item.reason !== 'string' || !/^[a-z_]{1,32}$/.test(item.reason))
+                continue;
+            reason = item.reason;
+        }
+        out.push({ index, code: item.code, ...(reason === undefined ? {} : { reason }) });
+    }
+    return out;
+}
 function parseOutboundFrames(body) {
     if (body.length === 0)
-        return { ok: true, frames: [], errors: 0 };
+        return { ok: true, frames: [], errors: 0, errorDetails: [] };
     const parsed = parseJsonObject(body.toString('utf8'));
     if (parsed === null || parsed.v !== 1)
         return { ok: false };
     if (!Array.isArray(parsed.frames))
         return { ok: false };
     const errors = Array.isArray(parsed.errors) ? parsed.errors.length : 0;
+    const errorDetails = parseTransportErrors(parsed.errors);
     const frames = [];
     for (const item of parsed.frames) {
         if (typeof item === 'string') {
@@ -81,7 +106,7 @@ function parseOutboundFrames(body) {
             return { ok: false };
         }
     }
-    return { ok: true, frames, errors };
+    return { ok: true, frames, errors, errorDetails };
 }
 /** Length-bounded loopback client for the gateway's transport/control routes. */
 export class GatewayHttpClient {
@@ -191,26 +216,26 @@ export class GatewayHttpClient {
             });
         }
         catch {
-            return { ok: false, frames: [], errors: 0, reason: 'network_error' };
+            return { ok: false, frames: [], errors: 0, errorDetails: [], reason: 'network_error' };
         }
         if (res.status === 401 || res.status === 403)
-            return { ok: false, frames: [], errors: 0, status: res.status, reason: 'unauthorized' };
+            return { ok: false, frames: [], errors: 0, errorDetails: [], status: res.status, reason: 'unauthorized' };
         if (res.status === 404 || res.status === 405)
-            return { ok: false, frames: [], errors: 0, status: res.status, reason: 'unavailable' };
+            return { ok: false, frames: [], errors: 0, errorDetails: [], status: res.status, reason: 'unavailable' };
         if (res.status === 413)
-            return { ok: false, frames: [], errors: 0, status: res.status, reason: 'http_error' };
+            return { ok: false, frames: [], errors: 0, errorDetails: [], status: res.status, reason: 'http_error' };
         if (res.status === 204)
-            return { ok: true, frames: [], errors: 0, status: 204 };
+            return { ok: true, frames: [], errors: 0, errorDetails: [], status: 204 };
         if (res.status !== 200)
-            return { ok: false, frames: [], errors: 0, status: res.status, reason: 'http_error' };
+            return { ok: false, frames: [], errors: 0, errorDetails: [], status: res.status, reason: 'http_error' };
         const frames = parseOutboundFrames(res.body);
         if (!frames.ok)
-            return { ok: false, frames: [], errors: 0, status: res.status, reason: 'invalid_response' };
+            return { ok: false, frames: [], errors: 0, errorDetails: [], status: res.status, reason: 'invalid_response' };
         for (const frame of frames.frames) {
             if (Buffer.byteLength(frame, 'utf8') > this.options.maxFrameBytes) {
-                return { ok: false, frames: [], errors: 0, status: res.status, reason: 'invalid_response' };
+                return { ok: false, frames: [], errors: 0, errorDetails: [], status: res.status, reason: 'invalid_response' };
             }
         }
-        return { ok: true, frames: frames.frames, errors: frames.errors, status: res.status };
+        return { ok: true, frames: frames.frames, errors: frames.errors, errorDetails: frames.errorDetails, status: res.status };
     }
 }
